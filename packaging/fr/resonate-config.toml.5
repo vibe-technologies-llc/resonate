@@ -250,13 +250,18 @@ Booléen. Déposez une chanson sur la fenêtre dans le dossier de musique par or
 Par défaut : true.
 .TP
 .B organise-new-songs
-Booléen. Range selon organise-as chaque chanson qu’une analyse trouve nouvelle dans un dossier de
+Booléen. Range selon organise-layout chaque chanson qu’une analyse trouve nouvelle dans un dossier de
 la bibliothèque, une fois l’analyse finie, dans la fenêtre et après resonate scan. La première
 analyse d’un dossier ne range rien, puisque ce qu’il contenait y était déjà. Par défaut : false.
 .TP
-.B organise-as
-Chaîne. La mise en page qui dépose une chanson, à partir des champs albumartist, artist, album,
-title, year, disc, track et ext, séparés par /. Par défaut : albumartist/album/disctrack title.
+.B organise-layout
+Chaîne. La mise en page qui dépose une chanson, à partir des champs {albumartist}, {artist},
+{album}, {title}, {year}, {disc}, {track}, {genre}, {composer}, {label}, {codec} et {ext}, séparés
+par /. Un genre ou un compositeur listé plusieurs fois donne le premier. Une partie entre [ ]
+n’est écrite que si tous ses champs sont connus : {album}[ ({label})] n’écrit rien d’entre
+crochets sans label ; elle contient au moins un champ et aucune autre partie. [[ et ]] écrivent un
+crochet. Un fichier qui nomme encore l’ancienne clé organise-as garde ses crochets comme lettres.
+Par défaut : {albumartist}/{album}/{disc}{track} {title}.
 .TP
 .B recompress-to
 Chaîne kept, 96k, 48k ou cd. La qualité la plus haute que la recompression de la fenêtre garde

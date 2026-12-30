@@ -1982,7 +1982,7 @@
         <item quantity="other">%1$s; לא ניתן היה להעביר %2$d שירים</item>
     </plurals>
     <string name="organise_from">מתוך %1$s</string>
-    <string name="organise_fields">שדות: {albumartist} {artist} {album} {title} {year} {disc} {track} {ext}. קווים נטויים יוצרים תיקיות; {disc} נכתב רק לאלבומים של יותר מדיסק אחד.</string>
+    <string name="organise_fields">שדות: {albumartist} {artist} {album} {title} {year} {disc} {track} {genre} {composer} {label} {codec} {ext}. קווים נטויים יוצרים תיקיות; {disc} נכתב רק לאלבומים של יותר מדיסק אחד. חלק בתוך [ ] נכתב רק כשכל השדות שבו קיימים; [[ ו-]] כותבים סוגר מרובע.</string>
     <string name="organise_kept_in_place">שיר שהמקום שלו תפוס בידי קובץ אחר, או שאין בו שום דבר שאפשר לארגן לפיו, נשאר במקומו.</string>
     <string name="organise_explained">הקבצים זזים בתוך %1$s, כל אחד עם המילים שלו לצדו. מועדפים, השמעות ורשימות השמעה עוברים איתם, וכלי הספרייה יכולים להחזיר אותם.</string>
     <string name="organise_this_folder">התיקייה הזו</string>

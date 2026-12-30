@@ -159,6 +159,10 @@ pub(crate) fn filed(
         disc: song.disc,
         discs: song.album.map_or(1, |album| album.discs),
         track: song.position,
+        genre: None,
+        composer: None,
+        label: None,
+        codec: None,
         extension: Some(extension),
     };
     let volume = Volume::of(&folder);

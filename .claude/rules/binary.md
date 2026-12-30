@@ -70,7 +70,7 @@ paths:
 - **`scan` is incremental and off links unless told** (`--full`, `--follow-links`). With
   `organise-new-songs` on it then organises the songs it brought (`organise_what_arrived`, over
   `ScanSummary::arrived`, `library.md`'s *Organising*), printing the moves as `organise --apply`
-  does; `poll` needs nothing, its deliveries being filed by `organise-as` already.
+  does; `poll` needs nothing, its deliveries being filed by `organise-layout` already.
 - **`forget` reads each argument as the first of three**: a root (`Library::remove_root`); a
   path/URI `wants` lists a delivery under (`forget_delivered`, want due again); a folder, whose rows
   with a gone file `Library::retire` drops even on an unmounted drive (the one place a scan keeps
@@ -688,7 +688,7 @@ subject.
   a value outside it costs the key alone): how far the listener's head is turned from the front for
   the same set, the third of `Config::speakers` and `Setting::HeadYaw`.
 - `music-folder`: the one ordinary folder new songs are copied into (drops: `ui.md`, `library.md`;
-  a provider's delivery with no vault open: `providers.md`), filed by `organise-as` when
+  a provider's delivery with no vault open: `providers.md`), filed by `organise-layout` when
   `file-dropped` is on; never the vault. Choosing stores the canonical path, refuses a non-folder or
   a path inside the vault (`unusable_as_the_music_folder`), adds it to the roots unless one already
   reaches it. The pane chooses it from the *Music folders* box, where it is the root whose circle is
@@ -792,7 +792,12 @@ subject.
   nothing behind
   (`a_file_holding_the_stall_switch_reads_it_as_downloads_allowed_the_other_way_round`,
   `writing_or_forgetting_the_download_switch_takes_the_stall_spelling_out_of_the_file`). A key
-  renamed later adds a row to `RETIRED`. The removed `contact` setting is passed
+  renamed later adds a row to `RETIRED`. `organise-layout` was `organise-as`, which reads each `[`
+  and `]` as a letter (`Became::LayoutWithBracketsAsLetters`, `library.md`'s *Organising*), since the
+  new key's brackets mark an optional part; a value that does not read is refused as
+  `Error::RetiredValue`, naming the old spelling
+  (`a_layout_written_before_optional_parts_keeps_its_brackets_as_letters`,
+  `keeping_an_upgraded_layout_writes_the_new_key_and_takes_the_older_one_out_of_the_file`). The removed `contact` setting is passed
   over when read and removed on the next edit of the file, whatever value it held
   (`a_removed_contact_is_ignored_when_read_and_dropped_on_the_next_edit`). The group says while `PollProgress::is_waiting_on_the_meter` holds that
   downloads wait. Neither key has a flag. `online = false` outranks both, and a build

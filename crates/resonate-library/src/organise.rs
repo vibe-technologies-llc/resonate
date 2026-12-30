@@ -19,7 +19,8 @@ use std::{
 use ahash::{AHashMap, AHashSet};
 use parking_lot::Mutex;
 use resonate_codec::{
-    DEEPEST_FOLDER_A_SHEET_NAMES, carries_what_the_file_did, the_folder_a_cue_names,
+    Codec, DEEPEST_FOLDER_A_SHEET_NAMES, LISTED_APART_BY, carries_what_the_file_did,
+    the_folder_a_cue_names,
 };
 use resonate_core::{
     AlbumId, MediaLocation, TrackId, file_facts, names_a_picture, naming,
@@ -49,6 +50,9 @@ const PARKED: &str = "resonate-parked";
 const COMPARED_AT_ONCE: usize = 1 << 20;
 const SEGMENT_SEPARATOR: char = '/';
 const SEPARATOR_STANDS_IN: char = '-';
+const OPTIONAL_OPENS: char = '[';
+const OPTIONAL_CLOSES: char = ']';
+const TOLD_WITH_OPTIONAL_PARTS: &str = "{optional-parts}";
 const REFUSED_BY_A_PORTABLE_VOLUME: [char; 8] = ['\\', ':', '*', '?', '"', '<', '>', '|'];
 #[cfg(not(windows))]
 const PORTABLE_VOLUMES: [&str; 10] = [
@@ -100,11 +104,15 @@ pub enum Field {
     Year,
     Disc,
     Track,
+    Genre,
+    Composer,
+    Label,
+    Codec,
     Extension,
 }
 
 impl Field {
-    pub const ALL: [Self; 8] = [
+    pub const ALL: [Self; 12] = [
         Self::AlbumArtist,
         Self::Artist,
         Self::Album,
@@ -112,6 +120,10 @@ impl Field {
         Self::Year,
         Self::Disc,
         Self::Track,
+        Self::Genre,
+        Self::Composer,
+        Self::Label,
+        Self::Codec,
         Self::Extension,
     ];
 
@@ -124,6 +136,10 @@ impl Field {
             Self::Year => "year",
             Self::Disc => "disc",
             Self::Track => "track",
+            Self::Genre => "genre",
+            Self::Composer => "composer",
+            Self::Label => "label",
+            Self::Codec => "codec",
             Self::Extension => "ext",
         }
     }
@@ -143,6 +159,7 @@ impl fmt::Display for Field {
 enum Piece {
     Literal(Box<str>),
     Named(Field),
+    Optional(Box<[Piece]>),
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -158,43 +175,71 @@ impl Segment {
         }
     }
 
-    fn write(&self, named: &Named<'_>) -> String {
-        Self::written(&self.pieces, named)
-    }
+    fn held<'p>(&'p self, named: &Named<'_>) -> Vec<&'p Piece> {
+        let mut held = Vec::with_capacity(self.pieces.len());
 
-    fn write_ahead_of_the_extension(&self, named: &Named<'_>) -> Option<String> {
-        let [
-            ahead @ ..,
-            Piece::Literal(dotted),
-            Piece::Named(Field::Extension),
-        ] = self.pieces.as_slice()
-        else {
-            return None;
-        };
-        let before_the_dot = dotted.strip_suffix(EXTENSION_SEPARATOR)?;
-        let mut written = Self::written(ahead, named);
-
-        written.push_str(before_the_dot);
-        Some(written)
-    }
-
-    fn written(pieces: &[Piece], named: &Named<'_>) -> String {
-        let mut written = String::new();
-
-        for piece in pieces {
+        for piece in &self.pieces {
             match piece {
-                Piece::Literal(text) => written.push_str(text),
-                Piece::Named(field) => write_field(*field, named, &mut written),
+                Piece::Optional(inner) => {
+                    if inner.iter().all(|piece| piece.is_held(named)) {
+                        held.extend(inner.iter());
+                    }
+                }
+
+                Piece::Literal(_) | Piece::Named(_) => held.push(piece),
             }
         }
-        written
+        held
     }
+}
+
+impl Piece {
+    fn is_held(&self, named: &Named<'_>) -> bool {
+        match self {
+            Self::Named(field) => {
+                let mut written = String::new();
+
+                write_field(*field, named, &mut written);
+                !written.is_empty()
+            }
+
+            Self::Literal(_) | Self::Optional(_) => true,
+        }
+    }
+}
+
+fn written_ahead_of_the_extension(held: &[&Piece], named: &Named<'_>) -> Option<String> {
+    let [
+        ahead @ ..,
+        Piece::Literal(dotted),
+        Piece::Named(Field::Extension),
+    ] = held
+    else {
+        return None;
+    };
+    let before_the_dot = dotted.strip_suffix(EXTENSION_SEPARATOR)?;
+    let mut text = written(ahead, named);
+
+    text.push_str(before_the_dot);
+    Some(text)
+}
+
+fn written(pieces: &[&Piece], named: &Named<'_>) -> String {
+    let mut text = String::new();
+
+    for piece in pieces {
+        match piece {
+            Piece::Literal(literal) => text.push_str(literal),
+            Piece::Named(field) => write_field(*field, named, &mut text),
+            Piece::Optional(_) => {}
+        }
+    }
+    text
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Layout {
     segments: Vec<Segment>,
-    names_the_extension: bool,
 }
 
 impl Layout {
@@ -231,15 +276,30 @@ impl Layout {
             return Err(Error::LayoutEscapes { segment });
         }
 
-        let names_the_extension = segments
-            .iter()
-            .flat_map(|segment| &segment.pieces)
-            .any(|piece| matches!(piece, Piece::Named(Field::Extension)));
+        Ok(Self { segments })
+    }
 
-        Ok(Self {
-            segments,
-            names_the_extension,
-        })
+    pub fn brackets_as_letters(template: &str) -> String {
+        template
+            .replace(OPTIONAL_OPENS, "[[")
+            .replace(OPTIONAL_CLOSES, "]]")
+    }
+
+    pub fn told(&self) -> String {
+        let written = self.to_string();
+
+        if written.contains([OPTIONAL_OPENS, OPTIONAL_CLOSES]) {
+            format!("{TOLD_WITH_OPTIONAL_PARTS}{written}")
+        } else {
+            written
+        }
+    }
+
+    pub fn read_told(told: &str) -> Result<Self> {
+        match told.strip_prefix(TOLD_WITH_OPTIONAL_PARTS) {
+            Some(template) => Self::read(template),
+            None => Self::read(&Self::brackets_as_letters(told)),
+        }
     }
 
     pub fn render(&self, named: &Named<'_>, naming: Naming) -> Option<PathBuf> {
@@ -259,12 +319,22 @@ impl Layout {
             .ok_or(Refusal::Unidentified)?;
         let extension = named.extension.filter(|extension| !extension.is_empty());
 
+        let held: Vec<Vec<&Piece>> = self
+            .segments
+            .iter()
+            .map(|segment| segment.held(named))
+            .collect();
+        let names_the_extension = held
+            .iter()
+            .flatten()
+            .any(|piece| matches!(piece, Piece::Named(Field::Extension)));
+
         let ahead_of_the_extension =
-            extension.and_then(|_| self.segments[last].write_ahead_of_the_extension(named));
+            extension.and_then(|_| written_ahead_of_the_extension(&held[last], named));
         let appended = if ahead_of_the_extension.is_some() {
             extension
         } else {
-            self.appended_extension(named)
+            extension.filter(|_| !names_the_extension)
         };
         let tail = appended.map_or(0, |extension| {
             extension.len() + EXTENSION_SEPARATOR.len_utf8()
@@ -272,7 +342,7 @@ impl Layout {
 
         let mut parts = Vec::with_capacity(self.segments.len());
 
-        for (index, segment) in self.segments.iter().enumerate() {
+        for (index, pieces) in held.iter().enumerate() {
             let budget = if index == last {
                 COMPONENT_BYTES.saturating_sub(tail)
             } else {
@@ -281,7 +351,7 @@ impl Layout {
 
             let text = match &ahead_of_the_extension {
                 Some(ahead) if index == last => ahead.clone(),
-                _ => segment.write(named),
+                _ => written(pieces, named),
             };
             let component = as_one_component(&text, budget, naming);
 
@@ -314,13 +384,6 @@ impl Layout {
         }
         Ok(path)
     }
-
-    fn appended_extension<'a>(&self, named: &Named<'a>) -> Option<&'a str> {
-        if self.names_the_extension {
-            return None;
-        }
-        named.extension.filter(|extension| !extension.is_empty())
-    }
 }
 
 impl Default for Layout {
@@ -345,12 +408,27 @@ impl fmt::Display for Layout {
 impl fmt::Display for Segment {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         for piece in &self.pieces {
-            match piece {
-                Piece::Literal(text) => f.write_str(&escaped(text))?,
-                Piece::Named(field) => write!(f, "{{{field}}}")?,
-            }
+            write!(f, "{piece}")?;
         }
         Ok(())
+    }
+}
+
+impl fmt::Display for Piece {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Literal(text) => f.write_str(&escaped(text)),
+            Self::Named(field) => write!(f, "{{{field}}}"),
+
+            Self::Optional(inner) => {
+                write!(f, "{OPTIONAL_OPENS}")?;
+
+                for piece in inner {
+                    write!(f, "{piece}")?;
+                }
+                write!(f, "{OPTIONAL_CLOSES}")
+            }
+        }
     }
 }
 
@@ -361,6 +439,8 @@ fn escaped(literal: &str) -> String {
         match letter {
             '{' => written.push_str("{{"),
             '}' => written.push_str("}}"),
+            '[' => written.push_str("[["),
+            ']' => written.push_str("]]"),
             _ => written.push(letter),
         }
     }
@@ -370,6 +450,7 @@ fn escaped(literal: &str) -> String {
 fn read_segment(text: &str, start: usize) -> Result<Segment> {
     let mut pieces = Vec::new();
     let mut literal = String::new();
+    let mut optional: Option<(usize, Vec<Piece>)> = None;
     let bytes = text.as_bytes();
     let mut at = 0;
 
@@ -384,6 +465,44 @@ fn read_segment(text: &str, start: usize) -> Result<Segment> {
                 literal.push('}');
                 at += 2;
             }
+
+            b'[' if bytes.get(at + 1) == Some(&b'[') => {
+                literal.push(OPTIONAL_OPENS);
+                at += 2;
+            }
+
+            b'[' => {
+                if optional.is_some() {
+                    return Err(Error::LayoutOptionalNested { at: start + at });
+                }
+
+                flush(&mut literal, &mut pieces);
+                optional = Some((at, mem::take(&mut pieces)));
+                at += 1;
+            }
+
+            b']' if optional.is_some() && run_of(&bytes[at..], b']') % 2 == 1 => {
+                flush(&mut literal, &mut pieces);
+
+                let Some((opened, outside)) = optional.take() else {
+                    return Err(Error::LayoutBracketUnopened { at: start + at });
+                };
+                let inner = mem::replace(&mut pieces, outside);
+
+                if !inner.iter().any(|piece| matches!(piece, Piece::Named(_))) {
+                    return Err(Error::LayoutOptionalNamesNoField { at: start + opened });
+                }
+
+                pieces.push(Piece::Optional(inner.into_boxed_slice()));
+                at += 1;
+            }
+
+            b']' if bytes.get(at + 1) == Some(&b']') => {
+                literal.push(OPTIONAL_CLOSES);
+                at += 2;
+            }
+
+            b']' => return Err(Error::LayoutBracketUnopened { at: start + at }),
 
             b'{' => {
                 let Some(width) = text[at + 1..].find('}') else {
@@ -421,7 +540,7 @@ fn read_segment(text: &str, start: usize) -> Result<Segment> {
 
             _ => {
                 let next = text[at..]
-                    .find(['{', '}'])
+                    .find(['{', '}', OPTIONAL_OPENS, OPTIONAL_CLOSES])
                     .map_or(bytes.len(), |offset| at + offset);
 
                 literal.push_str(&text[at..next]);
@@ -430,8 +549,16 @@ fn read_segment(text: &str, start: usize) -> Result<Segment> {
         }
     }
 
+    if let Some((opened, _)) = optional {
+        return Err(Error::LayoutBracketUnclosed { at: start + opened });
+    }
+
     flush(&mut literal, &mut pieces);
     Ok(Segment { pieces })
+}
+
+fn run_of(bytes: &[u8], mark: u8) -> usize {
+    bytes.iter().take_while(|byte| **byte == mark).count()
 }
 
 fn flush(literal: &mut String, pieces: &mut Vec<Piece>) {
@@ -450,7 +577,20 @@ pub struct Named<'a> {
     pub disc: Option<NonZeroU32>,
     pub discs: u32,
     pub track: Option<u32>,
+    pub genre: Option<&'a str>,
+    pub composer: Option<&'a str>,
+    pub label: Option<&'a str>,
+    pub codec: Option<&'a str>,
     pub extension: Option<&'a str>,
+}
+
+fn first_listed(listed: Option<&str>) -> &str {
+    listed
+        .into_iter()
+        .flat_map(|listed| listed.split(LISTED_APART_BY))
+        .map(str::trim)
+        .find(|named| !named.is_empty())
+        .unwrap_or_default()
 }
 
 fn write_field(field: Field, named: &Named<'_>, into: &mut String) {
@@ -475,6 +615,19 @@ fn write_field(field: Field, named: &Named<'_>, into: &mut String) {
         Field::Track => {
             if let Some(track) = named.track {
                 into.push_str(&format!("{track:02}"));
+            }
+        }
+
+        Field::Genre => into.push_str(first_listed(named.genre)),
+        Field::Composer => into.push_str(first_listed(named.composer)),
+        Field::Label => into.push_str(named.label.unwrap_or_default().trim()),
+
+        Field::Codec => {
+            if let Some(codec) = named
+                .codec
+                .filter(|codec| *codec != Codec::Unknown.as_str())
+            {
+                into.push_str(codec);
             }
         }
 
@@ -945,6 +1098,10 @@ pub(crate) struct TrackToFile {
     pub track: Option<u32>,
     pub disc: Option<NonZeroU32>,
     pub discs: u32,
+    pub genre: Option<String>,
+    pub composer: Option<String>,
+    pub label: Option<String>,
+    pub codec: Codec,
 }
 
 pub(crate) struct Filing {
@@ -1676,6 +1833,10 @@ impl<'a> Planner<'a> {
             disc: disc_of(row),
             discs: self.discs_of(row),
             track: row.track,
+            genre: row.genre.as_deref(),
+            composer: row.composer.as_deref(),
+            label: row.label.as_deref(),
+            codec: Some(row.codec.as_str()),
             extension,
         }
     }
@@ -3809,6 +3970,10 @@ mod tests {
             disc: NonZeroU32::new(2),
             discs: 2,
             track: Some(6),
+            genre: Some("Folk; Rock"),
+            composer: Some("Sam Writer; Alex Other"),
+            label: Some("Tide Records"),
+            codec: Some("FLAC"),
             extension: Some("flac"),
         }
     }
@@ -4077,6 +4242,10 @@ mod tests {
             disc: None,
             discs: 1,
             track: None,
+            genre: None,
+            composer: None,
+            label: None,
+            codec: None,
             extension: Some("flac"),
         };
 
@@ -4108,6 +4277,10 @@ mod tests {
             disc: None,
             discs: 1,
             track: Some(3),
+            genre: None,
+            composer: None,
+            label: None,
+            codec: None,
             extension: Some("flac"),
         }
     }
@@ -4199,11 +4372,11 @@ mod tests {
             ]
         );
 
-        let Err(Error::UnknownLayoutField { field }) = Layout::read("{album}/{genre}") else {
+        let Err(Error::UnknownLayoutField { field }) = Layout::read("{album}/{mood}") else {
             panic!("a field no track carries was read as one it does");
         };
 
-        assert_eq!(field.as_str(), "genre");
+        assert_eq!(field.as_str(), "mood");
     }
 
     #[test]
@@ -4290,8 +4463,234 @@ mod tests {
             assert_eq!(sharing, 1, "{field} is written under a name another claims");
         }
 
-        assert_eq!(Field::read("genre"), None);
+        assert_eq!(Field::read("mood"), None);
         assert_eq!(Field::read(""), None);
+    }
+
+    #[test]
+    fn genre_composer_label_and_codec_are_written_from_what_the_track_holds() {
+        let layout = read("{genre}/{composer}/{label}/{title} {codec}");
+
+        assert_eq!(
+            rendered(&layout, &gently_adrift()),
+            "Folk/Sam Writer/Tide Records/Gently Adrift FLAC.flac"
+        );
+
+        let bare = Named {
+            genre: None,
+            composer: Some("; "),
+            label: Some(" "),
+            codec: Some("Unknown"),
+            ..gently_adrift()
+        };
+
+        assert_eq!(rendered(&layout, &bare), "Gently Adrift.flac");
+    }
+
+    #[test]
+    fn a_slash_or_a_refused_letter_in_a_new_field_is_written_as_a_dash() {
+        let named = Named {
+            genre: Some("Rock/Pop"),
+            label: Some("Who? Records"),
+            ..gently_adrift()
+        };
+
+        assert_eq!(
+            read("{genre}/{label}/{title}").render(&named, Naming::Portable),
+            Some(PathBuf::from("Rock-Pop/Who- Records/Gently Adrift.flac"))
+        );
+    }
+
+    #[test]
+    fn a_long_genre_is_cut_to_the_length_a_name_may_have() {
+        let long = "g".repeat(400);
+        let named = Named {
+            genre: Some(&long),
+            ..gently_adrift()
+        };
+
+        let path = read("{genre}/{title}")
+            .render(&named, Naming::Anything)
+            .expect("a destination");
+
+        assert!(
+            path.components()
+                .all(|part| part.as_os_str().len() <= COMPONENT_BYTES)
+        );
+    }
+
+    #[test]
+    fn an_optional_part_is_written_only_when_every_field_inside_it_is_held() {
+        let layout = read("{album}[ ({label})]/{title}[ - {genre}, {composer}]");
+
+        assert_eq!(
+            rendered(&layout, &gently_adrift()),
+            "The Lighthouse (Tide Records)/Gently Adrift - Folk, Sam Writer.flac"
+        );
+
+        let unlabelled = Named {
+            label: None,
+            composer: None,
+            ..gently_adrift()
+        };
+
+        assert_eq!(
+            rendered(&layout, &unlabelled),
+            "The Lighthouse/Gently Adrift.flac"
+        );
+    }
+
+    #[test]
+    fn a_folder_of_nothing_but_a_missing_optional_part_is_not_made() {
+        let layout = read("{album}/[{label}]/{title}");
+        let unlabelled = Named {
+            label: None,
+            ..gently_adrift()
+        };
+
+        assert_eq!(
+            rendered(&layout, &unlabelled),
+            "The Lighthouse/Gently Adrift.flac"
+        );
+        assert_eq!(
+            read("{album}/[{year}]").render(
+                &Named {
+                    year: None,
+                    ..gently_adrift()
+                },
+                Naming::Anything
+            ),
+            None
+        );
+    }
+
+    #[test]
+    fn the_extension_inside_a_missing_optional_part_is_appended_after_all() {
+        let layout = read("{title}[ {label}.{ext}]");
+        let unlabelled = Named {
+            label: None,
+            ..gently_adrift()
+        };
+
+        assert_eq!(rendered(&layout, &unlabelled), "Gently Adrift.flac");
+        assert_eq!(
+            rendered(&layout, &gently_adrift()),
+            "Gently Adrift Tide Records.flac"
+        );
+    }
+
+    #[test]
+    fn a_long_name_with_the_extension_in_an_optional_part_keeps_its_extension() {
+        let long = "t".repeat(400);
+        let named = Named {
+            title: &long,
+            ..gently_adrift()
+        };
+
+        let written = rendered(&read("{title}[.{ext}]"), &named);
+
+        assert_eq!(written.len(), COMPONENT_BYTES);
+        assert!(written.ends_with(".flac"));
+    }
+
+    #[test]
+    fn a_bracket_is_written_by_doubling_it_and_one_beside_an_optional_part_stays_outside_it() {
+        let layout = read("{title} [[{year}]] [[[{label}]]]");
+
+        assert_eq!(
+            rendered(&layout, &gently_adrift()),
+            "Gently Adrift [1979] [Tide Records].flac"
+        );
+        assert_eq!(
+            rendered(
+                &layout,
+                &Named {
+                    label: None,
+                    ..gently_adrift()
+                }
+            ),
+            "Gently Adrift [1979] [].flac"
+        );
+        assert_eq!(layout.to_string(), "{title} [[{year}]] [[[{label}]]]");
+        assert_eq!(read(&layout.to_string()), layout);
+    }
+
+    #[test]
+    fn an_optional_part_that_cannot_be_read_is_refused_each_for_its_own_reason() {
+        assert!(matches!(
+            Layout::read("{album}[ ({label})"),
+            Err(Error::LayoutBracketUnclosed { at: 7 })
+        ));
+        assert!(matches!(
+            Layout::read("{album}/[{genre}/]{title}"),
+            Err(Error::LayoutBracketUnclosed { at: 8 })
+        ));
+        assert!(matches!(
+            Layout::read("{album}]"),
+            Err(Error::LayoutBracketUnopened { at: 7 })
+        ));
+        assert!(matches!(
+            Layout::read("{title}[{year}[{label}]]"),
+            Err(Error::LayoutOptionalNested { at: 14 })
+        ));
+        assert!(matches!(
+            Layout::read("{title}[ live]"),
+            Err(Error::LayoutOptionalNamesNoField { at: 7 })
+        ));
+        assert!(matches!(
+            Layout::read("{title}[]"),
+            Err(Error::LayoutOptionalNamesNoField { at: 7 })
+        ));
+    }
+
+    #[test]
+    fn a_pattern_from_before_optional_parts_keeps_its_brackets_once_upgraded() {
+        for stored in [
+            "{album}/{title} [{ext}]",
+            "[{year}] {album}/{title}",
+            "{album} [[live]]/{title}",
+            "]{title}[",
+        ] {
+            let upgraded = read(&Layout::brackets_as_letters(stored));
+
+            assert_eq!(
+                upgraded.to_string().replace("[[", "[").replace("]]", "]"),
+                stored
+            );
+        }
+
+        assert_eq!(
+            rendered(
+                &read(&Layout::brackets_as_letters("{title} [{ext}]")),
+                &gently_adrift()
+            ),
+            "Gently Adrift [flac]"
+        );
+    }
+
+    #[test]
+    fn a_pattern_told_to_another_device_is_read_as_it_was_meant_and_an_older_ones_brackets_are_letters()
+     {
+        let optional = read("{album}[ ({label})]/{title}");
+        let letters = read("{album} [[live]]/{title}");
+
+        assert_eq!(
+            Layout::read_told(&optional.told()).ok(),
+            Some(optional.clone())
+        );
+        assert_eq!(
+            Layout::read_told(&letters.told()).ok(),
+            Some(letters.clone())
+        );
+        assert_eq!(
+            Layout::read_told("{album} [live]/{title}").ok(),
+            Some(letters)
+        );
+        assert_eq!(read(DEFAULT_LAYOUT).told(), DEFAULT_LAYOUT);
+        assert!(
+            Layout::read(&optional.told()).is_err(),
+            "an older build would have filed by a marker as if it were text"
+        );
     }
 
     #[test]
@@ -4363,7 +4762,7 @@ mod tests {
             "Gently Adrift.flac"
         );
         assert_eq!(
-            rendered(&read("{track} {title} [{ext}]"), &named),
+            rendered(&read("{track} {title} [[{ext}]]"), &named),
             "06 Gently Adrift [flac]"
         );
 
@@ -4406,6 +4805,10 @@ mod tests {
             disc: NonZeroU32::new(1),
             discs: 2,
             track: Some(1),
+            genre: None,
+            composer: None,
+            label: None,
+            codec: None,
             extension: Some("flac"),
         };
 
@@ -4611,6 +5014,10 @@ mod tests {
             track: Some(1),
             disc: None,
             discs: 0,
+            genre: None,
+            composer: None,
+            label: None,
+            codec: Codec::Flac,
         }
     }
 

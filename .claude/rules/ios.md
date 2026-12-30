@@ -1516,7 +1516,9 @@ and says *Kept: an order this version does not offer* under it until one is chos
   `DownloadQueue.enqueue`) and tells one notice (`HigherVersionRows.told`, `HigherVersionRowsTests`).
   Nothing is deleted.
 - **A writable folder is organised from its row in Music folders** (`OrganiseView.swift`): a layout
-  field (`organise-layout` in `library-features`, the desktop's `DEFAULT_LAYOUT` until changed)
+  field (`organise-pattern` in `library-features`, `KeptLayout`, the older `organise-layout` read
+  with its brackets as letters and removed by the next keep, `KeptLayoutTests`; the desktop's
+  `DEFAULT_LAYOUT` until changed)
   checked by `organise_layout_problem`, a preview 300 ms after the last keystroke (`plan_organise`
   on `Work.aside`: counts and the first fifty moves; a plan stands only for the layout it was made for, so
   *Organise* waits for the preview of what is typed and never runs, or counts, the previous

@@ -745,7 +745,7 @@
 "organise.confirm.message" = "Les fichiers sont déplacés dans %@, chacun avec ses paroles à côté. Les favoris, les écoutes et les playlists les suivent, et les outils de bibliothèque peuvent les remettre en place.";
 "organise.in-place" = "Déjà en place";
 "organise.layout" = "Structure";
-"organise.layout.fields" = "Champs : {albumartist} {artist} {album} {title} {year} {disc} {track} {ext}. Les barres obliques créent des dossiers ; {disc} n’est écrit que pour les albums de plus d’un disque.";
+"organise.layout.fields" = "Champs : {albumartist} {artist} {album} {title} {year} {disc} {track} {genre} {composer} {label} {codec} {ext}. Les barres obliques créent des dossiers ; {disc} n’est écrit que pour les albums de plus d’un disque. Une partie entre [ ] n’est écrite que si tous ses champs sont connus ; [[ et ]] écrivent un crochet.";
 "organise.layout.usual" = "Utiliser la structure habituelle";
 "organise.new-songs" = "Ranger les nouveaux morceaux à leur arrivée";
 "organise.new-songs.footer" = "Les morceaux qu’un téléchargement, un autre appareil ou une analyse amène dans un dossier accessible en écriture sont rangés selon la structure dès leur arrivée. La première analyse d’un dossier ne range rien.";

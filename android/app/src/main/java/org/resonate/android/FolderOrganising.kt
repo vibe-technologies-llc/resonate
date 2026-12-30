@@ -13,8 +13,20 @@ import org.resonate.android.nativecore.FiledSong
 import org.resonate.android.nativecore.MobilePlayer
 import org.resonate.android.nativecore.OrganisePlan
 import org.resonate.android.nativecore.defaultOrganiseLayout
+import org.resonate.android.nativecore.upgradedOrganiseLayout
 
 data class OrganiseUndo(val folder: Uri, val back: List<FiledSong>)
+
+object KeptLayout {
+    const val KEY = "organise-pattern"
+    const val BRACKETS_AS_LETTERS_KEY = "organise-layout"
+
+    fun read(current: String?, bracketsAsLetters: String?, upgrade: (String) -> String): String? =
+        current ?: bracketsAsLetters?.let(upgrade)
+}
+
+private fun SharedPreferences.Editor.keeping(layout: String): SharedPreferences.Editor =
+    putString(KeptLayout.KEY, layout).remove(KeptLayout.BRACKETS_AS_LETTERS_KEY)
 
 object OrganiseSentences {
     const val LISTED_AT_MOST = 50
@@ -52,14 +64,19 @@ class FolderOrganising(
     val newSongs = MutableStateFlow(settings.getBoolean(NEW_SONGS_KEY, false))
     val arriving = MutableStateFlow(false)
 
-    fun layout(): String = settings.getString(LAYOUT_KEY, null) ?: defaultOrganiseLayout()
+    fun layout(): String =
+        KeptLayout.read(
+            settings.getString(KeptLayout.KEY, null),
+            settings.getString(KeptLayout.BRACKETS_AS_LETTERS_KEY, null),
+            ::upgradedOrganiseLayout,
+        ) ?: defaultOrganiseLayout()
 
     fun keepLayout(layout: String) {
-        settings.edit().putString(LAYOUT_KEY, layout).apply()
+        settings.edit().keeping(layout).apply()
     }
 
     fun organiseNewSongs(on: Boolean, layout: String) {
-        settings.edit().putBoolean(NEW_SONGS_KEY, on).putString(LAYOUT_KEY, layout).apply()
+        settings.edit().putBoolean(NEW_SONGS_KEY, on).keeping(layout).apply()
         newSongs.value = on
     }
 
@@ -139,7 +156,6 @@ class FolderOrganising(
     }
 
     companion object {
-        const val LAYOUT_KEY = "organise-layout"
         const val NEW_SONGS_KEY = "organise-new-songs"
     }
 }

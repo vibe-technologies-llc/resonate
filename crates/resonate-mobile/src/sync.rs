@@ -198,8 +198,8 @@ impl Syncing {
     }
 
     pub(crate) fn files_by(&self, layout: &str) {
-        if Layout::read(layout).is_ok() {
-            *self.filed_as.lock() = Some(layout.to_owned());
+        if let Ok(read) = Layout::read(layout) {
+            *self.filed_as.lock() = Some(read.told());
         }
     }
 }

@@ -157,7 +157,7 @@ keys! {
     ShuffleSpreadsArtists = "shuffle-spreads-artists";
     ShuffleSpreadsAlbums = "shuffle-spreads-albums";
     ShuffleFreshFirst = "shuffle-fresh-first";
-    OrganiseAs = "organise-as";
+    OrganiseAs = "organise-layout";
     Notify = "notify", on;
     CheckForUpdates = "check-for-updates", on;
     UpdateDismissed = "update-dismissed";

@@ -404,6 +404,29 @@ fn writing_or_forgetting_the_download_switch_takes_the_stall_spelling_out_of_the
 }
 
 #[test]
+fn keeping_an_upgraded_layout_writes_the_new_key_and_takes_the_older_one_out_of_the_file() {
+    let folder = env::temp_dir().join(format!("resonate-config-layout-{}", process::id()));
+    let path = folder.join("config.toml");
+
+    fs::create_dir_all(&folder).expect("a temporary folder");
+    fs::write(&path, "organise-as = \"{album} [live]/{title}\"\n").expect("an older file");
+
+    let before = load(Some(&path)).expect("the older file reads");
+    let upgraded = before.organise_as().to_string();
+
+    store(&path, ConfigKey::OrganiseAs, upgraded.as_str()).expect("written");
+
+    let stored = fs::read_to_string(&path).expect("the file");
+    let after = load(Some(&path)).expect("the file reads");
+    let _ = fs::remove_dir_all(&folder);
+
+    assert_eq!(upgraded, "{album} [[live]]/{title}");
+    assert!(stored.contains("organise-layout = "));
+    assert!(!stored.contains("organise-as"));
+    assert_eq!(after.organise_as(), before.organise_as());
+}
+
+#[test]
 fn a_removed_contact_is_ignored_when_read_and_dropped_on_the_next_edit() {
     let scratch = Scratch::new().seed("contact = 7\nonline = false\n");
 

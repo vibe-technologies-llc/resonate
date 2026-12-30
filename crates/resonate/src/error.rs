@@ -143,6 +143,9 @@ pub enum Error {
     #[error("{key} in {path} is not one of the settings it accepts", path = path.display())]
     ConfigValue { path: PathBuf, key: ConfigKey },
 
+    #[error("{spelt} in {path} is not one of the settings it accepts", path = path.display())]
+    RetiredValue { path: PathBuf, spelt: &'static str },
+
     #[cfg(feature = "ui")]
     #[error("the keys in {path} would not bind", path = path.display())]
     KeysRefused {

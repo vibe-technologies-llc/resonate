@@ -560,10 +560,11 @@ platforms; the catalog seam stays thin.
   every note on in its snapshot (`a_catalog_that_takes_no_answers_passes_them_on_untouched`).
 - **Each device tells the layout it files songs by, so a phone landing a song looks where a paired
   device would have filed a copy.** `Catalog::organise_layout` (none by default, which tells
-  nothing and keeps what was told) is the desktop's `organise-as`, default included (`FiledAs`,
+  nothing and keeps what was told) is the desktop's `organise-layout`, default included (`FiledAs`,
   set from the settings when the service starts and on every settled read of the file by the
   watcher, which never rearranges the service for it; a new layout moves `revision`, so a look
-  follows at once), and on a phone the layout its last landing or *Organise* plan was handed
+  follows at once), told as `Layout::told` and read by `Layout::read_told` (`library.md`), so a
+  device of before optional parts keeps its brackets as letters, and on a phone the layout its last landing or *Organise* plan was handed
   (`mobile.md`). A look stamps and owes a `layouts` row for this device only where the text
   differs from the row's, so an unchanged layout is never told again; an arrival is last writer
   wins per device and a device's own note is passed over, as a handoff's. `Ledger::layouts` leaves
@@ -936,7 +937,7 @@ or hid the row, or a second sender naming it otherwise is never refused and fetc
 (`a_song_whose_audio_the_vault_already_holds_under_another_recording_is_held_under_both`,
 `a_song_whose_audio_a_vault_import_keeps_is_held_though_its_file_is_gone_and_never_vaulted_beside_it`);
 every vault landing notes `songs_received` as a filing does. With no vault, a song is
-filed in the music folder under `organise-as` like a delivery (`filed::landed_beside`) and that
+filed in the music folder under `organise-layout` like a delivery (`filed::landed_beside`) and that
 file alone read into the catalog (`scan::read_the_landed`, `library.md`), so a batch of songs costs
 a probe each and never a walk of the root a song. Before reading a newly placed file, the receiver writes the recording's title,
 artist, album and MBID and the supplied album artist, date and numbers into its tags, with

@@ -382,6 +382,18 @@ pub enum Error {
     #[error("the naming layout holds {fault:?} at byte {at}")]
     LayoutSyntax { at: usize, fault: LayoutFault },
 
+    #[error("the optional part of the naming layout opened at byte {at} is never closed")]
+    LayoutBracketUnclosed { at: usize },
+
+    #[error("the naming layout closes an optional part at byte {at} that none opened")]
+    LayoutBracketUnopened { at: usize },
+
+    #[error("the naming layout opens an optional part inside another at byte {at}")]
+    LayoutOptionalNested { at: usize },
+
+    #[error("the optional part of the naming layout at byte {at} holds no field")]
+    LayoutOptionalNamesNoField { at: usize },
+
     #[error("the naming layout asks for {field}, which names nothing a track is known by")]
     UnknownLayoutField { field: FieldName },
 

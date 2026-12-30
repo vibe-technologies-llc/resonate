@@ -1875,7 +1875,7 @@
         <item quantity="other">%1$s; %2$d songs could not be moved</item>
     </plurals>
     <string name="organise_from">from %1$s</string>
-    <string name="organise_fields">Fields: {albumartist} {artist} {album} {title} {year} {disc} {track} {ext}. Slashes make folders; {disc} is written only for albums of more than one disc.</string>
+    <string name="organise_fields">Fields: {albumartist} {artist} {album} {title} {year} {disc} {track} {genre} {composer} {label} {codec} {ext}. Slashes make folders; {disc} is written only for albums of more than one disc. A part in [ ] is written only when every field in it is held; [[ and ]] write a square bracket.</string>
     <string name="organise_kept_in_place">A song whose place another file holds, or that names nothing to file it by, stays where it is.</string>
     <string name="organise_explained">The files move inside %1$s, each with its lyrics beside it. Favourites, plays and playlists follow them, and Library tools can put them back.</string>
     <string name="organise_this_folder">this folder</string>

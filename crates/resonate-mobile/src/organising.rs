@@ -51,6 +51,11 @@ pub fn default_organise_layout() -> String {
 }
 
 #[uniffi::export]
+pub fn upgraded_organise_layout(layout: String) -> String {
+    Layout::brackets_as_letters(&layout)
+}
+
+#[uniffi::export]
 pub fn organise_layout_problem(layout: String) -> Option<String> {
     Layout::read(&layout).err().map(|error| error.to_string())
 }
@@ -70,8 +75,9 @@ impl MobilePlayer {
         })?;
         let within = within_of(&folder);
         let held = self.songs_within(&within)?;
+        let credited = self.catalog.credited()?;
         let only: BTreeSet<String> = only.into_iter().collect();
-        Ok(planned(&layout, &within, &held, &only))
+        Ok(planned(&layout, &within, &held, &credited, &only))
     }
 
     pub fn songs_arrived_under(&self, folder: String, since_seconds: i64) -> Result<Vec<String>> {
@@ -138,7 +144,36 @@ impl MobilePlayer {
     }
 }
 
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub(crate) struct Credited {
+    composer: String,
+    label: String,
+}
+
 impl crate::catalog::Catalog {
+    pub(crate) fn credited(&self) -> Result<BTreeMap<u64, Credited>> {
+        let connection = self.0.lock();
+        let mut query = connection
+            .prepare(
+                "SELECT id, composer, label FROM documents WHERE composer != '' OR label != ''",
+            )
+            .map_err(|source| Error::store(StoreOp::Read, source))?;
+
+        query
+            .query_map([], |row| {
+                Ok((
+                    row.get::<_, i64>(0)? as u64,
+                    Credited {
+                        composer: row.get(1)?,
+                        label: row.get(2)?,
+                    },
+                ))
+            })
+            .map_err(|source| Error::store(StoreOp::Read, source))?
+            .collect::<rusqlite::Result<BTreeMap<_, _>>>()
+            .map_err(|source| Error::store(StoreOp::Read, source))
+    }
+
     fn songs_arrived_within(&self, within: &str, since: i64) -> Result<Vec<String>> {
         let connection = self.0.lock();
         let read_before: bool = connection
@@ -241,6 +276,7 @@ pub(crate) fn planned(
     layout: &Layout,
     within: &str,
     held: &[Track],
+    credited: &BTreeMap<u64, Credited>,
     only: &BTreeSet<String>,
 ) -> OrganisePlan {
     let mut discs: BTreeMap<String, u32> = BTreeMap::new();
@@ -270,6 +306,7 @@ pub(crate) fn planned(
             layout,
             track,
             discs.get(&album_of(track)).copied().unwrap_or(1),
+            credited.get(&track.id),
         ) else {
             plan.unplaced += 1;
             continue;
@@ -296,7 +333,12 @@ pub(crate) fn planned(
     plan
 }
 
-fn destination(layout: &Layout, track: &Track, discs: u32) -> Option<Vec<String>> {
+fn destination(
+    layout: &Layout,
+    track: &Track,
+    discs: u32,
+    credited: Option<&Credited>,
+) -> Option<Vec<String>> {
     let named = Named {
         album_artist: given(&track.album_artist),
         artist: given(&track.artist),
@@ -306,6 +348,10 @@ fn destination(layout: &Layout, track: &Track, discs: u32) -> Option<Vec<String>
         disc: track.disc_number.and_then(NonZeroU32::new),
         discs,
         track: track.track_number,
+        genre: given(&track.genre),
+        composer: credited.and_then(|credited| given(&credited.composer)),
+        label: credited.and_then(|credited| given(&credited.label)),
+        codec: given(&track.codec),
         extension: track
             .name
             .rsplit_once(EXTENSION_STARTS)
@@ -381,7 +427,10 @@ fn unescaped(text: &str) -> String {
 
 #[cfg(test)]
 mod tests {
+    use std::fs;
+
     use super::*;
+    use crate::harness::{FOLDER, Harness, silence};
 
     const WITHIN: &str = "resonate-folder://local/";
 
@@ -420,7 +469,7 @@ mod tests {
             ),
         ];
 
-        let plan = planned(&layout, WITHIN, &held, &BTreeSet::new());
+        let plan = planned(&layout, WITHIN, &held, &BTreeMap::new(), &BTreeSet::new());
 
         assert_eq!(plan.unchanged, 1);
         assert_eq!(
@@ -453,7 +502,7 @@ mod tests {
             song(4, "c.flac", "Goodbye", 6, None),
         ];
 
-        let plan = planned(&layout, WITHIN, &held, &BTreeSet::new());
+        let plan = planned(&layout, WITHIN, &held, &BTreeMap::new(), &BTreeSet::new());
 
         assert_eq!(plan.moves.len(), 1);
         assert_eq!(plan.moves[0].id, 1);
@@ -478,7 +527,7 @@ mod tests {
         ];
         let only = BTreeSet::from([held[1].uri.clone(), held[3].uri.clone()]);
 
-        let plan = planned(&layout, WITHIN, &held, &only);
+        let plan = planned(&layout, WITHIN, &held, &BTreeMap::new(), &only);
 
         assert_eq!(
             plan.moves,
@@ -513,7 +562,7 @@ mod tests {
             },
         ];
 
-        let plan = planned(&layout, &within, &held, &BTreeSet::new());
+        let plan = planned(&layout, &within, &held, &BTreeMap::new(), &BTreeSet::new());
 
         assert_eq!(within, format!("{TREE}%2F"));
         assert_eq!(plan.unchanged, 1);
@@ -533,6 +582,101 @@ mod tests {
             within_of("resonate-folder://local"),
             "resonate-folder://local/"
         );
+    }
+
+    fn tagged_wave(frames: &[(&[u8; 4], &str)]) -> Vec<u8> {
+        let mut body = Vec::new();
+
+        for (id, text) in frames {
+            body.extend_from_slice(*id);
+            body.extend_from_slice(&synchsafe(text.len() + 1));
+            body.extend_from_slice(&[0, 0, 3]);
+            body.extend_from_slice(text.as_bytes());
+        }
+
+        let mut tag = b"ID3\x04\x00\x00".to_vec();
+
+        tag.extend_from_slice(&synchsafe(body.len()));
+        tag.extend_from_slice(&body);
+
+        let mut file = silence();
+
+        file.extend_from_slice(b"id3 ");
+        file.extend_from_slice(&(tag.len() as u32).to_le_bytes());
+        file.extend_from_slice(&tag);
+
+        if tag.len() % 2 == 1 {
+            file.push(0);
+        }
+
+        let length = (file.len() - 8) as u32;
+
+        file[4..8].copy_from_slice(&length.to_le_bytes());
+        file
+    }
+
+    fn synchsafe(length: usize) -> [u8; 4] {
+        [21, 14, 7, 0].map(|shift| ((length >> shift) & 0x7f) as u8)
+    }
+
+    #[test]
+    fn a_phone_files_a_song_by_the_genre_composer_label_and_codec_its_file_carries() {
+        let harness = Harness::new();
+
+        fs::write(
+            harness.folder.join("x.wav"),
+            tagged_wave(&[
+                (b"TIT2", "Harbour Light"),
+                (b"TCON", "Folk"),
+                (b"TCOM", "Zoe Fairweather\0Ambrose Kell"),
+                (b"TPUB", "Northfield"),
+            ]),
+        )
+        .expect("a file");
+
+        let uri = format!("{FOLDER}x.wav");
+
+        harness
+            .player
+            .index_document(uri.clone(), "x.wav".into())
+            .expect("indexed");
+
+        let held = harness.player.songs_within(FOLDER).expect("held");
+        let credited = harness.player.catalog.credited().expect("credited");
+        let layout =
+            Layout::read("{genre}/{composer}/{label}[ {year}]/{title} {codec}").expect("a layout");
+
+        let plan = planned(&layout, FOLDER, &held, &credited, &BTreeSet::from([uri]));
+
+        assert_eq!(
+            plan.moves
+                .iter()
+                .map(|song| song.to.clone())
+                .collect::<Vec<_>>(),
+            [[
+                "Folk",
+                "Zoe Fairweather",
+                "Northfield",
+                "Harbour Light PCM.wav"
+            ]
+            .map(String::from)
+            .to_vec()]
+        );
+    }
+
+    #[test]
+    fn a_layout_a_phone_kept_before_optional_parts_keeps_its_brackets() {
+        let upgraded = upgraded_organise_layout("{album}/{title} [{ext}]".into());
+        let held = [Track {
+            uri: format!("{WITHIN}a.flac"),
+            ..song(1, "a.flac", "Goodbye", 6, None)
+        }];
+        let layout = Layout::read(&upgraded).expect("upgraded");
+
+        let plan = planned(&layout, WITHIN, &held, &BTreeMap::new(), &BTreeSet::new());
+
+        assert_eq!(upgraded, "{album}/{title} [[{ext}]]");
+        assert_eq!(plan.moves[0].to, ["The Pier", "Goodbye [flac]"]);
     }
 
     #[test]

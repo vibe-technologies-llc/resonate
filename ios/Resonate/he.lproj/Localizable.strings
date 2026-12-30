@@ -745,7 +745,7 @@
 "organise.confirm.message" = "הקבצים יועברו בתוך %@, כל אחד עם המילים שלו לצדו. המועדפים, ההשמעות ורשימות ההשמעה עוברים איתם, ו“כלי הספרייה” יכולים להחזיר אותם.";
 "organise.in-place" = "כבר במקום";
 "organise.layout" = "מבנה";
-"organise.layout.fields" = "שדות: {albumartist} {artist} {album} {title} {year} {disc} {track} {ext}. לוכסנים יוצרים תיקיות; {disc} נכתב רק באלבומים של יותר מדיסק אחד.";
+"organise.layout.fields" = "שדות: {albumartist} {artist} {album} {title} {year} {disc} {track} {genre} {composer} {label} {codec} {ext}. לוכסנים יוצרים תיקיות; {disc} נכתב רק באלבומים של יותר מדיסק אחד. חלק בתוך [ ] נכתב רק כשכל השדות שבו קיימים; [[ ו-]] כותבים סוגר מרובע.";
 "organise.layout.usual" = "שימוש במבנה הרגיל";
 "organise.new-songs" = "ארגון שירים חדשים עם הגעתם";
 "organise.new-songs.footer" = "שירים שהורדה, מכשיר אחר או סריקה מכניסים לתיקייה שאפשר לכתוב בה מסודרים לפי המבנה ברגע שהם מגיעים. הסריקה הראשונה של תיקייה אינה מסדרת דבר.";

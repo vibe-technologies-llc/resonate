@@ -1030,7 +1030,7 @@ impl RootView {
                 kit::field(
                     words::settings_library::template_label(),
                     self.text_field(
-                        "organise-as",
+                        "organise-layout",
                         &self.settings_fields.read(cx).organising.clone(),
                         |this, window, cx| this.leave_organising(window, cx),
                         cx,

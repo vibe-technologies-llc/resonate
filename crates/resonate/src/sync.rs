@@ -177,7 +177,7 @@ struct FiledAs {
 #[cfg(feature = "sync")]
 impl FiledAs {
     fn told_by(&self, config: &Config) {
-        let layout = config.organise_as().to_string();
+        let layout = config.organise_as().told();
         let mut held = self.layout.lock();
 
         if held.as_deref() != Some(layout.as_str()) {
@@ -2719,7 +2719,7 @@ mod tests {
         written_whole(
             &settings,
             &format!(
-                "sync-key = \"{}\"\norganise-as = \"{FILED_AS}\"\n",
+                "sync-key = \"{}\"\norganise-layout = \"{FILED_AS}\"\n",
                 held.code()
             ),
         );

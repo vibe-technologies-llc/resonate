@@ -1466,10 +1466,11 @@ reads the list again after each keep.
 **A folder is organised by the desktop's layout, its files moved by the front end** (`organising.rs`).
 `plan_organise(folder, layout, only)` reads the layout through `resonate_library::Layout` (refused as
 `LayoutUnreadable`; `organise_layout_problem` says why before asking, `default_organise_layout` is
-`DEFAULT_LAYOUT`) and renders every unhidden document whose URI lies under the folder's prefix
+`DEFAULT_LAYOUT`, `upgraded_organise_layout` doubles the brackets of a layout kept before optional
+parts, `library.md`) and renders every unhidden document whose URI lies under the folder's prefix
 through `Layout::render` with `Named` filled from its row (album artist, artist and album where
 given, title, the year off the date's first four digits, disc, the album's disc count, track,
-the file name's extension) under `Naming::Anything`. A song rendering nothing is `unplaced`, one
+genre, composer, label, codec and the file name's extension) under `Naming::Anything`. A song rendering nothing is `unplaced`, one
 already at its place `unchanged`, one whose place another song stands at or claimed first `taken`;
 the rest are `FiledSong`s (id, URI, the path's components). A non-empty `only` (document URIs)
 plans those songs alone while every other song still holds its place, so a song arriving is never
@@ -1499,8 +1500,9 @@ back through the same unescaping (`a_granted_tree_holds_its_songs_beneath_the_en
 
 **Android organises a writable tree from its row in Music folders** (`OrganiseScreen`, `FolderOrganising`,
 `FolderFiling`; iOS's `OrganiseView.swift`, `ios.md`): the row's *Organise* button (shown where the
-grant is writable, never for Downloads) opens a page with a layout field (`organise-layout` in
-`library-features`, `default_organise_layout` until changed, `organise_layout_problem` under the field
+grant is writable, never for Downloads) opens a page with a layout field (`organise-pattern` in
+`library-features`, `KeptLayout`, the older `organise-layout` read with its brackets as letters and
+removed by the next keep, `KeptLayoutTest`, `default_organise_layout` until changed, `organise_layout_problem` under the field
 and *Organise* off while it speaks), a preview 300 ms after the last keystroke (`plan_organise` on the IO
 dispatcher given `MusicDocuments.rootDocument`, the root's document URI as the scan spells it: the
 counts and the first fifty moves; a plan stands only for the layout it was made for, so *Organise*

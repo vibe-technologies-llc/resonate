@@ -2649,7 +2649,7 @@ the file is still the listener's; the vault's objects are not listed
 
 ## Organising
 
-`Library::organise` files every scanned track under a layout (`organise-as` key, `--as` per run) via
+`Library::organise` files every scanned track under a layout (`organise-layout` key, `--as` per run) via
 `resonate organise` and the settings pane's *Organising* group. It takes `Library::scan`'s `Walk`
 guard and re-keys a sleeve-keyed album after moves land.
 
@@ -2657,15 +2657,34 @@ guard and re-keys a sleeve-keyed album after moves land.
   `Piece::Literal`s and `Piece::Named(Field)`s, so no `/` reaches a literal or field. Empty segment:
   `LayoutFault::EmptySegment`; `.`/`..`: `Error::LayoutEscapes`; `{{`/`}}` write a brace; unclosed
   `{`: `LayoutFault::Unclosed`; unknown name: `Error::UnknownLayoutField`. Refused when
-  `organise-as` is *read*, so a typo is a startup error, never a half-moved library. With
+  `organise-layout` is *read*, so a typo is a startup error, never a half-moved library. With
   `as_one_component` writing a value's `/` as `-`, neither a tagger's text nor the template can name
   a path outside the file's root. `DEFAULT_LAYOUT` = `{albumartist}/{album}/{disc}{track} {title}`
   is asserted against `Display for Layout`.
+- **The fields** are album artist, artist, album, title, year, disc, track, genre, composer, label,
+  codec and extension (`Field`). Genre and composer are the first of a list (`LISTED_APART_BY`),
+  label the album's (`albums.label`), codec `Codec::as_str`, an `Unknown` one holding nothing. A
+  delivery filed by `filed.rs` and a song landed from another device know none of genre, composer,
+  label or codec, so those write nothing there.
+- **`[ … ]` is an optional part** (`Piece::Optional`), written only when every field inside it
+  writes something; it never crosses a `/`, holds a field and no other part, and `[[`/`]]` write a
+  square bracket. A run of `]` inside a part closes it where the run is odd, so brackets beside a
+  part's delimiters stay outside it. Refusals are `LayoutBracketUnclosed`,
+  `LayoutBracketUnopened`, `LayoutOptionalNested` and `LayoutOptionalNamesNoField`. A segment whose
+  only content is a missing part is dropped like any empty one, and `{ext}` inside a missing part
+  leaves the extension appended (`an_optional_part_is_written_only_when_every_field_inside_it_is_held`,
+  `a_folder_of_nothing_but_a_missing_optional_part_is_not_made`,
+  `the_extension_inside_a_missing_optional_part_is_appended_after_all`).
+- **A pattern kept before optional parts keeps its brackets as letters**
+  (`Layout::brackets_as_letters` doubles them): the settings file's old `organise-as` key
+  (`binary.md`), a phone's old preference (`android.md`, `ios.md`) and a layout a paired device told
+  unmarked (`sync.md`). `Layout::told` marks a layout with brackets `{optional-parts}`, which an
+  older build refuses as an unknown field, and `read_told` upgrades every unmarked one.
 - **A component is what a filesystem takes; a segment resolving to nothing is dropped.**
   `as_one_component`: `/` to `-`, control characters dropped, whitespace and dots trimmed at both
   ends (a scan passes a dot-name over and would prune what was filed there), cut to
   `COMPONENT_BYTES` (255) on a character boundary. The extension is appended only if the layout
-  lacks `{ext}`; the last segment's budget is 255 less it (`Segment::write_ahead_of_the_extension`),
+  lacks `{ext}`; the last segment's budget is 255 less it (`written_ahead_of_the_extension`),
   else a cut name loses its extension and the next scan prunes the file with its plays. A middle
   segment resolving to nothing is skipped; the *last*: `Refusal::Unidentified`. **Volume limits are
   per root**: `Naming::of` finds the root's mount in `/proc/self/mounts`, and on macOS, which has no

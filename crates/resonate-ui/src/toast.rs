@@ -478,6 +478,13 @@ fn standing_in_the_way(error: &resonate_library::Error) -> Option<String> {
         }
 
         Library::LayoutSyntax { .. } => words::toast::layout_syntax(),
+
+        Library::LayoutBracketUnclosed { .. } | Library::LayoutBracketUnopened { .. } => {
+            words::toast::layout_brackets()
+        }
+
+        Library::LayoutOptionalNested { .. } => words::toast::layout_nested(),
+        Library::LayoutOptionalNamesNoField { .. } => words::toast::layout_no_field(),
         Library::LayoutEscapes { .. } => words::toast::layout_escapes(),
         Library::AlreadyWalking => words::toast::already_walking(),
         Library::AlreadyAsking { .. } => words::toast::already_asking(),

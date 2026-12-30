@@ -3,7 +3,6 @@ import ResonateNative
 import SwiftUI
 
 enum OrganiseLayout {
-    private static let key = "organise-layout"
     private static let newSongsKey = "organise-new-songs"
 
     private static var settings: UserDefaults {
@@ -11,11 +10,11 @@ enum OrganiseLayout {
     }
 
     static var kept: String {
-        settings.string(forKey: key) ?? defaultOrganiseLayout()
+        KeptLayout.read(settings, upgrade: { upgradedOrganiseLayout(layout: $0) }) ?? defaultOrganiseLayout()
     }
 
     static func keep(_ layout: String) {
-        settings.set(layout, forKey: key)
+        KeptLayout.keep(layout, in: settings)
     }
 
     static var newSongs: Bool {

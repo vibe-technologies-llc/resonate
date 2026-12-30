@@ -1109,7 +1109,7 @@ mod tests {
             .collect();
         let layout = Layout::read(DEFAULT_LAYOUT).expect("the usual layout");
 
-        let plan = planned(&layout, &within, &held, &BTreeSet::new());
+        let plan = planned(&layout, &within, &held, &BTreeMap::new(), &BTreeSet::new());
 
         json!({
             "rootId": ROOT,

@@ -954,12 +954,12 @@ fn a_filter_phase_is_spelt_the_way_its_flag_is() {
 }
 
 #[test]
-fn a_layout_the_parser_cannot_read_names_the_organise_as_key() {
+fn a_layout_the_parser_cannot_read_names_the_organise_layout_key() {
     for text in [
-        "organise-as = \"{album}/{genre}\"",
-        "organise-as = \"{album}/{title\"",
-        "organise-as = \"../{album}/{title}\"",
-        "organise-as = \"\"",
+        "organise-layout = \"{album}/{mood}\"",
+        "organise-layout = \"{album}/{title\"",
+        "organise-layout = \"../{album}/{title}\"",
+        "organise-layout = \"\"",
     ] {
         let error = read(text).expect_err("a template the reader refuses");
 
@@ -975,7 +975,7 @@ fn a_layout_the_parser_cannot_read_names_the_organise_as_key() {
         );
     }
 
-    let error = read("organise-as = 3").expect_err("an integer is not a template");
+    let error = read("organise-layout = 3").expect_err("an integer is not a template");
 
     assert!(
         matches!(
@@ -997,7 +997,7 @@ fn a_file_that_names_no_layout_organises_as_this_build_ships() {
     assert_eq!(config.organise_as, None);
     assert_eq!(config.organise_as(), Layout::default());
 
-    let named = read("organise-as = \"{artist}/{year} {album}/{track} {title}\"")
+    let named = read("organise-layout = \"{artist}/{year} {album}/{track} {title}\"")
         .expect("a well formed document");
 
     assert_eq!(
@@ -1069,4 +1069,44 @@ fn the_suggestions_are_resonates_own_unless_the_file_names_another_and_an_unknow
         SuggestionAlgorithm::YoutubeMusic
     );
     assert!(unknown.is_err());
+}
+
+#[test]
+fn a_layout_written_before_optional_parts_keeps_its_brackets_as_letters() {
+    let older = read("organise-as = \"{album}/{title} [{ext}]\"").expect("an older file");
+
+    assert_eq!(
+        older.organise_as,
+        Layout::read("{album}/{title} [[{ext}]]").ok()
+    );
+
+    let newer = read("organise-layout = \"{album}[ ({label})]/{title}\"").expect("a newer file");
+
+    assert_eq!(
+        newer.organise_as,
+        Layout::read("{album}[ ({label})]/{title}").ok()
+    );
+
+    let both = read("organise-as = \"{artist}/{title}\"\norganise-layout = \"{album}/{title}\"")
+        .expect("both spellings");
+
+    assert_eq!(both.organise_as, Layout::read("{album}/{title}").ok());
+}
+
+#[test]
+fn an_older_layout_key_the_parser_cannot_read_is_refused_under_its_own_name() {
+    for text in ["organise-as = \"{album}/{mood}\"", "organise-as = 3"] {
+        let error = read(text).expect_err("a template the reader refuses");
+
+        assert!(
+            matches!(
+                error,
+                Error::RetiredValue {
+                    spelt: "organise-as",
+                    ..
+                }
+            ),
+            "{text}: {error:?}"
+        );
+    }
 }

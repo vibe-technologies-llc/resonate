@@ -163,6 +163,10 @@ pub(super) struct RawFiled {
     pub(super) album_artist: Option<String>,
     pub(super) track: Option<i64>,
     pub(super) disc: Option<i64>,
+    pub(super) genre: Option<String>,
+    pub(super) composer: Option<String>,
+    pub(super) label: Option<String>,
+    pub(super) codec: i64,
 }
 
 impl RawFiled {
@@ -179,12 +183,23 @@ impl RawFiled {
             album_artist: row.get(8)?,
             track: row.get(9)?,
             disc: row.get(10)?,
+            genre: row.get(11)?,
+            composer: row.get(12)?,
+            label: row.get(13)?,
+            codec: row.get(14)?,
         })
     }
 
     pub(super) fn into_filed(self, discs: &AHashMap<i64, u32>) -> Result<TrackToFile> {
+        let id = TrackId::new(self.id as u64)?;
+        let codec = store::codec_from_code(self.codec, id)?;
+
         Ok(TrackToFile {
-            id: TrackId::new(self.id as u64)?,
+            id,
+            genre: self.genre,
+            composer: self.composer,
+            label: self.label,
+            codec,
             path: store::path_of(&self.path),
             root: store::path_of(&self.root),
             title: self.title,

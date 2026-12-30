@@ -745,7 +745,7 @@
 "organise.confirm.message" = "The files move inside %@, each with its lyrics beside it. Favourites, plays and playlists follow them, and Library tools can put them back.";
 "organise.in-place" = "Already in place";
 "organise.layout" = "Layout";
-"organise.layout.fields" = "Fields: {albumartist} {artist} {album} {title} {year} {disc} {track} {ext}. Slashes make folders; {disc} is written only for albums of more than one disc.";
+"organise.layout.fields" = "Fields: {albumartist} {artist} {album} {title} {year} {disc} {track} {genre} {composer} {label} {codec} {ext}. Slashes make folders; {disc} is written only for albums of more than one disc. A part in [ ] is written only when every field in it is held; [[ and ]] write a square bracket.";
 "organise.layout.usual" = "Use the usual layout";
 "organise.new-songs" = "Organise new songs as they arrive";
 "organise.new-songs.footer" = "Songs a download, another device or a scan brings into a folder you can write to are filed by the layout once they land. A folder's first scan files nothing.";

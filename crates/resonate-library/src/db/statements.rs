@@ -305,7 +305,8 @@ pub(super) const TRACKS_TO_FILE: &str = concat!(
             tracks.artist, tracks.album_id, ",
     album_title!(),
     ", a.year, artists.name,
-            tracks.track_number, tracks.disc_number
+            tracks.track_number, tracks.disc_number,
+            tracks.genre, tracks.composer, a.label, tracks.codec
        FROM tracks
        JOIN roots ON roots.id = tracks.root_id
        LEFT JOIN albums a ON a.id = tracks.album_id

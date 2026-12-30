@@ -1,6 +1,6 @@
 use std::{num::NonZeroU32, path::Path};
 
-use resonate_codec::{Sources, TagSet, probe};
+use resonate_codec::{Codec, Sources, TagSet, probe};
 use resonate_core::MediaLocation;
 use resonate_library::{Layout, Named, Naming};
 use unicode_normalization::UnicodeNormalization;
@@ -25,6 +25,10 @@ struct Spelled {
     disc: Option<NonZeroU32>,
     discs: u32,
     track: Option<u32>,
+    genre: Option<String>,
+    composer: Option<String>,
+    label: Option<String>,
+    codec: Option<Codec>,
 }
 
 impl Spelled {
@@ -38,6 +42,10 @@ impl Spelled {
             disc: self.disc,
             discs: self.discs,
             track: self.track,
+            genre: self.genre.as_deref().and_then(given),
+            composer: self.composer.as_deref().and_then(given),
+            label: self.label.as_deref().and_then(given),
+            codec: self.codec.map(Codec::as_str),
             extension: Some(extension),
         }
     }
@@ -49,16 +57,20 @@ pub(super) fn folders_filed_in(
     layout: &str,
     synced: &[String],
 ) -> Vec<Vec<String>> {
-    let tags = probe(sources, &MediaLocation::local(waiting.path.clone()))
-        .map(|info| info.tags)
+    let (tags, codec) = probe(sources, &MediaLocation::local(waiting.path.clone()))
+        .map(|info| (info.tags, Some(Codec::from_id(info.codec))))
         .unwrap_or_default();
-    let spellings = spellings_of(tags, &waiting.received.song);
+
+    let spellings = spellings_of(tags, codec, &waiting.received.song);
     let mut layouts: Vec<Layout> = Vec::new();
 
-    for read in [layout]
+    for read in Layout::read(layout)
         .into_iter()
-        .chain(synced.iter().map(String::as_str))
-        .filter_map(|text| Layout::read(text).ok())
+        .chain(
+            synced
+                .iter()
+                .filter_map(|told| Layout::read_told(told).ok()),
+        )
         .chain([Layout::default()])
     {
         if !layouts.contains(&read) {
@@ -108,7 +120,7 @@ pub(super) fn weighed<'a>(
     at_the_root.chain(filed).collect()
 }
 
-fn spellings_of(tags: TagSet, song: &SearchSong) -> Vec<Spelled> {
+fn spellings_of(tags: TagSet, codec: Option<Codec>, song: &SearchSong) -> Vec<Spelled> {
     let or_else = |tag: Option<String>, sent: &str| {
         tag.filter(|text| given(text).is_some())
             .unwrap_or_else(|| sent.to_owned())
@@ -127,6 +139,10 @@ fn spellings_of(tags: TagSet, song: &SearchSong) -> Vec<Spelled> {
             .unwrap_or_default()
             .max(disc.map_or(1, NonZeroU32::get)),
         track: tags.track_number.or(song.position),
+        genre: tags.genre,
+        composer: tags.credits.composer,
+        label: tags.label,
+        codec,
     };
 
     if as_indexed.album_artist.is_some() {
@@ -200,6 +216,28 @@ mod tests {
             name: name.to_owned(),
             folder: folder.iter().map(|part| (*part).to_owned()).collect(),
         }
+    }
+
+    #[test]
+    fn a_layout_another_device_told_before_optional_parts_names_the_folder_with_its_brackets() {
+        let mut arriving = waiting();
+
+        arriving.received.song.artist = "Sölvi".to_owned();
+        arriving.received.song.album = "Seabrook".to_owned();
+        arriving.received.song.title = "Wavebreak".to_owned();
+
+        let folders = folders_filed_in(
+            &Sources::local(),
+            &arriving,
+            "{album}",
+            &[
+                "{artist} [live]/{title}".to_owned(),
+                "{optional-parts}{album}[ ({label})]/{title}".to_owned(),
+            ],
+        );
+
+        assert!(folders.contains(&vec!["Sölvi [live]".to_owned()]));
+        assert!(folders.contains(&vec!["Seabrook".to_owned()]));
     }
 
     #[test]

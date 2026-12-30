@@ -1740,6 +1740,10 @@ pub(crate) fn file_song(
             .unwrap_or(1)
             .max(disc.map_or(1, NonZeroU32::get)),
         track: tags.track_number,
+        genre: None,
+        composer: None,
+        label: None,
+        codec: None,
         extension: Some(extension.as_str()),
     };
 

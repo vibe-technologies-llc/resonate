@@ -434,7 +434,13 @@ pub(crate) const MIGRATIONS: &[&str] = &[
     OUTPUTS_KEEP_NAMED_SETUPS,
     OUTPUT_SETUPS_KEEP_THEIR_CHANNELS,
     QUEUES_KEEP_THEIR_REPEAT,
+    DOCUMENTS_KEEP_THEIR_COMPOSER_AND_LABEL,
 ];
+
+const DOCUMENTS_KEEP_THEIR_COMPOSER_AND_LABEL: &str = "
+ALTER TABLE documents ADD COLUMN composer TEXT NOT NULL DEFAULT '';
+ALTER TABLE documents ADD COLUMN label TEXT NOT NULL DEFAULT '';
+";
 
 const QUEUES_KEEP_THEIR_REPEAT: &str = "
 ALTER TABLE resume ADD COLUMN repeat INTEGER NOT NULL DEFAULT 0 CHECK (repeat BETWEEN 0 AND 2);
@@ -911,7 +917,7 @@ struct KeptTrack {
 
 const FRESH: &str = include_str!("catalog_fresh.sql");
 
-const FRESH_FOR_VERSION: usize = 55;
+const FRESH_FOR_VERSION: usize = 56;
 
 const ROWS_READ_PER_HOLD: usize = 256;
 

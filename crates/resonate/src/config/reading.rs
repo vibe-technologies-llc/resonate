@@ -175,17 +175,33 @@ pub(super) fn document(path: &Path, text: &str) -> Result<DocumentMut> {
 #[derive(Clone, Copy, Debug)]
 pub(super) struct Retired {
     spelt: &'static str,
-    became: Switch,
-    reads_as: fn(bool) -> bool,
+    became: Became,
+}
+
+#[derive(Clone, Copy, Debug)]
+enum Became {
+    Switch {
+        switch: Switch,
+        reads_as: fn(bool) -> bool,
+    },
+    LayoutWithBracketsAsLetters,
 }
 
 pub(super) const REMOVED_CONTACT: &str = "contact";
 
-const RETIRED: [Retired; 1] = [Retired {
-    spelt: "stall-downloads-on-metered",
-    became: Switch::DownloadOnMetered,
-    reads_as: std::ops::Not::not,
-}];
+const RETIRED: [Retired; 2] = [
+    Retired {
+        spelt: "stall-downloads-on-metered",
+        became: Became::Switch {
+            switch: Switch::DownloadOnMetered,
+            reads_as: std::ops::Not::not,
+        },
+    },
+    Retired {
+        spelt: "organise-as",
+        became: Became::LayoutWithBracketsAsLetters,
+    },
+];
 
 impl Retired {
     fn spelt(name: &str) -> Option<Self> {
@@ -195,22 +211,52 @@ impl Retired {
     pub(super) fn spellings_of(key: ConfigKey) -> impl Iterator<Item = &'static str> {
         RETIRED
             .into_iter()
-            .filter(move |retired| retired.became.key() == key)
+            .filter(move |retired| retired.became_key() == key)
             .map(|retired| retired.spelt)
     }
 
-    fn take_unless_said_anew(self, config: &mut Config, path: &Path, value: &Item) {
-        if config.switches.said(self.became).is_some() {
-            return;
+    fn became_key(self) -> ConfigKey {
+        match self.became {
+            Became::Switch { switch, .. } => switch.key(),
+            Became::LayoutWithBracketsAsLetters => ConfigKey::OrganiseAs,
         }
-        match value.as_bool() {
-            Some(said) => config.switches.say(self.became, (self.reads_as)(said)),
-            None => tracing::warn!(
-                key = self.spelt,
-                path = %path.display(),
-                "ignoring a retired setting that is not true or false"
-            ),
+    }
+
+    fn take_unless_said_anew(self, config: &mut Config, path: &Path, value: &Item) -> Result<()> {
+        match self.became {
+            Became::Switch { switch, reads_as } => {
+                if config.switches.said(switch).is_some() {
+                    return Ok(());
+                }
+
+                match value.as_bool() {
+                    Some(said) => config.switches.say(switch, reads_as(said)),
+                    None => tracing::warn!(
+                        key = self.spelt,
+                        path = %path.display(),
+                        "ignoring a retired setting that is not true or false"
+                    ),
+                }
+            }
+
+            Became::LayoutWithBracketsAsLetters => {
+                if config.organise_as.is_some() {
+                    return Ok(());
+                }
+
+                let read = value
+                    .as_str()
+                    .map(Layout::brackets_as_letters)
+                    .and_then(|template| layout(&template))
+                    .ok_or_else(|| Error::RetiredValue {
+                        path: path.to_path_buf(),
+                        spelt: self.spelt,
+                    })?;
+
+                config.organise_as = Some(read);
+            }
         }
+        Ok(())
     }
 }
 
@@ -243,7 +289,9 @@ pub(super) fn parse(path: &Path, text: &str, mut refused: impl FnMut(Error)) -> 
     }
 
     for (spelling, value) in retired {
-        spelling.take_unless_said_anew(&mut config, path, value);
+        if let Err(error) = spelling.take_unless_said_anew(&mut config, path, value) {
+            refused(error);
+        }
     }
     Ok(config)
 }

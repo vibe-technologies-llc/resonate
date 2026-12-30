@@ -20,9 +20,9 @@ use resonate_library::{
 };
 
 use crate::support::{
-    ALBUM, ALBUM_ARTIST, ARTIST, LOW_TIDE_SHEET, RELEASE, TITLE, TRACK, Tree, Wav, all, applied,
-    beside, filed_under, keys, landings, low_tide, mbid, only_album, options, png, previewed, scan,
-    scanned_sheet, the_row_of, words,
+    ALBUM, ALBUM_ARTIST, ARTIST, LABEL, LOW_TIDE_SHEET, RELEASE, TITLE, TRACK, Tree, Wav, all,
+    applied, beside, filed_under, keys, landings, low_tide, mbid, only_album, options, png,
+    previewed, scan, scanned_sheet, the_row_of, words,
 };
 
 fn nothing_moved(summary: &OrganiseSummary) {
@@ -2458,5 +2458,54 @@ fn a_whole_rescan_after_two_albums_land_in_one_folder_keeps_each_the_album_it_wa
         "a whole rescan filed a track under the album its new folder names"
     );
     assert_eq!(library.albums(&AlbumQuery::default())?.len(), 2);
+    Ok(())
+}
+
+#[test]
+fn a_scanned_song_is_filed_by_its_genre_composer_label_and_codec() -> Result<()> {
+    let tree = Tree::new();
+
+    tree.write(
+        "full.wav",
+        &Wav::new()
+            .text(TITLE, "Harbour Light")
+            .text(b"TCON", "Folk\0Rock")
+            .text(b"TCOM", "Zoe Fairweather\0Ambrose Kell")
+            .text(ALBUM, "Coastlines")
+            .text(LABEL, "Northfield Records")
+            .build(),
+    );
+    tree.write(
+        "bare.wav",
+        &Wav::new()
+            .text(TITLE, "Salt Road")
+            .text(ALBUM, "Inland")
+            .build(),
+    );
+
+    let library = Library::open_in_memory()?;
+
+    scan(&library, &options(&tree))?;
+
+    let summary = library
+        .organise(OrganiseOptions {
+            layout: Layout::read("{album}[ ({label})]/[{genre} - {composer} - ]{title} {codec}")?,
+            ..OrganiseOptions::default()
+        })?
+        .join()?;
+    let root = filed_under(&tree);
+
+    assert_eq!(
+        landings(&summary),
+        vec![
+            (root.join("bare.wav"), root.join("Inland/Salt Road PCM.wav")),
+            (
+                root.join("full.wav"),
+                root.join(
+                    "Coastlines (Northfield Records)/Folk - Zoe Fairweather - Harbour Light PCM.wav"
+                )
+            ),
+        ]
+    );
     Ok(())
 }
