@@ -3,13 +3,6 @@
 Gaps: what is not built, a limit by design, an unsupported format or a behaviour the listener cannot
 reach. Format and ordering are in [ROADMAP.md](ROADMAP.md).
 
-## Phones
-
-- [S · 0.27.0] iOS search does not know an invitation: a shared playlist's or a party's link is
-  searched for or opened as a music link, where Android and the desktop offer to join
-- [S · 0.27.0] iOS shows the first 500 songs a library search finds and has no way to the rest,
-  which `searchTracks` pages
-
 ## Playback and sound
 
 - [M · 0.27.0] ReplayGain has no automatic mode, album gain while an album plays in order and track
