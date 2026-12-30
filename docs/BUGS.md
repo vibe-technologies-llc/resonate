@@ -20,17 +20,6 @@ ordering are in [ROADMAP.md](ROADMAP.md).
 - [S · 0.27.0] A seek into a later link of a chained Ogg Opus file whose timestamps start above zero
   lands 24 frames from where it was asked
 
-## Network renderers
-
-- [S · 0.27.0] A second connection to a stream that drops before it is served ends the one playing:
-  `Feed::serve` counts it, superseding the first, before its head is written
-- [S · 0.27.0] A Cast receiver is asked for its status every 2 s where `cast.md` says 500 ms, so one
-  that is gone is noticed after about 12 s rather than 3: settle which is meant and make
-  `STATUS_ASKED_EVERY` and the rule agree
-- [S · 0.27.0] A Cast position that falls on a whole second is read as a truncated one and moves the
-  clock by up to half a second: `Feed::ahead_by` tells a UPnP reading from a Cast one by its
-  fraction being zero
-
 ## Window
 
 - [S · 0.27.0] Songs added to the queue can be lost to another press: an album's or artist's *Add to
