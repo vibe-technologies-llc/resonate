@@ -1826,6 +1826,9 @@
 "together.person.someone" = "Someone";
 "together.person.you" = "You";
 "together.press-again" = "Press again";
+"together.search.party" = "Join this listening party";
+"together.search.playlist" = "Join this shared playlist";
+"together.search.says" = "This is a Resonate invitation, not something to search for.";
 "together.server.reaching" = "Reaching the server…";
 "together.share" = "Share this playlist";
 "together.share.explained" = "Other people can follow this playlist or edit it with you. They get a link, and the songs stay on each person's own device.";

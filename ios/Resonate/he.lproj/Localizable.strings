@@ -1826,6 +1826,9 @@
 "together.person.someone" = "מישהו";
 "together.person.you" = "אני";
 "together.press-again" = "יש ללחוץ שוב";
+"together.search.party" = "הצטרפות למסיבת ההאזנה הזו";
+"together.search.playlist" = "הצטרפות לרשימת ההשמעה המשותפת הזו";
+"together.search.says" = "זו הזמנה של Resonate, לא משהו לחיפוש.";
 "together.server.reaching" = "פנייה לשרת…";
 "together.share" = "שיתוף רשימת ההשמעה הזו";
 "together.share.explained" = "אנשים אחרים יכולים לעקוב אחרי רשימת ההשמעה הזו או לערוך אותה איתך. הם מקבלים קישור, והשירים נשארים במכשיר של כל אחד.";

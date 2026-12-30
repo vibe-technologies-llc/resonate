@@ -1684,6 +1684,12 @@ wants read again and the download queue told) and *Dismiss* as buttons and in it
   so a heart tapped on a result moved it up under the finger; an answer to the same text holding the
   same songs keeps the order shown with the rows read, and only one whose songs differ is shown in
   its own order.
+- **A shared playlist's or a party's link in either search field is offered, never searched for**
+  (`SearchModel.invitation`, the boundary's `invitation_kind`, which the desktop's and the phones'
+  joining reads): `InvitationFound` says what it joins with *Join*, which calls `Together.arrive` and
+  so asks what an opened link asks (a party, or a list on another server). Neither the library nor
+  `OnlineAsked.chain` is asked for it, and it is never kept among the recent searches, since its code
+  is the list's or the party's key (`SearchedInvitationTests`).
 - **The Library tab searches the shelf shown**: one field over `Library.librarySearch`
   (`LibrarySearchField`, a glass capsule with *Cancel*, opened from the band's magnifier into the band's
   place; only the results' list, `LibraryFound`, starts below it, `contentMargins`, since the

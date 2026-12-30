@@ -15,6 +15,7 @@ public struct OnlineAsked: Hashable, Sendable {
     public let mode: OnlineMode?
 
     public static func chain(_ text: String) -> [OnlineAsked] {
+        if invitationKind(text: text) != nil { return [] }
         if isLink(text) { return [OnlineAsked(text: text, mode: nil)] }
         guard !text.isEmpty else { return [] }
         return OnlineMode.allCases.map { OnlineAsked(text: text, mode: $0) }

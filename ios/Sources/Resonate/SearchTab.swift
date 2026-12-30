@@ -39,6 +39,8 @@ private struct SearchTabContent: View {
             Group {
                 if query.isEmpty {
                     SearchStart(search: search, choose: { search.text = $0 })
+                } else if let invitation = search.invitation {
+                    InvitationFound(search: search, kind: invitation)
                 } else {
                     if !link {
                         Section {

@@ -41,6 +41,12 @@ public enum TogetherWords {
     public static var unreadableLink: String { said("together.link.unreadable") }
     public static var notAnInvitation: String { said("together.link.not-an-invitation") }
     public static var pressAgain: String { said("together.press-again") }
+    public static func foundInSearch(_ kind: InvitationKind) -> String {
+        kind == .party ? said("together.search.party") : said("together.search.playlist")
+    }
+
+    public static var foundInSearchSays: String { said("together.search.says") }
+
     public static var joinThisPartyAsks: String { said("together.join-party.ask") }
     public static var joinThisPartySays: String { said("together.join-party.says") }
     public static var joinAListOnAnotherServerAsks: String { said("together.join-list.ask") }

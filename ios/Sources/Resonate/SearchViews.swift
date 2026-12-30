@@ -39,6 +39,15 @@ struct SearchResults: View, Equatable {
     }
 
     var body: some View {
+        if let invitation = search.invitation {
+            InvitationFound(search: search, kind: invitation)
+        } else {
+            answer
+        }
+    }
+
+    @ViewBuilder
+    private var answer: some View {
         let found = search.found
         let query = search.answered
 
@@ -166,6 +175,28 @@ struct SearchResults: View, Equatable {
     private func picked() {
         chosen()
         search.remember()
+    }
+}
+
+struct InvitationFound: View {
+    @Environment(Library.self) private var library
+    let search: SearchModel
+    let kind: InvitationKind
+
+    var body: some View {
+        ContentUnavailableView {
+            Label(TogetherWords.foundInSearch(kind), systemImage: "person.2.badge.plus")
+        } description: {
+            Text(TogetherWords.foundInSearchSays)
+        } actions: {
+            Button("common.join") {
+                Keyboard.stow()
+                library.features.together.arrive(search.query)
+            }
+            .buttonStyle(.borderedProminent)
+            .disabled(library.features.together.joining)
+        }
+        .listRowSeparator(.hidden)
     }
 }
 

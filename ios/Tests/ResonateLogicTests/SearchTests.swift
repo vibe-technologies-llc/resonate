@@ -373,6 +373,62 @@ func eventually(_ condition: @MainActor () async -> Bool) async {
     }
 }
 
+@MainActor @Suite struct SearchedInvitationTests {
+    nonisolated static let links = [
+        "resonate://shared/E-ABCDE-12345",
+        "resonate://party/E-ABCDE-12345",
+        "  https://music.example/s/#E-ABCDE-12345 ",
+        "https://music.example/p/#E-ABCDE-12345",
+    ]
+
+    @Test(arguments: links)
+    func anInvitationTypedIsOfferedAndNeitherSearchedForNorAskedOnline(link: String) async {
+        let history = Defaults()
+        let asked = Asked()
+        let search = SearchModel(
+            answering: { query in
+                await asked.note(query)
+                return found()
+            },
+            reporting: { _ in },
+            remembering: true,
+            historySuite: history.name,
+            settle: .milliseconds(5)
+        )
+
+        search.text = link
+        search.remember()
+        try? await Task.sleep(for: .milliseconds(60))
+
+        #expect(search.invitation != nil)
+        #expect(!search.asking)
+        #expect(await asked.texts.isEmpty)
+        #expect(search.recents.isEmpty)
+        #expect(OnlineAsked.chain(search.query).isEmpty)
+    }
+
+    @Test func wordsAndOtherLinksAreNoInvitation() {
+        let history = Defaults()
+        let search = SearchModel(
+            answering: { _ in found() },
+            reporting: { _ in },
+            remembering: false,
+            historySuite: history.name
+        )
+
+        search.text = "resonate"
+        #expect(search.invitation == nil)
+        search.text = "https://open.spotify.com/track/abc"
+        #expect(search.invitation == nil)
+    }
+
+    @Test func theOfferSaysWhatIsJoined() {
+        #expect(TogetherWords.foundInSearch(.party) == "Join this listening party")
+        #expect(TogetherWords.foundInSearch(.playlist) == "Join this shared playlist")
+        #expect(TogetherWords.foundInSearchSays == "This is a Resonate invitation, not something to search for.")
+    }
+}
+
 @Suite struct LetterRunTests {
     func rows(_ names: [String]) -> [String] { names }
 

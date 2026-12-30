@@ -18,7 +18,9 @@ struct LibraryPlaylists: View {
         let playlists = library.playlistOrder.sorted(features.playlists.filter { folded.isEmpty || features.foldedName(of: $0).contains(folded) })
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
-                if folded.isEmpty || !playlists.isEmpty {
+                if let invitation = library.librarySearch.invitation {
+                    InvitationFound(search: library.librarySearch, kind: invitation)
+                } else if folded.isEmpty || !playlists.isEmpty {
                     shelf(playlists, whole: folded.isEmpty)
                 } else {
                     Text(said("library.playlists.none-matching", asked))

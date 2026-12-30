@@ -67,6 +67,7 @@ public final class SearchModel {
     public var isAsked: Bool { !query.isEmpty }
     public var hasAnswer: Bool { !answered.isEmpty }
     public var matchedNothing: Bool { hasAnswer && found.trackCount == 0 }
+    public var invitation: InvitationKind? { invitationKind(text: query) }
 
     @concurrent
     private static func changed(_ answer: LibrarySearch, from shown: LibrarySearch) async -> LibrarySearch? {
@@ -96,7 +97,7 @@ public final class SearchModel {
     public func remember() {
         guard let remembered, Self.kept(remembered) else { return }
         let kept = query
-        guard !kept.isEmpty else { return }
+        guard !kept.isEmpty, invitation == nil else { return }
 
         let stored = remembered.stringArray(forKey: Self.recentsKey) ?? []
         recents = Array(([kept] + stored.filter { $0.caseInsensitiveCompare(kept) != .orderedSame }).prefix(Self.recentsKept))
@@ -120,7 +121,7 @@ public final class SearchModel {
         let asked = generation
         let query = query
 
-        guard !query.isEmpty, !ignoringLinks || !OnlineAsked.isLink(query) else {
+        guard !query.isEmpty, invitation == nil, !ignoringLinks || !OnlineAsked.isLink(query) else {
             if hasAnswer {
                 found = Self.nothing
                 answered = ""
