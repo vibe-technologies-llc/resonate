@@ -196,16 +196,9 @@ class PlayerViewModel(private val resonate: Resonate) : ViewModel() {
         library.request { it.moveInQueue(from.toUInt(), landing) }
     }
 
-    fun remove(track: Track) {
-        val row = track.queueId ?: return
-        library.request { it.removeFromQueue(row) }
-    }
+    fun remove(track: Track) = removeAll(listOf(track))
 
-    fun removeAll(tracks: List<Track>) {
-        val rows = tracks.mapNotNull { it.queueId }
-        if (rows.isNotEmpty())
-            library.request { native -> rows.forEach { native.removeFromQueue(it) } }
-    }
+    fun removeAll(tracks: List<Track>) = library.removeFromQueue(tracks.mapNotNull { it.queueId })
 
     fun clear() {
         library.request { it.clearQueue() }

@@ -2767,6 +2767,9 @@
     <string name="signal_route_car">Audio de la voiture</string>
     <string name="signal_route_renderer">Lecteur réseau</string>
     <string name="signal_route_cast_receiver">Récepteur Google Cast</string>
+    <string name="queue_removed">Retiré de la file d’attente</string>
+    <string name="queue_restored">De retour dans la file d’attente</string>
+    <string name="queue_undo_lapsed">La file d’attente a changé, rien n’a été remis</string>
     <string name="playlist_file_import">Importer un fichier de playlist</string>
     <string name="playlist_file_export">Exporter la playlist</string>
     <string name="playlist_file_unread">Ce fichier n’a pas pu être lu</string>

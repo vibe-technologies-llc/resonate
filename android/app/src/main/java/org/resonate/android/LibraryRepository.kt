@@ -647,6 +647,32 @@ class LibraryRepository(
 
     suspend fun wholeQueue(): List<Track> = holding { withContext(Dispatchers.IO) { it.queue() } }
 
+    private val mutableQueueRemoval = MutableStateFlow<QueueRemoval?>(null)
+    val queueRemoval = mutableQueueRemoval.asStateFlow()
+    val queueSheetOpen = MutableStateFlow(false)
+
+    fun removeFromQueue(rows: List<ULong>) {
+        if (rows.isEmpty()) return
+        request { native ->
+            val before = runCatching { native.queue() }
+            rows.forEach { native.removeFromQueue(it) }
+            mutableQueueRemoval.value =
+                before.getOrNull()?.let { QueueUndo.removal(snapshot.value?.zone, it, rows) }
+        }
+    }
+
+    fun queueRemovalAnswered(removal: QueueRemoval, undo: Boolean) {
+        if (!mutableQueueRemoval.compareAndSet(removal, null) || !undo) return
+        request { native ->
+            if (!QueueUndo.stands(removal, snapshot.value?.zone, native.queue())) {
+                notice(R.string.queue_undo_lapsed)
+                return@request
+            }
+            QueueUndo.runs(removal).forEach { native.insertInQueue(it.trackIds, it.at.toUInt()) }
+            notice(R.string.queue_restored)
+        }
+    }
+
     fun wakePoll() {
         pollWakes.trySend(Unit)
     }

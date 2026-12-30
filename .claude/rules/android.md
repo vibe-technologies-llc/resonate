@@ -789,6 +789,14 @@ delete and undo are the native calls. A row plays its list from the position tap
 more than 8 MiB and a byte (`import_playlist_file` refuses past 8 MiB), opens the playlist made and
 says how many of the listed songs were found. A picker dismissed or absent says nothing.
 
+**A song removed from the queue can be put back** (`QueueUndo`, `LibraryRepository.removeFromQueue`):
+the removal keeps each row's place in the whole queue, and a snackbar offers *Undo*, which inserts
+the runs at those places (`insert_in_queue`), several coming back whole. It lapses, saying so, once a
+row left behind is gone or another zone is shown, and is not offered where a removed row is no song
+of the catalog (a served or streamed one). The queue sheet covers the shell's snackbar host, so while
+it stands it shows the offer on a host of its own (`QueueUndoOffer`, `queueSheetOpen`). A removal by
+an outside controller offers none (`QueueUndoTest`).
+
 **Songs are multi-selected from every list of songs** with one helper, `Selection<K>` (`Selection.kt`):
 a set of row keys, `begin`, `toggle`, `selectAll`, `retain` (rows that left the list are dropped, so a
 delete or a filter never leaves a ghost), `picked(items, keyOf)` (the chosen items in the order the

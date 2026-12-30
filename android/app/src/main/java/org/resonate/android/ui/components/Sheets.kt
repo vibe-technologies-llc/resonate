@@ -397,7 +397,7 @@ private fun SongSheet(request: SongSheetRequest, dismiss: () -> Unit) {
     val removal = buildList {
         request.queueId?.let { row ->
             add(SheetAction(Icons.Rounded.RemoveCircleOutline, words.string(R.string.queue_remove)) {
-                resonate.library.request { it.removeFromQueue(row) }
+                resonate.library.removeFromQueue(listOf(row))
             })
         }
         if (!track.served && resonate.features.songDeletable(track)) {

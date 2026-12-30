@@ -2768,6 +2768,9 @@
     <string name="signal_route_car">Car audio</string>
     <string name="signal_route_renderer">Network renderer</string>
     <string name="signal_route_cast_receiver">Google Cast receiver</string>
+    <string name="queue_removed">Removed from queue</string>
+    <string name="queue_restored">Back in the queue</string>
+    <string name="queue_undo_lapsed">The queue has changed, so nothing was put back</string>
     <string name="playlist_file_import">Import playlist file</string>
     <string name="playlist_file_export">Export playlist</string>
     <string name="playlist_file_unread">That file could not be read</string>

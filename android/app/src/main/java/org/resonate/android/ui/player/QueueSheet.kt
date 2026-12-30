@@ -36,6 +36,8 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SheetValue
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SwipeToDismissBox
 import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
@@ -43,6 +45,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -64,6 +67,7 @@ import org.resonate.android.R
 import org.resonate.android.nativecore.HandedOff
 import org.resonate.android.nativecore.SleepTimer
 import org.resonate.android.nativecore.Track
+import org.resonate.android.ui.LocalResonate
 import org.resonate.android.ui.clock
 import org.resonate.android.ui.components.CollectionRow
 import org.resonate.android.ui.components.HandoffRow
@@ -149,13 +153,23 @@ fun QueueSheet(model: PlayerViewModel, onDismiss: () -> Unit) {
                 }
             }
         }
+    val library = LocalResonate.current.library
+    DisposableEffect(library) {
+        library.queueSheetOpen.value = true
+        onDispose { library.queueSheetOpen.value = false }
+    }
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = state) {
-        QueueContent(
-            queue = queue,
-            presses = presses,
-            mixIntoQueue = { MixIntoQueueButton() },
-            servedDownload = { ExploreDownloadButton(it.uri) },
-        )
+        Box {
+            QueueContent(
+                queue = queue,
+                presses = presses,
+                mixIntoQueue = { MixIntoQueueButton() },
+                servedDownload = { ExploreDownloadButton(it.uri) },
+            )
+            val snackbar = remember { SnackbarHostState() }
+            QueueUndoOffer(snackbar)
+            SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).navigationBarsPadding())
+        }
     }
 }
 

@@ -2909,6 +2909,9 @@
     <string name="signal_route_car">שמע ברכב</string>
     <string name="signal_route_renderer">נגן ברשת</string>
     <string name="signal_route_cast_receiver">מקלט Google Cast</string>
+    <string name="queue_removed">הוסר מהתור</string>
+    <string name="queue_restored">חזר לתור</string>
+    <string name="queue_undo_lapsed">התור השתנה, ולכן דבר לא הוחזר</string>
     <string name="playlist_file_import">ייבוא קובץ רשימת השמעה</string>
     <string name="playlist_file_export">ייצוא רשימת ההשמעה</string>
     <string name="playlist_file_unread">לא ניתן היה לקרוא את הקובץ</string>

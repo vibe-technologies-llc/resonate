@@ -101,6 +101,7 @@ import org.resonate.android.ui.navigation.ScreenContent
 import org.resonate.android.ui.navigation.isServed
 import org.resonate.android.ui.navigation.rememberNavigator
 import org.resonate.android.ui.navigation.rootScreens
+import org.resonate.android.ui.player.QueueUndoOffer
 import org.resonate.android.ui.player.LocalPlayerExpansion
 import org.resonate.android.ui.player.MiniPlayer
 import org.resonate.android.ui.player.NowPlaying
@@ -207,6 +208,8 @@ fun ResonateApp(resonate: Resonate) {
                 ListOfferDialog()
                 InvitationArrivals()
                 WrappedReminded(snackbar)
+                val queueSheetShown by resonate.library.queueSheetOpen.collectAsStateWithLifecycle()
+                if (!queueSheetShown) QueueUndoOffer(snackbar)
             }
         }
     }
