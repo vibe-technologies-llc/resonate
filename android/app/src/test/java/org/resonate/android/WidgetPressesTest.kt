@@ -71,4 +71,17 @@ class WidgetPressesTest {
         assertFalse(held)
         assertFalse(second)
     }
+
+    @Test
+    fun aColdSkipThatBroughtNoRowsSeeksAndPlaysNothingAndALaterSkipTriesAgain() {
+        val nothing = WidgetPresses.skips(holdsARow = false, resumedRows = false)
+        val brought = WidgetPresses.skips(holdsARow = false, resumedRows = true)
+        val held = WidgetPresses.skips(holdsARow = true, resumedRows = false)
+        val again = WidgetPresses.resumesBeforeSkipping(holdsARow = false, resumedAlready = nothing)
+
+        assertFalse(nothing)
+        assertTrue(brought)
+        assertTrue(held)
+        assertTrue(again)
+    }
 }

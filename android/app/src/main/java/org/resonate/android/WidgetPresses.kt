@@ -31,4 +31,6 @@ object WidgetPresses {
 
     fun resumesBeforeSkipping(holdsARow: Boolean, resumedAlready: Boolean): Boolean =
         !holdsARow && !resumedAlready
+
+    fun skips(holdsARow: Boolean, resumedRows: Boolean): Boolean = holdsARow || resumedRows
 }

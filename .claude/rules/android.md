@@ -107,12 +107,15 @@ foreground, and under one mutex, so a second quick press neither resumes again n
 first's jump, resumes the saved queue the way `onPlaybackResumption` answers it (`savedQueue`, the
 same 8 s wait, its `setMediaItems` naming the held queue and so only jumping to the row), then
 calls the session player's `seekToNext` or `seekToPrevious`, which `SkippingPlayer` makes the
-boundary's `next` or `previous`, then prepares and plays: a cold skip always ends playing, which is
-what meets the foreground-service rule. A cold previous is therefore the boundary's own previous
+boundary's `next` or `previous`, then prepares and plays: a cold skip with rows ends playing, which is
+what meets the foreground-service rule. Where the queue could not be resumed or was empty and the
+session holds no row, it gives up the foreground and sends no seek, prepare or play, and a later
+skip resumes again (`WidgetPresses.skips`). A cold previous is therefore the boundary's own previous
 on the resumed row: the row before where the row was left within its first seconds, a restart of
 the row past them with *Previous restarts the song* on, as the same press on a warm paused player
 does. A skip that finds the session already holding a row, or one resumed for an earlier skip,
-does not resume again (`WidgetPresses.resumesBeforeSkipping`): it skips once and plays, as a play
+does not resume again (`WidgetPresses.resumesBeforeSkipping`, the earlier one counting only where
+it brought rows): it skips once and plays, as a play
 key reaching a held queue only plays. Every other press is a broadcast (`ResonateWidgets.widgetPress`, marked
 `FLAG_RECEIVER_FOREGROUND`, since the background queue of a busy phone held a pause past
 fifteen seconds) the provider sends through a
