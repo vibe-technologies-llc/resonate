@@ -186,6 +186,7 @@ impl Library {
             organise::noted(transaction, landed, noting)
         })?;
         undo::followed(&self.inner, landed);
+        self.inner.bookmarks_changed();
         Ok(())
     }
 

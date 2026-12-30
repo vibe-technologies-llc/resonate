@@ -273,6 +273,48 @@ pub(crate) fn history_handed_over(
         "UPDATE listens SET track_id = ?1 WHERE track_id = ?2",
         params![kept, taken],
     )?;
+    bookmarks_handed_over(transaction, kept, taken)?;
+    versions_handed_over(transaction, kept, taken)?;
+    Ok(())
+}
+
+fn bookmarks_handed_over(transaction: &Transaction<'_>, kept: i64, taken: i64) -> Result<()> {
+    changed(
+        transaction,
+        "DELETE FROM bookmarks
+          WHERE track_id = ?2
+            AND EXISTS (SELECT 1 FROM bookmarks AS standing
+                         WHERE standing.track_id = ?1
+                           AND standing.at = bookmarks.at
+                           AND standing.name IS bookmarks.name)",
+        params![kept, taken],
+    )?;
+    changed(
+        transaction,
+        "UPDATE bookmarks SET track_id = ?1 WHERE track_id = ?2",
+        params![kept, taken],
+    )?;
+    Ok(())
+}
+
+fn versions_handed_over(transaction: &Transaction<'_>, kept: i64, taken: i64) -> Result<()> {
+    for sql in [
+        "DELETE FROM versions_chosen
+          WHERE (track = ?1 AND held = ?2) OR (track = ?2 AND held = ?1)",
+        "DELETE FROM versions_chosen
+          WHERE track = ?2 AND EXISTS (SELECT 1 FROM versions_chosen AS standing WHERE standing.track = ?1)",
+        "UPDATE versions_chosen SET track = ?1 WHERE track = ?2",
+        "UPDATE versions_chosen SET held = ?1 WHERE held = ?2",
+        "DELETE FROM versions_held
+          WHERE (track = ?1 AND copy = ?2) OR (track = ?2 AND copy = ?1)",
+        "UPDATE OR IGNORE versions_held SET track = ?1 WHERE track = ?2",
+        "DELETE FROM versions_held WHERE track = ?2",
+        "UPDATE OR IGNORE versions_held SET copy = ?1 WHERE copy = ?2",
+        "DELETE FROM versions_held WHERE copy = ?2",
+        "UPDATE versions_kept SET track = ?1 WHERE track = ?2",
+    ] {
+        changed(transaction, sql, params![kept, taken])?;
+    }
     Ok(())
 }
 

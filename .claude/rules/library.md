@@ -812,7 +812,9 @@ file's module (`keeps::…`), and a test that starts its own binary again asks i
   land). The step `A_SONG_KEEPS_ITS_VERSIONS_BESIDE_IT` made `versions_held` and `versions_kept`,
   carried every held choice into `versions_held` and dropped every served one, so the song plays its
   own file again (`a_catalog_from_before_versions_were_kept_beside_their_song_keeps_its_choices_and_streams_none`).
-  An organise or a followed move keep the row's id and keep its versions; a copy forgotten or
+  A copy folded into its original (`copies::history_handed_over`) hands over its choice (the
+  original's own wins), its place among `versions_held` on both columns and its `versions_kept`
+  rows, dropping any that would name the original as its own version. An organise or a followed move keep the row's id and keep its versions; a copy forgotten or
   deleted takes its choice and its place among the versions with it. `Library::choose_version(track,
   copy)` refuses an unheld row (`Error::UnknownTrack`), notes the copy in `versions_held` and makes
   it the one that plays; choosing the song itself forgets the choice and leaves the versions held
@@ -2591,7 +2593,10 @@ library, `db/recompressing.rs` the rows it reads.
   a cut's place counts from its own start), an optional `name` (blank is none) and `made`.
   Keyed by the row's id as a favourite or a study is, it follows the row through a rescan and a
   move (both keep the id) and goes with it when the row is forgotten
-  (`a_place_kept_follows_its_row_through_a_move_and_goes_with_it`). `Library::add_bookmark` answers
+  (`a_place_kept_follows_its_row_through_a_move_and_goes_with_it`); a copy folded into its original
+  (`dedupe`, an organise that merges copies, a link that reaches its file) hands its places over to the
+  original, leaving one already there at the same `at` with the same name
+  (`a_copy_folded_into_its_original_hands_over_its_bookmarks_and_the_versions_it_stood_in`). `Library::add_bookmark` answers
   `None` for a row the catalog no longer holds; `bookmarks_of` lists them in order,
   `rename_bookmark` and `forget_bookmark` answer whether anything moved
   (`a_place_kept_in_a_song_is_listed_in_order_renamed_and_forgotten`). **Chapters are a file's other

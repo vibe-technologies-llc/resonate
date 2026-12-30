@@ -578,3 +578,62 @@ fn a_pair_changed_or_forgotten_since_it_was_found_is_not_folded_and_the_rest_sti
     );
     Ok(())
 }
+
+#[test]
+fn a_copy_folded_into_its_original_hands_over_its_bookmarks_and_the_versions_it_stood_in()
+-> Result<()> {
+    let tree = Tree::new();
+    let original = tree.write("Dogs.wav", &song("Dogs"));
+    let copy = tree.root.join("Dogs (1).wav");
+
+    fs::copy(&original, &copy).expect("a copy");
+
+    let beside_one = tree.write("Lantern.wav", &song("Lantern"));
+    let beside_two = tree.write("Sheep.wav", &song("Sheep"));
+    let beside_three = tree.write("Time.wav", &song("Time"));
+    let library = Library::open_in_memory()?;
+
+    library.trash_through(Some(Arc::clone(&taken_by_the_desktop()) as Arc<dyn Trashes>));
+    scan(&library, &options(&tree))?;
+
+    let found = library.identical_copies()?;
+    let kept = row_of(&library, &original)?;
+    let taken = row_of(&library, &copy)?;
+    let lantern = row_of(&library, &beside_one)?;
+    let sheep = row_of(&library, &beside_two)?;
+    let time = row_of(&library, &beside_three)?;
+
+    let at = Duration::from_secs(5);
+    let later = Duration::from_secs(9);
+
+    library.add_bookmark(kept, at, Some("Chorus"))?;
+    library.add_bookmark(taken, at, Some("Chorus"))?;
+    library.add_bookmark(taken, later, None)?;
+
+    library.choose_version(lantern, taken)?;
+    library.choose_version(kept, sheep)?;
+    library.choose_version(taken, time)?;
+    library.choose_version(sheep, taken)?;
+    library.choose_version(taken, kept)?;
+
+    assert_eq!(found.identical.len(), 1);
+
+    library.fold_copies(&found.identical)?;
+
+    let marks: Vec<_> = library
+        .bookmarks_of(kept)?
+        .into_iter()
+        .map(|bookmark| (bookmark.at, bookmark.name))
+        .collect();
+
+    assert_eq!(marks, [(at, Some("Chorus".to_owned())), (later, None)]);
+    assert_eq!(library.version_chosen_for(lantern)?, Some(kept));
+    assert_eq!(library.version_chosen_for(sheep)?, Some(kept));
+    assert_eq!(library.version_chosen_for(kept)?, Some(sheep));
+    assert!(
+        library
+            .variants_of(lantern)?
+            .is_some_and(|variants| variants.held.iter().any(|held| held.id == kept))
+    );
+    Ok(())
+}

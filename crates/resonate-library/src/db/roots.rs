@@ -128,6 +128,7 @@ impl Library {
                 Ok(())
             })?;
             self.inner.playlists_changed();
+            self.inner.bookmarks_changed();
         }
 
         let copies: Vec<TrackId> = standing.iter().map(|copy| copy.copy_id()).collect();
