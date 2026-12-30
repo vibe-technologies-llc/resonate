@@ -1197,6 +1197,7 @@ impl Worded {
             }
         }
     }
+
     fn fits_listed(&self, listed: &Listed) -> bool {
         let pieces = self.pieces.as_slice();
 

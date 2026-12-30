@@ -564,7 +564,7 @@ impl Catalog {
         self.0
             .lock()
             .execute(
-                "UPDATE documents SET title = ?2, artist = ?3, album = ?4, album_artist = ?5, genre = ?6, date = ?7, track_number = ?8, disc_number = ?9 WHERE id = ?1",
+                "UPDATE documents SET title = ?2, artist = ?3, album = ?4, album_artist = ?5, genre = ?6, date = ?7, track_number = ?8, disc_number = ?9, composer = ?10 WHERE id = ?1",
                 params![
                     track.id as i64,
                     title,
@@ -574,7 +574,8 @@ impl Catalog {
                     tags.genre.clone().unwrap_or_default(),
                     tags.date.clone().unwrap_or_default(),
                     tags.track_number,
-                    tags.disc_number
+                    tags.disc_number,
+                    tags.credits.composer.clone().unwrap_or_default()
                 ],
             )
             .map(drop)
@@ -716,6 +717,46 @@ mod tests {
         assert_eq!(restored.title, "song");
         assert!(restored.artist.is_empty());
         assert_eq!(restored.track_number, None);
+    }
+
+    #[test]
+    fn a_composer_edited_on_the_phone_is_searched_for_at_once_and_an_undo_lets_it_go() {
+        let player = player();
+        let path = wave("composed");
+        let track = held(&player);
+        let song = SongFile {
+            uri: URI.into(),
+            path: path.to_string_lossy().into_owned(),
+        };
+        let searching = crate::search::Searching::default();
+
+        let found = |query: &str| -> Vec<u64> {
+            searching
+                .search(&player.catalog, query, 50)
+                .expect("a search")
+                .tracks
+                .into_iter()
+                .map(|track| track.id)
+                .collect()
+        };
+
+        assert!(found("composer:vivaldi").is_empty());
+
+        player
+            .edit_tags(
+                vec![song.clone()],
+                SongTags {
+                    composer: Some("Antonio Vivaldi".into()),
+                    ..SongTags::default()
+                },
+            )
+            .expect("an edit");
+
+        assert_eq!(found("composer:vivaldi"), [track.id]);
+
+        player.undo_tags(vec![song]).expect("an undo");
+
+        assert!(found("composer:vivaldi").is_empty());
     }
 
     #[test]

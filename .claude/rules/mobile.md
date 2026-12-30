@@ -1329,7 +1329,9 @@ snapshot's `shuffle`, `repeat`, `next_first` and `next_count` already follow the
 tags (`TagSet::catalog_number` for the last) as it is read, with `INDEXING_REVISION` moved so every
 file is read once again. `Catalog::credited` answers `composer` and `label` to `organise`, which
 keeps them out of `Track`, and `search.rs` interns all three for `composer:`, `label:` and
-`catalogue:` (`a_phone_files_a_song_by_the_genre_composer_label_and_codec_its_file_carries`,
+`catalogue:`. A composer edited on the phone is written by `Catalog::retagged` with the rest
+(`a_composer_edited_on_the_phone_is_searched_for_at_once_and_an_undo_lets_it_go`,
+`a_phone_files_a_song_by_the_genre_composer_label_and_codec_its_file_carries`,
 `a_layout_another_device_told_before_optional_parts_names_the_folder_with_its_brackets`,
 `a_catalog_from_before_catalogue_numbers_migrates_reads_stamped_songs_again_and_answers_search`).
 
