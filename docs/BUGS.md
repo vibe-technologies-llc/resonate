@@ -23,21 +23,6 @@ ordering are in [ROADMAP.md](ROADMAP.md).
   it is read, and a playlist added while an earlier *Play* is still being read is replaced when that
   *Play* lands. A song pressed in a listing at hand is likewise overtaken by an older *Play*
 
-## Phones
-
-- [M · 0.27.0] Android moves the wrong song when the playing one ends during a drag in the queue:
-  `Reorder` keeps the list and anchor it began with while the rows drawn and `firstUpNext` move on
-- [S · 0.27.0] An exclusive output on Android that answers after its opening timed out clears the
-  next opening's offer: `exclusive_refused` (`oboe_state.rs`) does not check the claim, as its
-  siblings do
-- [S · 0.27.0] A widget's skip on a cold start whose queue could not be resumed still seeks and
-  plays before giving up the foreground, and `resumedForASkip` stays set, so a later one in the same
-  service never tries again (`PlaybackService.kt`)
-- [S · 0.27.0] A library search on Android that failed once shows its failure again as soon as the
-  same words are retyped, before it is asked: `typedText` leaves `failedQuery` set
-- [S · 0.27.0] Android's `poll` does not count a sleep timer among what holds the two-second
-  background pace, though `android.md` says it does: settle which is meant
-
 ## Later: Equaliser
 
 - [M] *Fit the preamp* can leave the preamp at unity when a long correction tail raises a peak
