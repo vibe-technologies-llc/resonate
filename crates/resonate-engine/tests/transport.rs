@@ -11262,6 +11262,102 @@ fn a_dop_stream_whose_device_turns_the_volume_keeps_its_stream_across_volume_and
 }
 
 #[test]
+fn a_mute_asked_of_a_dop_stream_while_a_boundary_waits_silences_the_entering_row_too() -> Result<()>
+{
+    const LEFT_OF_THE_ROW: usize = 3 * BLOCK_FRAMES;
+    const DSD_SILENCE: [u8; 2] = [0x69, 0x69];
+
+    let named = SourceId::new("held").expect("a lowercase name");
+    let sources = Sources::local().and(Arc::new(InMemory {
+        source: named.clone(),
+        key: "tone.dsf".to_owned(),
+        bytes: dsf_tone(),
+    }));
+    let location = MediaLocation::new(named, "tone.dsf");
+    let row = |id| {
+        QueueItem::whole(
+            TrackId::new(id).expect("a non-zero track id"),
+            location.clone(),
+        )
+    };
+    let hardware = SinkInfo {
+        port: Some(SinkPort {
+            description: "Headphones".to_owned(),
+            plugged: Plugged::Yes,
+            hardware_volume: HardwareVolume::Yes,
+            volume: Gain::new(1.0).ok(),
+            muted: false,
+        }),
+        ..sink(&[SampleRate::HZ_176400], &[SampleFormat::S24])
+    };
+    let stride = frame_bytes(SampleFormat::S24);
+
+    let (player, graph) = settled_over(
+        vec![hardware],
+        Arc::new(sources),
+        EngineConfig {
+            dop: true,
+            device_volume: true,
+            ..config()
+        },
+    )?;
+
+    player.send(Command::Load {
+        items: vec![row(1), row(2)],
+        start_at: 0,
+        autoplay: true,
+    })?;
+    wait_for(&player, playing, "the first DoP row to open");
+
+    let frames = player
+        .state()
+        .current
+        .and_then(|current| current.duration)
+        .map(|duration| duration.get() as usize)
+        .expect("a DSF row names its length");
+
+    play_paced_until(
+        &player,
+        &graph,
+        BLOCK_FRAMES * stride,
+        PADDED_RINGS_PULLED_TIMES_REAL_TIME,
+        |_, graph| graph.played.len() >= (frames - LEFT_OF_THE_ROW) * stride,
+        "the first DoP row to near its end",
+    );
+    thread::sleep(Duration::from_millis(50));
+
+    answered(&player, Command::SetVolume(Volume::MUTE))?;
+
+    let muted_from = graph.lock().played.len();
+
+    assert!(
+        muted_from < frames * stride,
+        "the boundary was heard before the mute, so nothing was proved"
+    );
+
+    play_paced_until(
+        &player,
+        &graph,
+        BLOCK_FRAMES * stride,
+        PADDED_RINGS_PULLED_TIMES_REAL_TIME,
+        |_, graph| graph.played.len() >= (frames + BLOCK_FRAMES * 4) * stride,
+        "the entering DoP row to be heard",
+    );
+
+    let graph = graph.lock();
+    let entering = graph.played[frames * stride..].as_chunks::<4>().0;
+
+    assert!(
+        entering
+            .iter()
+            .all(|word| [word[0], word[1]] == DSD_SILENCE && matches!(word[2], 0x05 | 0xFA)),
+        "the entering DoP row was heard through the mute"
+    );
+    assert_eq!(graph.opens, 1);
+    Ok(())
+}
+
+#[test]
 fn moving_balance_off_neutral_and_back_leaves_dop_and_returns_to_it() -> Result<()> {
     let named = SourceId::new("held").expect("a lowercase name");
     let sources = Sources::local().and(Arc::new(InMemory {

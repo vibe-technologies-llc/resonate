@@ -382,6 +382,7 @@ ring an `Output` holds), `arms.rs` and `splicing.rs`. A method another file call
   A retune that DoP still survives (`Engine::retune_for` seeing `Packing::DopMarked` and
   `dop_survives`) leaves the open stream alone, updating only the ring's heard level for mute
   (`a_dop_stream_whose_device_turns_the_volume_keeps_its_stream_across_volume_and_mute_changes`,
+  `a_mute_asked_of_a_dop_stream_while_a_boundary_waits_silences_the_entering_row_too`,
   `moving_balance_off_neutral_and_back_leaves_dop_and_returns_to_it`).
 - **DST-compressed DSDIFF unpacks into the stream an uncompressed one would be** (`dsd::unpacked`,
   `dst::Unpacked`; `FRTE` = frame count, absent: `DsdChunkMissing`; a count the `DST ` chunk cannot hold, one `DSTF` header
