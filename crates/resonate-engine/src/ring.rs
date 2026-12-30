@@ -2064,6 +2064,91 @@ mod tests {
     }
 
     #[test]
+    fn a_splice_seen_wherever_the_graph_has_got_to_leaves_it_on_the_frame_it_would_have_played() {
+        const POINT: usize = 14;
+        const PLAYED_AFTER: usize = 8;
+
+        for (read, place) in [(10, "before"), (POINT, "at"), (20, "inside"), (52, "past")] {
+            let (mut producer, mut consumer, _) = whole_ring(64);
+
+            producer.write(&counted(0, 48));
+
+            let stale_to = producer.written();
+
+            producer.write_spliced(&counted(1_000 + POINT as i16, 60));
+
+            let mut played = vec![0_u8; read * 4];
+
+            consumer.fill(&mut played);
+            producer.splice(POINT as u64, stale_to);
+            producer.lead_in(Frames(1));
+            consumer.fill(&mut [0_u8; 4]);
+
+            let waiting = consumer.available_frames();
+
+            let mut sunk = vec![0_u8; PLAYED_AFTER * 4];
+
+            consumer.fill(&mut sunk);
+
+            let wanted: Vec<i16> = (read..read + PLAYED_AFTER)
+                .map(|frame| {
+                    let frame = frame as i16;
+
+                    if (frame as usize) < POINT {
+                        frame
+                    } else {
+                        1_000 + frame
+                    }
+                })
+                .collect();
+
+            assert_eq!(
+                left_of(&sunk),
+                wanted,
+                "a splice seen {place} the stale run moved where the graph was"
+            );
+            assert_eq!(
+                waiting,
+                consumer.available_frames() + PLAYED_AFTER,
+                "what was said to wait {place} the stale run was not what was left to play"
+            );
+            assert_eq!(producer.held_frames(), consumer.available_frames());
+            assert_eq!(
+                producer.heard_as(producer.read()),
+                (read + PLAYED_AFTER) as u64,
+                "the frames {place} the stale run were counted apart from those pulled"
+            );
+        }
+    }
+
+    #[test]
+    fn a_cut_the_graph_reached_late_passes_over_only_what_it_cut_so_what_follows_starts_whole() {
+        let (mut producer, mut consumer, _) = whole_ring(64);
+
+        producer.write(&counted(0, 48));
+
+        let mut played = vec![0_u8; 20 * 4];
+
+        consumer.fill(&mut played);
+        producer.splice(14, producer.written());
+        producer.lead_in(Frames(1));
+        consumer.fill(&mut [0_u8; 4]);
+
+        assert_eq!(consumer.available_frames(), 0);
+
+        consumer.fill(&mut [0_u8; 4]);
+        producer.write_spliced(&counted(2_000, 8));
+
+        let mut sunk = vec![0_u8; 8 * 4];
+
+        consumer.fill(&mut sunk);
+
+        assert_eq!(left_of(&sunk), (2_000..2_008).collect::<Vec<_>>());
+        assert!(!producer.is_splicing());
+        assert_eq!(producer.held_frames(), 0);
+    }
+
+    #[test]
     fn a_splice_published_before_its_frames_are_written_plays_them_from_its_point() {
         let (mut producer, mut consumer, _) = whole_ring(64);
 

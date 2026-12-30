@@ -638,8 +638,17 @@ ring an `Output` holds), `arms.rs` and `splicing.rs`. A method another file call
   (`write_spliced`, `write_blended`), publishes `splice(at, to)`, then writes the rest, so writing
   a second of frames never eats the lead and the graph, reaching the point, always finds what
   follows it (`a_splice_published_before_its_frames_are_written_plays_them_from_its_point`): the consumer plays to `at`, passes over
-  the stale frames to `to` and plays on from the new ones; reaching it late, it passes over as many
-  new frames as it played past `at`, so time is kept. The front is rejoined to the new back
+  the stale frames to `to` and plays on from the new ones. **The consumer passes over `to - at`
+  frames from wherever it reads, never only what is left before `to`:** what is laid from `to` is
+  the same music rendered again from `at`, so a consumer that reaches the splice late has already
+  heard the first of it, and the frame it pulls next is the one a ring with no splice would have
+  given it, whether it read before, at, inside or past the stale run (`heard_as` of what it reads
+  stays the count of frames pulled;
+  `a_splice_seen_wherever_the_graph_has_got_to_leaves_it_on_the_frame_it_would_have_played`).
+  Where the ring holds fewer it passes over all it holds and no more, which is what a cut
+  (`drop_what_lies_past`, below) needs: nothing is laid behind a cut, `past_the_boundary` holds the
+  pump and the row that follows opens on a ring of its own, so no frame of new music is passed over
+  (`a_cut_the_graph_reached_late_passes_over_only_what_it_cut_so_what_follows_starts_whole`). The front is rejoined to the new back
   (`Chain::rejoined`): no resampler or convolver is rebuilt and the decoder never seeks. **The ring
   keeps room for it:** rtrb is `1 + RINGS_OF_ROOM_A_SPLICE_MAY_TAKE` rings deep, `free_frames`
   still fills to one; `held_frames` (to be heard, stale excluded) is what positions, priming and the
