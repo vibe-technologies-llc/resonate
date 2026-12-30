@@ -290,7 +290,15 @@ refused, a stream `Refused` or `Failed`, a sink left unlisted, a volume that nev
   drain the ring and write that silence into the music. Where the renderer stops reading (its buffer
   full, a slower clock) writes block and the debt past one quantum is forgiven, so the renderer's
   clock governs and the pull never bursts to catch up. A second fetch of the same stream takes the
-  source over and the first ends (renderers sniff an address before playing it); the fetch that
+  source over and the first ends (renderers sniff an address before playing it), **only once its
+  response head and the wire's own head are written and its peer is still there**, so a probe that
+  closes at once leaves the first playing
+  (`a_second_connection_that_closes_before_it_is_served_leaves_the_first_playing`). A peek answering
+  zero bytes is a closed peer or one that only ended its sending, which TCP does not tell apart; the
+  response head already sent draws a reset from a closed one, awaited for `RESET_AWAITED` (250 ms),
+  and a peer that draws none is served, late by that much
+  (`a_renderer_that_ends_its_sending_after_asking_still_takes_the_stream_over`). A peer still
+  sending takes over with no wait. The fetch that
   takes it over resets `served` and `ended_at`, since its stream begins from frame zero
   (`a_second_fetch_of_the_stream_counts_its_own_frames_from_zero`). Inactive, nothing
   is pulled.

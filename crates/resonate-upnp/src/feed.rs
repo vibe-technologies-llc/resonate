@@ -30,6 +30,8 @@ const NANOS_A_SECOND: u128 = 1_000_000_000;
 
 const A_WHOLE_SECONDS_READING_SPANS: Duration = Duration::from_secs(1);
 
+const RESET_AWAITED: Duration = Duration::from_millis(250);
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 struct Ahead {
     least: u64,
@@ -177,18 +179,22 @@ impl Feed {
             return stream.write_all(self.answer_head().as_bytes());
         }
 
+        let (mut wire, head) = Wire::begin(&self.carriage, self.spec).map_err(io::Error::other)?;
+
+        stream.write_all(self.answer_head().as_bytes())?;
+
+        if has_left(stream)? {
+            return Ok(());
+        }
+
+        stream.write_all(&head)?;
+
         let mine = self
             .connections
             .fetch_add(1, Ordering::AcqRel)
             .saturating_add(1);
 
         self.notify_all();
-
-        stream.write_all(self.answer_head().as_bytes())?;
-
-        let (mut wire, head) = Wire::begin(&self.carriage, self.spec).map_err(io::Error::other)?;
-
-        stream.write_all(&head)?;
 
         let Some(mut source) = self.taken(mine) else {
             return Ok(());
@@ -342,6 +348,53 @@ impl Feed {
     }
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Peeked {
+    Open,
+    SendingEnded,
+    Broken,
+}
+
+fn peeked(stream: &TcpStream) -> io::Result<Peeked> {
+    stream.set_nonblocking(true)?;
+
+    let answered = stream.peek(&mut [0]);
+
+    stream.set_nonblocking(false)?;
+
+    Ok(match answered {
+        Ok(0) => Peeked::SendingEnded,
+        Ok(_) => Peeked::Open,
+        Err(error) => match error.kind() {
+            io::ErrorKind::WouldBlock | io::ErrorKind::Interrupted => Peeked::Open,
+            _ => Peeked::Broken,
+        },
+    })
+}
+
+fn has_left(stream: &TcpStream) -> io::Result<bool> {
+    match peeked(stream)? {
+        Peeked::Open => Ok(false),
+        Peeked::Broken => Ok(true),
+        Peeked::SendingEnded => reset_within(stream, RESET_AWAITED),
+    }
+}
+
+fn reset_within(stream: &TcpStream, awaited: Duration) -> io::Result<bool> {
+    let since = Instant::now();
+    loop {
+        if stream.take_error()?.is_some() || peeked(stream)? == Peeked::Broken {
+            return Ok(true);
+        }
+
+        if since.elapsed() >= awaited {
+            return Ok(false);
+        }
+
+        thread::sleep(IDLE_TICK);
+    }
+}
+
 fn frames_in(elapsed: Duration, rate: u64) -> u64 {
     u64::try_from(elapsed.as_nanos() * u128::from(rate) / NANOS_A_SECOND).unwrap_or(u64::MAX)
 }
@@ -355,11 +408,14 @@ fn lasting(frames: u64, rate: u64) -> Duration {
 mod tests {
     use std::{
         io::Read,
-        net::{Ipv4Addr, TcpListener},
+        net::{Ipv4Addr, Shutdown, TcpListener},
     };
 
     use super::*;
-    use crate::testing::silent_feed;
+    use crate::{
+        Wrapping,
+        testing::{silent_feed, silent_feed_wrapped},
+    };
 
     const A_QUANTUM_OF_BYTES: u64 = 441 * 4;
 
@@ -459,6 +515,88 @@ mod tests {
         feed.close();
         drop(first);
         first_fetch.join().expect("the fetch ends");
+    }
+
+    fn a_second_connection_that_closes_before_it_is_served_leaves_the_first_playing() {
+        for wrapping in [Wrapping::Wave, Wrapping::L16] {
+            probed_and_left(wrapping);
+        }
+    }
+
+    fn probed_and_left(wrapping: Wrapping) {
+        let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).expect("binds");
+        let feed = silent_feed_wrapped(wrapping);
+
+        feed.set_active(true);
+
+        let (first, first_fetch) = fetched_by_a_thread(&feed, &listener);
+
+        waited_for(|| feed.served.load(Ordering::Acquire) > 10 * A_QUANTUM_OF_BYTES);
+
+        let probe =
+            TcpStream::connect(listener.local_addr().expect("an address")).expect("connects");
+        let (mut served, _) = listener.accept().expect("accepts");
+
+        drop(probe);
+
+        let _ = feed.serve(&mut served, false);
+
+        let before = feed.served.load(Ordering::Acquire);
+
+        waited_for(|| feed.served.load(Ordering::Acquire) > before + 10 * A_QUANTUM_OF_BYTES);
+
+        assert!(!first_fetch.is_finished());
+        assert_eq!(feed.fetches(), 1);
+
+        feed.close();
+        drop(first);
+        first_fetch.join().expect("the fetch ends");
+    }
+
+    #[test]
+    fn a_renderer_that_ends_its_sending_after_asking_still_takes_the_stream_over() {
+        let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).expect("binds");
+        let feed = silent_feed();
+
+        feed.set_active(true);
+
+        let (first, first_fetch) = fetched_by_a_thread(&feed, &listener);
+
+        waited_for(|| feed.served.load(Ordering::Acquire) > 10 * A_QUANTUM_OF_BYTES);
+
+        let mut second =
+            TcpStream::connect(listener.local_addr().expect("an address")).expect("connects");
+        let (mut served, _) = listener.accept().expect("accepts");
+
+        second.shutdown(Shutdown::Write).expect("ends its sending");
+
+        let second_fetch = {
+            let feed = Arc::clone(&feed);
+
+            thread::spawn(move || {
+                let _ = feed.serve(&mut served, false);
+            })
+        };
+
+        first_fetch.join().expect("the first fetch ends");
+
+        let mut buffer = vec![0; 4096];
+        let mut read = 0;
+
+        while read < 2048 {
+            let taken = second.read(&mut buffer).expect("the second fetch is read");
+
+            assert!(taken > 0, "the second fetch was ended after {read} bytes");
+
+            read += taken;
+        }
+
+        assert_eq!(feed.fetches(), 2);
+
+        feed.close();
+        drop(first);
+        drop(second);
+        second_fetch.join().expect("the second fetch ends");
     }
 
     fn heard_by_a_renderer_counting_whole_seconds(feed: &Feed, at: Duration, behind: Duration) {

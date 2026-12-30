@@ -19,13 +19,17 @@ impl AudioSource for Silence {
 }
 
 pub(crate) fn silent_feed() -> Arc<Feed> {
+    silent_feed_wrapped(Wrapping::Wave)
+}
+
+pub(crate) fn silent_feed_wrapped(wrapping: Wrapping) -> Arc<Feed> {
     let spec = StreamSpec::new(
         SampleRate::HZ_44100,
         ChannelLayout::Stereo,
         SampleFormat::S16,
     );
     let carriage = Carriage::new(
-        Wrapping::Wave,
+        wrapping,
         vec![SampleRate::HZ_44100],
         vec![ChannelLayout::Stereo],
     );
