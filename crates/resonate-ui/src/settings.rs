@@ -14,10 +14,11 @@ use crossbeam_channel::Sender;
 use futures_channel::oneshot;
 use gpui::{Pixels, Size, px, size};
 use resonate_core::{
-    Accent, AppId, ArtistsDrawn, ChannelFold, ConfigKey, Frames, HeadYaw, Icon, Pictured,
-    PlaylistId, Presence, RemoteTrust, ScrollbarMode, Shown, Sidebar, SidebarWidth, SpeakerAngle,
-    SpeakerElevation, Spectral, SpectrumBands, SpectrumFalls, SpectrumFloor, SpectrumTilt, Speed,
-    SpeedPitch, SuggestionAlgorithm, Switch, SyncedSongs, TextSize, Theme, Trim, Volume,
+    Accent, AppId, ArtistsDrawn, Balance, ChannelFold, ChannelSwap, ConfigKey, Frames, HeadYaw,
+    Icon, Pictured, PlaylistId, Polarity, Presence, RemoteTrust, ScrollbarMode, Shown, Sidebar,
+    SidebarWidth, SpeakerAngle, SpeakerElevation, Spectral, SpectrumBands, SpectrumFalls,
+    SpectrumFloor, SpectrumTilt, Speed, SpeedPitch, SuggestionAlgorithm, Switch, SyncedSongs,
+    TextSize, Theme, Trim, Volume,
 };
 use resonate_engine::{
     Crossfeed, DitherKind, FilterPhase, Learning, Learnt, NodeName, NoiseShaping, Plays,
@@ -181,6 +182,9 @@ pub enum Setting {
     Restoration(Restoration),
     Crossfeed(Crossfeed),
     ChannelFold(ChannelFold),
+    Balance(Balance),
+    ChannelSwap(ChannelSwap),
+    Polarity(Polarity),
     Dither(DitherKind),
     NoiseShaping(NoiseShaping),
     ReplayGain(ReplayGainMode),
@@ -340,6 +344,9 @@ impl Setting {
             Self::Restoration(_) => ConfigKey::RestoreLossy,
             Self::Crossfeed(_) => ConfigKey::Crossfeed,
             Self::ChannelFold(_) => ConfigKey::Channels,
+            Self::Balance(_) => ConfigKey::Balance,
+            Self::ChannelSwap(_) => ConfigKey::SwapChannels,
+            Self::Polarity(_) => ConfigKey::InvertPolarity,
             Self::Dither(_) => ConfigKey::Dither,
             Self::NoiseShaping(_) => ConfigKey::NoiseShaping,
             Self::ReplayGain(_) => ConfigKey::ReplayGain,

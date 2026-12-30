@@ -9,8 +9,8 @@ use parking_lot::{Condvar, Mutex, RwLock};
 use resonate_audio::{Moment, NodeName, SinkId, SinkInfo, StreamVolume, Words};
 use resonate_codec::{BoxLayout, MediaInfo, PacketSpan, StreamProfile};
 use resonate_core::{
-    AppliedGain, ChannelFold, FrameSpan, Frames, MediaLocation, PlaybackSpeed, QueueStamp,
-    SampleRate, Speed, StreamSpec, TrackId, Volume,
+    AppliedGain, Balance, ChannelFold, ChannelSwap, FrameSpan, Frames, MediaLocation,
+    PlaybackSpeed, Polarity, QueueStamp, SampleRate, Speed, StreamSpec, TrackId, Volume,
 };
 
 use crate::{
@@ -243,6 +243,9 @@ pub struct OutputSettings {
     pub restoration: Restoration,
     pub crossfeed: Crossfeed,
     pub channel_fold: ChannelFold,
+    pub balance: Balance,
+    pub channel_swap: ChannelSwap,
+    pub polarity: Polarity,
     pub dither: DitherKind,
     pub noise_shaping: NoiseShaping,
     pub replay_gain: ReplayGainMode,
@@ -267,6 +270,9 @@ impl OutputSettings {
             restoration: config.restoration,
             crossfeed: config.crossfeed,
             channel_fold: config.channel_fold,
+            balance: config.balance,
+            channel_swap: config.channel_swap,
+            polarity: config.polarity,
             dither: config.dither,
             noise_shaping: config.noise_shaping,
             replay_gain: config.replay_gain,
@@ -291,6 +297,9 @@ impl OutputSettings {
             restoration: self.restoration,
             crossfeed: self.crossfeed,
             channel_fold: self.channel_fold,
+            balance: self.balance,
+            channel_swap: self.channel_swap,
+            polarity: self.polarity,
             dither: self.dither,
             noise_shaping: self.noise_shaping,
             replay_gain: self.replay_gain,
@@ -315,6 +324,9 @@ impl OutputSettings {
             && self.restoration == config.restoration
             && self.crossfeed == config.crossfeed
             && self.channel_fold == config.channel_fold
+            && self.balance == config.balance
+            && self.channel_swap == config.channel_swap
+            && self.polarity == config.polarity
             && self.dither == config.dither
             && self.noise_shaping == config.noise_shaping
             && self.replay_gain == config.replay_gain
@@ -604,6 +616,18 @@ mod tests {
         note("channel_fold", config);
         *config = EngineConfig::default();
 
+        config.balance = Balance::clamped(-25);
+        note("balance", config);
+        *config = EngineConfig::default();
+
+        config.channel_swap = ChannelSwap::Swapped;
+        note("channel_swap", config);
+        *config = EngineConfig::default();
+
+        config.polarity = Polarity::InvertBoth;
+        note("polarity", config);
+        *config = EngineConfig::default();
+
         config.dither = DitherKind::None;
         note("dither", config);
         *config = EngineConfig::default();
@@ -686,7 +710,7 @@ mod tests {
 
         assert_eq!(
             moved.len(),
-            19,
+            22,
             "a field OutputSettings publishes but already_says does not compare would stop the \
              engine publishing it; noticed {moved:?}"
         );

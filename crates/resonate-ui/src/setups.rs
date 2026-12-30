@@ -52,6 +52,9 @@ pub fn processing_published(settings: &OutputSettings) -> Processing {
         restoration: settings.restoration,
         crossfeed: settings.crossfeed,
         channel_fold: settings.channel_fold,
+        balance: settings.balance,
+        channel_swap: settings.channel_swap,
+        polarity: settings.polarity,
         replay_gain: settings.replay_gain,
         levelling: settings.levelling,
     }
@@ -67,6 +70,9 @@ fn holds(key: ConfigKey) -> bool {
             | ConfigKey::RestoreLossy
             | ConfigKey::Crossfeed
             | ConfigKey::Channels
+            | ConfigKey::Balance
+            | ConfigKey::SwapChannels
+            | ConfigKey::InvertPolarity
             | ConfigKey::ReplayGain
             | ConfigKey::ReplayGainPreAmp
             | ConfigKey::ReplayGainUntagged
@@ -89,6 +95,9 @@ fn worn_into(setup: &mut OutputSetup, setting: &Setting) -> bool {
         Setting::Restoration(restoration) => processing.restoration = *restoration,
         Setting::Crossfeed(crossfeed) => processing.crossfeed = *crossfeed,
         Setting::ChannelFold(fold) => processing.channel_fold = *fold,
+        Setting::Balance(balance) => processing.balance = *balance,
+        Setting::ChannelSwap(swap) => processing.channel_swap = *swap,
+        Setting::Polarity(polarity) => processing.polarity = *polarity,
         Setting::ReplayGain(mode) => processing.replay_gain = *mode,
         Setting::PreAmp(trim) => processing.levelling.pre_amp = *trim,
         Setting::Untagged(trim) => processing.levelling.untagged = *trim,
@@ -114,6 +123,9 @@ fn put_back(setup: &mut OutputSetup, key: ConfigKey) {
         ConfigKey::RestoreLossy => setup.processing.restoration = built.restoration,
         ConfigKey::Crossfeed => setup.processing.crossfeed = built.crossfeed,
         ConfigKey::Channels => setup.processing.channel_fold = built.channel_fold,
+        ConfigKey::Balance => setup.processing.balance = built.balance,
+        ConfigKey::SwapChannels => setup.processing.channel_swap = built.channel_swap,
+        ConfigKey::InvertPolarity => setup.processing.polarity = built.polarity,
         ConfigKey::ReplayGain => setup.processing.replay_gain = built.replay_gain,
         ConfigKey::ReplayGainPreAmp => setup.processing.levelling.pre_amp = built.levelling.pre_amp,
 

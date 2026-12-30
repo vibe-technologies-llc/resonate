@@ -4,11 +4,11 @@ use gpui::{
     AnyElement, Bounds, Canvas, Context, Div, FontWeight, Pixels, Point, ScrollHandle,
     SharedString, canvas, div, linear_color_stop, linear_gradient, point, prelude::*, px, rgb,
 };
-use resonate_core::{AppliedGain, ChannelLayout, Decibels, Feel, Frames, SampleRate};
+use resonate_core::{AppliedGain, ChannelLayout, Decibels, Feel, Frames, Polarity, SampleRate};
 use resonate_engine::{
-    BitRate, BoxLayout, Codec, Container, Faststart, GainKind, MediaInfo, OutputMode, OutputStatus,
-    PacketSpan, Packing, PlayerState, ReplayGain, ReplayGainMode, Stage, Stages, StreamDigest,
-    TagSet, TopLevelBox, WINDOW, Words,
+    BalanceConfig, BitRate, BoxLayout, Codec, Container, Faststart, GainKind, MediaInfo,
+    OutputMode, OutputStatus, PacketSpan, Packing, PlayerState, ReplayGain, ReplayGainMode, Stage,
+    Stages, StreamDigest, TagSet, TopLevelBox, WINDOW, Words,
 };
 
 use crate::{
@@ -229,6 +229,10 @@ fn signal_path(
             output.negotiated.channels,
         )
     });
+    let balanced = output
+        .and_then(|output| output.stages.balance())
+        .map(balance_said)
+        .unwrap_or_default();
     let gain = match (digest.replay_gain.gain, digest.replay_gain.is_capped()) {
         (None, false) => words::inspector::no_gain().to_owned(),
         _ => words::inspector::gain(format::applied(digest.replay_gain)),
@@ -253,6 +257,7 @@ fn signal_path(
                 remix
                     .into_iter()
                     .chain(done_to)
+                    .chain(balanced)
                     .chain([
                         gain,
                         replay_gain_said(digest.replay_gain_mode, digest.replay_gain_from)
@@ -324,6 +329,41 @@ fn remix_said(stages: Stages, from: ChannelLayout, to: ChannelLayout) -> Option<
             }
             .said(),
         })
+}
+
+fn balance_said(balance: BalanceConfig) -> Vec<String> {
+    let mut lines = Vec::new();
+
+    if !balance.balance.is_center() {
+        let side = if balance.balance.hundredths() < 0 {
+            "left"
+        } else {
+            "right"
+        };
+
+        lines.push(
+            words::inspector::Balanced {
+                percent: balance.balance.hundredths().unsigned_abs(),
+                side,
+            }
+            .said(),
+        );
+    }
+
+    if balance.swap.is_swapped() {
+        lines.push(words::inspector::channels_swapped().to_owned());
+    }
+
+    if !balance.polarity.is_normal() {
+        let channels = match balance.polarity {
+            Polarity::InvertLeft => "left",
+            Polarity::InvertRight => "right",
+            Polarity::Normal | Polarity::InvertBoth => "both",
+        };
+
+        lines.push(words::inspector::polarity_inverted(channels));
+    }
+    lines
 }
 
 fn stage(label: &'static str, figure: String, colour: u32, lines: Vec<String>) -> Div {
@@ -1117,7 +1157,9 @@ mod tests {
     };
     use resonate_library::Library;
 
-    use super::{BitRate, between_which_it_varies, remix_said};
+    use super::{
+        BalanceConfig, BitRate, Polarity, balance_said, between_which_it_varies, remix_said,
+    };
     use crate::{
         Pane,
         driven::{Driven, Folder},
@@ -1233,5 +1275,39 @@ mod tests {
             ))
         );
         assert_eq!(absent, None);
+    }
+
+    #[test]
+    fn balance_swap_and_polarity_each_name_what_is_in_force_on_the_processing_stage() {
+        let active = BalanceConfig {
+            balance: resonate_core::Balance::clamped(-30),
+            swap: resonate_core::ChannelSwap::Swapped,
+            polarity: Polarity::InvertLeft,
+        };
+        let lines = balance_said(active);
+
+        assert_eq!(
+            lines,
+            [
+                "Balance 30% L",
+                "Channels swapped",
+                "Left polarity inverted",
+            ]
+        );
+        assert!(balance_said(BalanceConfig::NEUTRAL).is_empty());
+        assert_eq!(
+            balance_said(BalanceConfig {
+                balance: resonate_core::Balance::clamped(50),
+                ..BalanceConfig::NEUTRAL
+            }),
+            ["Balance 50% R"]
+        );
+        assert_eq!(
+            balance_said(BalanceConfig {
+                polarity: Polarity::InvertBoth,
+                ..BalanceConfig::NEUTRAL
+            }),
+            ["Both polarities inverted"]
+        );
     }
 }

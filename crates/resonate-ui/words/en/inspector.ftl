@@ -21,6 +21,16 @@ to = To { $what }
 to-by-the-graph = To { $graph } kHz by the graph
 remixed = { $from } to { $to }
 remixed-through = { $from } to { $folded } to { $to }
+balanced = Balance { $side ->
+    [left] { $percent }% L
+   *[right] { $percent }% R
+}
+channels-swapped = Channels swapped
+polarity-inverted = { $channels ->
+    [left] Left polarity inverted
+    [right] Right polarity inverted
+   *[both] Both polarities inverted
+}
 no-gain = No gain
 gain = Gain { $gain }
 source = Source

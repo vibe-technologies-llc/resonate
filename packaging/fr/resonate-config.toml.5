@@ -65,6 +65,24 @@ le mélange à sa place (une paire dans ses canaux avant gauche et droit, le mon
 autres canaux restant silencieux. Une source qui n’est pas plus large que le mélange est jouée telle
 quelle. Par défaut : source.
 .TP
+.B balance
+Nombre de \-1 à 1. Balance gauche et droite : les valeurs négatives atténuent les canaux droits,
+les valeurs positives atténuent les canaux gauches, et 0 laisse les deux à l’unité. N’amplifie
+jamais et ne peut donc pas écrêter. Agit sur chaque paire gauche/droite par position (avant, côté
+et arrière), sans toucher le centre, le LFE, le mono ni les dispositions discrètes. Convertit le
+flux et désactive DoP lorsqu’elle agit. Par défaut : 0.
+.TP
+.B swap-channels
+Booléen. Inverse les canaux gauche et droit par position sur chaque paire gauche/droite (avant,
+côté et arrière), sans toucher le centre, le LFE, le mono ni les dispositions discrètes. Convertit
+le flux et désactive DoP lorsqu’il agit. Par défaut : false.
+.TP
+.B invert-polarity
+Chaîne : none, left, right ou both. Inverse la polarité des canaux de sortie choisis sur chaque
+paire gauche/droite par position (avant, côté et arrière), sans toucher le centre, le LFE, le mono
+ni les dispositions discrètes. Appliqué après une éventuelle inversion gauche/droite. Convertit le
+flux et désactive DoP lorsqu’il agit. Par défaut : none.
+.TP
 .B dither
 Chaîne : none, rectangular ou triangular. Dither appliqué lorsque la résolution de la sortie
 doit être réduite. Par défaut : triangular.
@@ -191,7 +209,7 @@ Table associant la valeur node.name d’une sortie aux réglages nommés gardés
 nom du réglage en vigueur (absent pour le réglage standard, celui des clés ci\-dessus), et setups,
 une table des réglages par nom. Chaque réglage contient equaliser\-profile (un nom de profil, true
 pour la propre courbe de la sortie, ou vide pour la courbe des autres sorties), quality,
-filter\-phase, dither, noise\-shaping, restore\-lossy, crossfeed, channels, replay\-gain,
+filter\-phase, dither, noise\-shaping, restore\-lossy, crossfeed, channels, balance, swap\-channels, invert\-polarity, replay\-gain,
 replay\-gain\-pre\-amp, replay\-gain\-untagged, convolution (vide pour aucune), speaker\-angle,
 speaker\-elevation et head\-yaw, écrits comme les clés de même nom ; une valeur absente est celle
 du réglage standard, et une valeur illisible est ignorée avec un avertissement. Par défaut : table

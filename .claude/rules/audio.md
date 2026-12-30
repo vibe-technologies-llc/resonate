@@ -650,15 +650,15 @@ ring an `Output` holds), `arms.rs` and `splicing.rs`. A method another file call
   level walking on from where it was held, so the climb from silence never passes its target
   (`a_level_raised_fast_from_near_silence_climbs_to_its_target_and_never_past_it`,
   `a_volume_scrolled_up_fast_from_zero_is_never_heard_louder_than_where_it_lands`).
-- **An equaliser change is heard within a few pulls, not a ring later: what the ring holds is
+- **An equaliser, balance, channel-swap or polarity change is heard within a few pulls, not a ring later: what the ring holds is
   rendered again from the frames that made it and spliced in.** Not on the pull side: the ring
   carries sink words after dither, so the callback would run biquads, guard, dither and the
-  narrowing. The chain's *back* (crossfeed, equaliser, gain, guard or `Overs`, dither; `then_the_back` marks
+  narrowing. The chain's *back* (crossfeed, equaliser, gain, balance, guard or `Overs`, dither; `then_the_back` marks
   where `backed` starts, `Chain::back` names it) is fed by its front (remix, restoration, resampler,
   convolver), and every frame entering the back is kept in a `Recall` (`resonate-dsp`, f64 at the
   sink rate, two rings, `ROLLED_IN_BEFORE_A_SPLICE` and a block deep, at most `LARGEST_RING` bytes;
   `process_recalled`/`flush_recalled`, and the transparent path widens what it writes). On
-  `SetEqualisation` (`Retuning::Equaliser`) over the same front (`OutputPlan::fronts_alike`),
+  `SetEqualisation`, `SetBalance`, `SetChannelSwap` or `SetPolarity` (`Retuning::Back`) over the same front (`OutputPlan::fronts_alike`),
   `Output::splice_the_back` takes a point (`RingProducer::splice_point`: the graph's read position
   plus `SPLICED_AHEAD_AT_LEAST` or two of its last pulls, whichever is more), builds a fresh back
   from the wanted plan (`OutputPlan::build_the_back`, sized by the old `Back`), runs it over the
@@ -1430,7 +1430,9 @@ is the one correction of a running stream, a fade, `RingProducer::hold_in_step` 
   told by `OutputChanged` wherever the chain is rebuilt. The phones' signal path reads it
   (`mobile.md`); the desktop's inspector names a remix on its Processing stage from the stages and
   the source and stream layouts, a fold through its middle layout (`remix_said`,
-  `a_remix_is_said_from_the_source_layout_to_the_stream_and_a_fold_names_the_layout_between`)
+  `a_remix_is_said_from_the_source_layout_to_the_stream_and_a_fold_names_the_layout_between`), and
+  any active balance, swap or polarity inversion from `Stages::balance` (`balance_said`,
+  `balance_swap_and_polarity_each_name_what_is_in_force_on_the_processing_stage`)
   (`a_resample_beside_the_equaliser_names_every_stage_in_the_order_the_chain_runs_them`,
   `a_volume_below_full_and_a_replay_gain_are_each_a_stage_and_a_unity_gain_is_neither`,
   `a_narrowing_is_rounded_only_into_an_integer_word`).
@@ -1469,7 +1471,7 @@ is the one correction of a running stream, a fade, `RingProducer::hold_in_step` 
 
 ## DSP
 
-- **Chain: remix, time-stretch, lossy restoration, sing-along, resample, convolver, crossfeed, equaliser, gain, true-peak guard, dither**
+- **Chain: remix, time-stretch, lossy restoration, sing-along, resample, convolver, crossfeed, equaliser, gain, balance, true-peak guard, dither**
   (crossfeed and the two-by-two convolver: `eq.md`; equaliser: `eq.md`). The equaliser is after the resampler (a biquad's shape warps with its design
   rate) and before gain (volume is the last word, should attenuate a boost); the convolver is before
   it (both linear). An equaliser in force makes the plan `Converted`; a DoP-packed stream refuses it.
@@ -1479,6 +1481,32 @@ is the one correction of a running stream, a fade, `RingProducer::hold_in_step` 
   channels, and comes before the resampler (fewer frames at the source's rate) and before the
   convolver and crossfeed, which would put one channel into the other or correct each ear apart, so
   it cancels the centre of the pair the song was mixed as.
+  **Balance, channel swap and polarity inversion run as one `Balancer` stage (`resonate-dsp`,
+  `BalanceConfig`) in the back after gain and before the true-peak guard and dither.** Placing it
+  after crossfeed, equaliser and gain guarantees that full-left balance silences the right channel
+  without crossfeed leaking across, that inverting one side never cancels crossfed bass, that swap
+  and polarity act on the output's own left and right after any volume/ReplayGain clamping, and
+  that the front (resampler, convolver) stays intact when moving a slider. Placing it before
+  `TruePeak` and `Dither` lets the guard see the attenuated side rather than ducking for a silenced
+  channel and lets dither quantise the final balanced samples. `Balance` (`resonate-core`, hundredths
+  `-100..=100`, default `Balance::CENTER`) attenuates only the opposite side linearly (`1 - |b|`),
+  never boosts so it can never clip, gives exact unity at zero and exact silence at either end.
+  `ChannelSwap` (`Normal`, `Swapped`) swaps every left/right pair present by `ChannelPosition`
+  (`FrontLeft`/`FrontRight`, `SideLeft`/`SideRight`, `RearLeft`/`RearRight`), and `Polarity`
+  (`Normal`, `InvertLeft`, `InvertRight`, `InvertBoth`) negates the chosen output side(s) after any
+  swap; `FrontCenter`, `RearCenter` and `Lfe` pass through untouched. `BalanceConfig::resolved_for`
+  drops components that touch no channel of the negotiated layout (`ChannelLayout::Mono`,
+  `ChannelLayout::Discrete`, or a one-sided `Placed` layout), returning `None` when nothing acts so
+  a no-op setting never converts the plan or drops DoP; all neutral plans no stage, keeping
+  bit-perfect and DoP byte for byte unchanged
+  (`neutral_balance_swap_and_polarity_leave_a_plan_untouched_and_each_alone_converts_it_and_holds_dop_off`,
+  `balance_swap_and_polarity_do_nothing_on_mono_or_discrete_and_leave_their_plans_untouched`).
+  `Command::SetBalance`, `Command::SetChannelSwap` and `Command::SetPolarity` are `Within::EveryZone`
+  and retune through `retune_heard_past_the_buffer(Retuning::Back)`: `splice_the_back` blends the
+  transition over `SPLICE_BLENDED_OVER` (20 ms) without clicking or reopening the stream, and on
+  the unspliceable same-shape path `Balancer::set_balance` ramps gains linearly over 20 ms in place
+  with zero allocations (`changing_balance_swap_or_polarity_while_playing_reaches_the_output_without_reopening`,
+  `retuning_balance_in_place_ramps_smoothly_without_stepping`).
 - **A zone sings along: what both channels hold alike is taken out of each, above a crossover, so
   the bass, the sides and the stereo image are kept.** `SingAlong` (`resonate-dsp`) works on a
   short-time spectrum (a sine window both ways, four hops a frame, 4 096 frames at 48 kHz and the

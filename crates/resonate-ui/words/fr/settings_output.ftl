@@ -103,3 +103,23 @@ every-channel-the-file-carries = Tous les canaux du fichier, autant que le péri
 a-wider-file-is-folded-to-a-pair = Un fichier de plus de deux canaux est réduit à une paire : le centre et les canaux d’ambiance sont mélangés à gauche et à droite, le canal des basses fréquences est écarté. Un périphérique surround joue la paire sur ses canaux avant gauche et droit.
 every-channel-is-folded-to-one = Tous les canaux sont réduits à un seul, joué entre les deux enceintes d’un périphérique stéréo.
 channels-note = Une configuration de ce périphérique garde son propre choix : un casque peut entendre une réduction en stéréo pendant que les enceintes du même périphérique jouent tous les canaux.
+balance = Balance
+balance-centre = Centre
+balance-side = { $side ->
+    [left] { $percent } % à gauche
+   *[right] { $percent } % à droite
+}
+balance-left-mark = G
+balance-right-mark = D
+swap-left-and-right = Inverser gauche et droite
+swap-left-and-right-detail = Envoyer le canal gauche vers l’enceinte droite et le droit vers la gauche
+invert-polarity = Inverser la polarité
+polarity-normal = Normale
+polarity-left = Gauche
+polarity-right = Droite
+polarity-both = Les deux
+polarity-normal-meaning = Aucun canal n’a sa forme d’onde inversée.
+polarity-left-meaning = Inverse le signe de chaque canal de sortie gauche (avant, côté et arrière), sans toucher la droite ni le centre.
+polarity-right-meaning = Inverse le signe de chaque canal de sortie droit (avant, côté et arrière), sans toucher la gauche ni le centre.
+polarity-both-meaning = Inverse le signe de chaque canal de sortie gauche et droit, sans toucher le centre ni le canal de graves.
+balance-note = La balance atténue uniquement le côté opposé et n’amplifie jamais, sans risque d’écrêtage. Ces trois réglages agissent sur chaque paire gauche/droite par position (avant, côté et arrière), sans toucher le mono, le centre ni les dispositions discrètes. Tout réglage actif convertit le flux et désactive DoP ; chaque configuration de sortie garde le sien.

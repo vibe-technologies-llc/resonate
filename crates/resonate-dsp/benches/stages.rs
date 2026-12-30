@@ -8,13 +8,15 @@ use std::{
 };
 
 use resonate_core::{
-    AudioBuffer, BitDepth, ChannelLayout, SampleFormat, SampleRate, StreamSpec, Volume,
+    AudioBuffer, Balance, BitDepth, ChannelLayout, ChannelSwap, Polarity, SampleFormat, SampleRate,
+    StreamSpec, Volume,
     eq::{Band, BandGain, BandKind, Frequency, MAX_BANDS, Preamp, Profile, Q},
 };
 use resonate_dsp::{
-    Chain, Convolver, Crossfeed, Crossfeeder, Dither, DitherKind, Equaliser, FilterPhase,
-    GainConfig, GainStage, Impulse, NoiseShaping, Processor, Quality, Remix, Resampler,
-    ResamplerConfig, Restoration, Restore, RestoreConfig, SingAlong, Stretch, TruePeak, Tuning,
+    BalanceConfig, Balancer, Chain, Convolver, Crossfeed, Crossfeeder, Dither, DitherKind,
+    Equaliser, FilterPhase, GainConfig, GainStage, Impulse, NoiseShaping, Processor, Quality,
+    Remix, Resampler, ResamplerConfig, Restoration, Restore, RestoreConfig, SingAlong, Stretch,
+    TruePeak, Tuning,
 };
 
 const BLOCK: usize = 1_024;
@@ -547,6 +549,16 @@ fn main() {
             stereo(at),
             || Box::new(Crossfeeder::new(Crossfeed::Moderate)),
         );
+    }
+
+    for at in [rate, SampleRate::HZ_192000] {
+        bench.stage(&format!("balance at {}", kilohertz(at)), stereo(at), || {
+            Box::new(Balancer::new(BalanceConfig {
+                balance: Balance::clamped(-25),
+                swap: ChannelSwap::Swapped,
+                polarity: Polarity::InvertLeft,
+            }))
+        });
     }
 
     for at in [rate, SampleRate::HZ_192000] {

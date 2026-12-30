@@ -262,6 +262,7 @@ pub(crate) enum Group {
     DeviceVolume,
     SampleRate,
     Channels,
+    Balance,
     GraphRate,
     Buffer,
     Dop,
@@ -350,12 +351,13 @@ pub(crate) enum Group {
 }
 
 impl Group {
-    pub(crate) const ALL: [Self; 90] = [
+    pub(crate) const ALL: [Self; 91] = [
         Self::Device,
         Self::Setups,
         Self::DeviceVolume,
         Self::SampleRate,
         Self::Channels,
+        Self::Balance,
         Self::GraphRate,
         Self::Buffer,
         Self::Dop,
@@ -530,6 +532,18 @@ impl Group {
                 hint: words::settings_find::channels_hint(),
                 also_called: words::settings_find::channels_also_called(),
                 keys: &[ConfigKey::Channels],
+            },
+            Self::Balance => Described {
+                category: Category::Output,
+                page: None,
+                title: words::settings_find::balance(),
+                hint: words::settings_find::balance_hint(),
+                also_called: words::settings_find::balance_also_called(),
+                keys: &[
+                    ConfigKey::Balance,
+                    ConfigKey::SwapChannels,
+                    ConfigKey::InvertPolarity,
+                ],
             },
             Self::GraphRate => Described {
                 category: Category::Output,
@@ -1619,6 +1633,10 @@ mod tests {
         assert!(Narrowing::of("font").allows(Group::Build));
         assert!(Narrowing::of("maximize").allows(Group::WindowButtons));
         assert!(Narrowing::of("titlebar").allows(Group::WindowButtons));
+        assert!(Narrowing::of("balance").allows(Group::Balance));
+        assert!(Narrowing::of("swap").allows(Group::Balance));
+        assert!(Narrowing::of("polarity").allows(Group::Balance));
+        assert!(Narrowing::of("phase").allows(Group::Balance));
     }
 
     #[test]

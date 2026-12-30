@@ -173,7 +173,7 @@ allocator of ours would need) and counts only on the thread inside `measure`, so
 nothing but the thread-local read. Each stage of `every_stage` (every rate from 8 to 192 kHz, mono,
 stereo and 5.1, each resampler quality, each restoration and tuning) is prepared, warmed up, then
 `process`, `reset`, `set_gain`, `set_gain_after`, `set_equalisation`, `ease_equalisation`,
-`forget_the_source_heard` and `flush` run over odd block sizes inside `measure` and must allocate
+`set_balance`, `forget_the_source_heard` and `flush` run over odd block sizes inside `measure` and must allocate
 nothing (`allocates_nothing_in`). `tests/contract.rs` holds the latency claim (`holds_for`): after
 every block `frames_in - frames_out` is `frames_held`, and the chain's formula (the rounded
 `latency_frames`, plus `frames_past_its_latency`, less `frames_short_of_its_latency`) equals what the

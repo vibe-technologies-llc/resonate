@@ -50,16 +50,17 @@ pub use resonate_codec::{
     StreamProfile, TagSet, TopLevelBox, Variability, WINDOW,
 };
 pub use resonate_core::{
-    ChannelFold, KeptZone, Locator, MediaLocation, PlaybackSpeed, RepeatMode, Resumable,
-    Resumption, SetupName, Setups, SourceId, Span, Speed, SpeedPitch, ZoneId, ZoneName,
+    Balance, ChannelFold, ChannelSwap, KeptZone, Locator, MediaLocation, PlaybackSpeed, Polarity,
+    RepeatMode, Resumable, Resumption, SetupName, Setups, SourceId, Span, Speed, SpeedPitch,
+    ZoneId, ZoneName,
     eq::{
         Band, BandGain, BandKind, Biquad, Frequency, MAX_BANDS, Preamp, Profile, Q,
         RESPONSE_POINTS, sweep,
     },
 };
 pub use resonate_dsp::{
-    Crossfeed, DitherKind, Error as DspError, FilterPhase, Impulse, NoiseShaping, Quality,
-    ReplayGainMode, Restoration, SincParams, Speaker, TruePeakMeter, Tuning,
+    BalanceConfig, Crossfeed, DitherKind, Error as DspError, FilterPhase, Impulse, NoiseShaping,
+    Quality, ReplayGainMode, Restoration, SincParams, Speaker, TruePeakMeter, Tuning,
 };
 
 #[cfg(any(target_os = "linux", windows, target_os = "macos"))]

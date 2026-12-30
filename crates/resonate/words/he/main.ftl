@@ -191,6 +191,16 @@ studied-at = נבחן ב-{ $kilohertz } kHz
 explain-restore = שחזור: { $restoration }, מקודד בקודק { $tuning }, קיר החיתוך שלו { $wall }
 explain-sing-along = קריוקי: המרכז מבוטל מעל { $hertz } Hz, הבס שמתחתיו נשמר
 explain-crossfeed = crossfeed: { $crossfeed }
+explain-balance = איזון: { $side ->
+    [left] { $percent }% שמאלה
+   *[right] { $percent }% ימינה
+}
+explain-swap = ערוצים: שמאל וימין מוחלפים
+explain-polarity = קוטביות: { $channels ->
+    [left] שמאל הפוך
+    [right] ימין הפוך
+   *[both] שני הערוצים הפוכים
+}
 explain-guard = הגנה: שיאים אמיתיים נשמרים מתחת לרמה -0.1 dBTP
 explain-dither = דיתרינג: ל-{ $depth } [{ $shaping }]
 explain-dop = dop: { $reading }

@@ -1,3 +1,4 @@
+use resonate_codec::Packing;
 use resonate_core::AppliedGain;
 use resonate_dsp::Easing;
 use smallvec::SmallVec;
@@ -5,7 +6,7 @@ use smallvec::SmallVec;
 use super::{CHAIN_BLOCK, Engine, Retuning, Track, output::heard_amplitude, splicing::Splicing};
 use crate::{
     Error, OutputPlan, Result,
-    pipeline::{packs_again, plan_for, replay_gain_as_planned},
+    pipeline::{dop_survives, packs_again, plan_for, replay_gain_as_planned},
     ring::{TURNS_WAITING_AT_MOST, Turned},
 };
 
@@ -48,6 +49,18 @@ impl Engine {
             .iter()
             .find(|sink| sink.id == output.sink)
             .map_or_else(|| output.bound.clone(), Clone::clone);
+
+        if matches!(output.plan.packing, Packing::DopMarked(_))
+            && dop_survives(
+                track.decoded().spec,
+                &planned_for,
+                &self.config,
+                replay_gain,
+            )
+        {
+            return Ok(());
+        }
+
         let wanted = plan_for(
             track.decoded(),
             &planned_for,
@@ -93,9 +106,10 @@ impl Engine {
 
         let auditioned = output.arms.is_some();
 
-        if retuning == Retuning::Equaliser
+        if retuning == Retuning::Back
             && !auditioned
-            && wanted.equalisation != output.plan.equalisation
+            && (wanted.equalisation != output.plan.equalisation
+                || wanted.balance != output.plan.balance)
         {
             match self.splice_the_back(wanted.clone())? {
                 Splicing::Spliced(status) => {
@@ -130,6 +144,14 @@ impl Engine {
 
                 if let Some(arms) = output.arms.as_mut() {
                     arms.set_equalisation_of_the_other(profile);
+                }
+            }
+
+            if let Some(balance) = wanted.balance {
+                output.chain.set_balance(balance);
+
+                if let Some(arms) = output.arms.as_mut() {
+                    arms.set_balance_of_the_other(balance);
                 }
             }
 

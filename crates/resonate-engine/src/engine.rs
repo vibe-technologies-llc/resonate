@@ -602,7 +602,7 @@ enum Tail {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Retuning {
     Level,
-    Equaliser,
+    Back,
 }
 
 fn carried_samples(chain: &Chain, stream: StreamSpec) -> usize {

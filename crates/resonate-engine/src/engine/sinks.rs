@@ -221,7 +221,7 @@ impl Engine {
             return;
         }
 
-        if let Err(error) = self.retune_for(Retuning::Equaliser) {
+        if let Err(error) = self.retune_for(Retuning::Back) {
             tracing::warn!(%error, "the equaliser a renamed sink is bound to could not be rendered");
         }
     }

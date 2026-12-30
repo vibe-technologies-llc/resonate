@@ -150,6 +150,13 @@ fn differs_but_for_its_switches(group: Group, standing: &Standing) -> bool {
         Group::DeviceVolume => worn.device_volume != built.device_volume,
         Group::SampleRate => worn.prefer_bit_perfect != built.prefer_bit_perfect,
         Group::Channels => worn.channel_fold != built.channel_fold,
+
+        Group::Balance => {
+            worn.balance != built.balance
+                || worn.channel_swap != built.channel_swap
+                || worn.polarity != built.polarity
+        }
+
         Group::GraphRate => worn.force_graph_rate != built.force_graph_rate,
         Group::Buffer => worn.buffer != built.buffer,
         Group::Dop => worn.dop != built.dop || worn.dsd_like_pcm != built.dsd_like_pcm,
@@ -294,6 +301,11 @@ pub(crate) fn puts_back(group: Group) -> Vec<Command> {
         Group::DeviceVolume => vec![Command::SetDeviceVolume(built.device_volume)],
         Group::SampleRate => vec![Command::SetBitPerfect(built.prefer_bit_perfect)],
         Group::Channels => vec![Command::SetChannelFold(built.channel_fold)],
+        Group::Balance => vec![
+            Command::SetBalance(built.balance),
+            Command::SetChannelSwap(built.channel_swap),
+            Command::SetPolarity(built.polarity),
+        ],
         Group::GraphRate => vec![Command::SetForceGraphRate(built.force_graph_rate)],
         Group::Buffer => vec![Command::SetBuffer(built.buffer)],
         Group::Dop => vec![
@@ -399,6 +411,7 @@ mod tests {
                     | Group::DeviceVolume
                     | Group::SampleRate
                     | Group::Channels
+                    | Group::Balance
                     | Group::GraphRate
                     | Group::Buffer
                     | Group::Dop

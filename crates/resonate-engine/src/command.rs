@@ -3,8 +3,8 @@ use std::{fmt, sync::Arc, time::Duration};
 use crossbeam_channel::{Receiver, RecvTimeoutError, Sender, TryRecvError, bounded};
 use resonate_audio::NodeName;
 use resonate_core::{
-    ChannelFold, Frames, MediaLocation, RepeatMode, Resumption, SampleRate, Span, Speed,
-    SpeedPitch, Volume,
+    Balance, ChannelFold, ChannelSwap, Frames, MediaLocation, Polarity, RepeatMode, Resumption,
+    SampleRate, Span, Speed, SpeedPitch, Volume,
 };
 use resonate_dsp::{
     Crossfeed, DitherKind, FilterPhase, Impulse, NoiseShaping, Quality, ReplayGainMode, Restoration,
@@ -103,6 +103,9 @@ pub enum Command {
     SetRestoration(Restoration),
     SetCrossfeed(Crossfeed),
     SetChannelFold(ChannelFold),
+    SetBalance(Balance),
+    SetChannelSwap(ChannelSwap),
+    SetPolarity(Polarity),
     SetDither(DitherKind),
     SetNoiseShaping(NoiseShaping),
     SetReplayGain(ReplayGainMode),
@@ -161,6 +164,9 @@ pub enum CommandKind {
     SetRestoration,
     SetCrossfeed,
     SetChannelFold,
+    SetBalance,
+    SetChannelSwap,
+    SetPolarity,
     SetDither,
     SetNoiseShaping,
     SetReplayGain,
@@ -219,6 +225,9 @@ impl CommandKind {
             Self::SetRestoration => "lossy restoration",
             Self::SetCrossfeed => "crossfeed",
             Self::SetChannelFold => "the channels asked of the device",
+            Self::SetBalance => "left and right balance",
+            Self::SetChannelSwap => "swapping left and right",
+            Self::SetPolarity => "polarity inversion",
             Self::SetDither => "dither",
             Self::SetNoiseShaping => "noise shaping",
             Self::SetReplayGain => "ReplayGain",
@@ -283,6 +292,9 @@ impl CommandKind {
             | Self::SetRestoration
             | Self::SetCrossfeed
             | Self::SetChannelFold
+            | Self::SetBalance
+            | Self::SetChannelSwap
+            | Self::SetPolarity
             | Self::SetDither
             | Self::SetNoiseShaping
             | Self::SetReplayGain
@@ -347,6 +359,9 @@ impl Command {
             Self::SetRestoration(_) => CommandKind::SetRestoration,
             Self::SetCrossfeed(_) => CommandKind::SetCrossfeed,
             Self::SetChannelFold(_) => CommandKind::SetChannelFold,
+            Self::SetBalance(_) => CommandKind::SetBalance,
+            Self::SetChannelSwap(_) => CommandKind::SetChannelSwap,
+            Self::SetPolarity(_) => CommandKind::SetPolarity,
             Self::SetDither(_) => CommandKind::SetDither,
             Self::SetNoiseShaping(_) => CommandKind::SetNoiseShaping,
             Self::SetReplayGain(_) => CommandKind::SetReplayGain,

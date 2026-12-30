@@ -1,7 +1,8 @@
 use std::{collections::BTreeMap, path::PathBuf};
 
 use resonate_core::{
-    ChannelFold, ConfigKey, HeadYaw, SpeakerAngle, SpeakerElevation, Speakers, Trim,
+    Balance, ChannelFold, ChannelSwap, ConfigKey, HeadYaw, Polarity, SpeakerAngle,
+    SpeakerElevation, Speakers, Trim,
 };
 use resonate_engine::{
     Crossfeed, DitherKind, FilterPhase, Levelling, NodeName, NoiseShaping, OutputSetups,
@@ -11,7 +12,7 @@ use resonate_eq::Binding;
 
 use super::{Bindings, Config};
 
-pub const SETUP_KEYS: [ConfigKey; 15] = [
+pub const SETUP_KEYS: [ConfigKey; 18] = [
     ConfigKey::EqualiserProfile,
     ConfigKey::Quality,
     ConfigKey::FilterPhase,
@@ -20,6 +21,9 @@ pub const SETUP_KEYS: [ConfigKey; 15] = [
     ConfigKey::RestoreLossy,
     ConfigKey::Crossfeed,
     ConfigKey::Channels,
+    ConfigKey::Balance,
+    ConfigKey::SwapChannels,
+    ConfigKey::InvertPolarity,
     ConfigKey::ReplayGain,
     ConfigKey::ReplayGainPreAmp,
     ConfigKey::ReplayGainUntagged,
@@ -43,6 +47,9 @@ pub struct SetupSaid {
     pub restoration: Option<Restoration>,
     pub crossfeed: Option<Crossfeed>,
     pub channel_fold: Option<ChannelFold>,
+    pub balance: Option<Balance>,
+    pub channel_swap: Option<ChannelSwap>,
+    pub polarity: Option<Polarity>,
     pub replay_gain: Option<ReplayGainMode>,
     pub pre_amp: Option<Trim>,
     pub untagged: Option<Trim>,
@@ -70,6 +77,9 @@ impl SetupSaid {
             ConfigKey::RestoreLossy => self.restoration = said.restoration,
             ConfigKey::Crossfeed => self.crossfeed = said.crossfeed,
             ConfigKey::Channels => self.channel_fold = said.channel_fold,
+            ConfigKey::Balance => self.balance = said.balance,
+            ConfigKey::SwapChannels => self.channel_swap = said.channel_swap,
+            ConfigKey::InvertPolarity => self.polarity = said.polarity,
             ConfigKey::ReplayGain => self.replay_gain = said.replay_gain,
             ConfigKey::ReplayGainPreAmp => self.pre_amp = said.pre_amp,
             ConfigKey::ReplayGainUntagged => self.untagged = said.untagged,
@@ -94,6 +104,9 @@ impl SetupSaid {
                 restoration: self.restoration.unwrap_or(processing.restoration),
                 crossfeed: self.crossfeed.unwrap_or(processing.crossfeed),
                 channel_fold: self.channel_fold.unwrap_or(processing.channel_fold),
+                balance: self.balance.unwrap_or(processing.balance),
+                channel_swap: self.channel_swap.unwrap_or(processing.channel_swap),
+                polarity: self.polarity.unwrap_or(processing.polarity),
                 replay_gain: self.replay_gain.unwrap_or(processing.replay_gain),
                 levelling: Levelling {
                     pre_amp: self.pre_amp.unwrap_or(processing.levelling.pre_amp),

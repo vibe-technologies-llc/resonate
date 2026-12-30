@@ -4336,7 +4336,8 @@ redraws on a timer while shown, reading in-memory state only (the party pane's, 
   Order: the signal path (*Source*: codec in the lossless colour over depth, rate, channels,
   container; *Processing* in words, a short headline (*Untouched*, *Repacked*, *Dithered*,
   *Resampled* where the rate moved, else *Converted*) over what it went to (*To 16-bit / 48 kHz*, *To
-  48 kHz by the graph*); *Output*: mode in its colour over what was negotiated and the sink), then
+  48 kHz by the graph*) and any remix or active balance, channel swap and polarity inversion
+  (`remix_said`, `balance_said`); *Output*: mode in its colour over what was negotiated and the sink), then
   Source, Output, ReplayGain, Bitrate, Heard, Feel, Container layout and Tags, whose long values
   (ids, copyright, encoder, comment) take half as many columns (`runs_long`). **The bitrate's graph is drawn in its part, never behind a
   switch, and only where the rate varies** by `A_LINE_WORTH_DRAWING_VARIES_BY` or more

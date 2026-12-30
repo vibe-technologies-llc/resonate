@@ -73,6 +73,15 @@ fn setup_table(setup: &Setup<Binding>) -> Table {
         ),
         (ConfigKey::Crossfeed, processing.crossfeed.as_str().into()),
         (ConfigKey::Channels, processing.channel_fold.as_str().into()),
+        (ConfigKey::Balance, processing.balance.fraction().into()),
+        (
+            ConfigKey::SwapChannels,
+            processing.channel_swap.is_swapped().into(),
+        ),
+        (
+            ConfigKey::InvertPolarity,
+            processing.polarity.as_str().into(),
+        ),
         (
             ConfigKey::ReplayGain,
             replay_gain_text(processing.replay_gain).into(),
@@ -105,7 +114,9 @@ fn setup_table(setup: &Setup<Binding>) -> Table {
 mod tests {
     use std::{env, fs, path::PathBuf, process};
 
-    use resonate_core::{ChannelFold, SetupName, SpeakerAngle, Speakers, Trim};
+    use resonate_core::{
+        Balance, ChannelFold, ChannelSwap, Polarity, SetupName, SpeakerAngle, Speakers, Trim,
+    };
     use resonate_engine::{
         Crossfeed, DitherKind, Levelling, Processing, Quality, ReplayGainMode, Room,
     };
@@ -160,6 +171,9 @@ mod tests {
             processing: Processing {
                 crossfeed: Crossfeed::Moderate,
                 channel_fold: ChannelFold::Stereo,
+                balance: Balance::clamped(-25),
+                channel_swap: ChannelSwap::Swapped,
+                polarity: Polarity::InvertLeft,
                 replay_gain: ReplayGainMode::Auto,
                 ..Processing::default()
             },
@@ -188,6 +202,23 @@ mod tests {
                 .map(|(_, setup)| setup.processing.channel_fold)
                 .collect::<Vec<_>>(),
             [ChannelFold::Stereo, ChannelFold::Source]
+        );
+        assert_eq!(
+            held.named()
+                .map(|(_, setup)| (
+                    setup.processing.balance,
+                    setup.processing.channel_swap,
+                    setup.processing.polarity
+                ))
+                .collect::<Vec<_>>(),
+            [
+                (
+                    Balance::clamped(-25),
+                    ChannelSwap::Swapped,
+                    Polarity::InvertLeft
+                ),
+                (Balance::CENTER, ChannelSwap::Normal, Polarity::Normal),
+            ]
         );
         assert_eq!(
             resolved.chosen_for(&sink).map(|(name, _)| name),
@@ -234,14 +265,19 @@ mod tests {
         assert_eq!(config.quality, Some(Quality::VeryHigh));
         assert_eq!(config.crossfeed, Some(Crossfeed::Light));
         assert_eq!(config.channel_fold, None);
-        assert_eq!(
-            crate::engine_settings::standard_engine_config(
-                &crate::fixtures::parsed(&["resonate", "sinks"]),
-                &config
-            )
-            .channel_fold,
-            ChannelFold::Source
+        assert_eq!(config.balance, None);
+        assert_eq!(config.channel_swap, None);
+        assert_eq!(config.polarity, None);
+
+        let standard = crate::engine_settings::standard_engine_config(
+            &crate::fixtures::parsed(&["resonate", "sinks"]),
+            &config,
         );
+
+        assert_eq!(standard.channel_fold, ChannelFold::Source);
+        assert_eq!(standard.balance, Balance::CENTER);
+        assert_eq!(standard.channel_swap, ChannelSwap::Normal);
+        assert_eq!(standard.polarity, Polarity::Normal);
     }
 
     #[test]
@@ -258,7 +294,8 @@ mod tests {
              chosen = \"Speakers\"\n\n\
              [output-setups.\"alsa_output.usb-Topping_E30-00.analog-stereo\".setups.Speakers]\n\
              crossfeed = \"off\"\nquality = \"not a quality\"\nequaliser-profile = \"\"\n\
-             channels = \"stereo\"\nvolume = 0.5\n",
+             channels = \"stereo\"\nbalance = -0.35\nswap-channels = true\n\
+             invert-polarity = \"right\"\nvolume = 0.5\n",
         )
         .expect("a hand-written file");
 
@@ -277,7 +314,13 @@ mod tests {
 
         assert_eq!(chosen.processing.crossfeed, Crossfeed::Off);
         assert_eq!(chosen.processing.channel_fold, ChannelFold::Stereo);
+        assert_eq!(chosen.processing.balance, Balance::clamped(-35));
+        assert_eq!(chosen.processing.channel_swap, ChannelSwap::Swapped);
+        assert_eq!(chosen.processing.polarity, Polarity::InvertRight);
         assert_eq!(config.channel_fold, None);
+        assert_eq!(config.balance, None);
+        assert_eq!(config.channel_swap, None);
+        assert_eq!(config.polarity, None);
         assert_eq!(chosen.processing.quality, Quality::default());
         assert_eq!(chosen.equaliser, None);
         assert_eq!(chosen.room.response, Some(PathBuf::from("/music/room.wav")));

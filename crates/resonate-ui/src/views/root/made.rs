@@ -500,6 +500,7 @@ impl RootView {
 
     pub(crate) fn keep_what_the_window_leaves(&mut self, cx: &mut App) {
         self.keep_the_volume_as_the_window_leaves(cx);
+        self.keep_the_balance_as_the_window_leaves(cx);
 
         if let Some(size) = self.window_size_to_keep(cx) {
             self.settings_written

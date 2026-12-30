@@ -75,7 +75,10 @@ pub use crate::{
     },
     buffer::{AudioBuffer, SampleData},
     calendar::Calendar,
-    channel::{ChannelCount, ChannelFold, ChannelLayout, ChannelPosition, Places},
+    channel::{
+        Balance, ChannelCount, ChannelFold, ChannelLayout, ChannelPosition, ChannelSwap, Places,
+        Polarity,
+    },
     config_key::{ConfigKey, Sorted, Switch, Switches, Valued},
     date::{CivilDate, SECONDS_PER_DAY, seconds_since_the_epoch},
     encoders::{Encoder, FaacLadder, FfmpegAacCoder, LibopusLadder},

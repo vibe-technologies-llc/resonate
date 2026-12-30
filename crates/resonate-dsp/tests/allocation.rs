@@ -2,10 +2,10 @@ use std::sync::Arc;
 
 use allocation_counter::measure;
 use resonate_core::{
-    AppliedGain, Decibels, Volume,
+    AppliedGain, Balance, ChannelSwap, Decibels, Polarity, Volume,
     eq::{Band, BandGain, BandKind, Frequency, Preamp, Profile, Q},
 };
-use resonate_dsp::{Easing, Processor};
+use resonate_dsp::{BalanceConfig, Easing, Processor};
 
 use crate::stages::{BLOCKS, MAX_BLOCK, Stage, every_stage, walled_noise};
 
@@ -101,6 +101,12 @@ fn allocations_of(stage: &Stage) -> u64 {
         processor.set_equalisation(&changes.profile);
         processor.ease_equalisation(Easing::Entering);
         frames += sweep(processor.as_mut(), &mut buffers);
+        processor.set_balance(BalanceConfig {
+            balance: Balance::clamped(40),
+            swap: ChannelSwap::Swapped,
+            polarity: Polarity::InvertRight,
+        });
+        frames += sweep(processor.as_mut(), &mut buffers);
         processor.forget_the_source_heard();
         frames += sweep(processor.as_mut(), &mut buffers);
         frames += processor.flush(&mut buffers.tail);
@@ -168,6 +174,11 @@ fn the_true_peak_limiter_allocates_nothing() {
 #[test]
 fn the_crossfeed_allocates_nothing() {
     allocates_nothing_in("crossfeed");
+}
+
+#[test]
+fn the_balancer_allocates_nothing() {
+    allocates_nothing_in("balance");
 }
 
 #[test]

@@ -22,9 +22,9 @@ use resonate_codec::{
     Arriving, Error as CodecError, Placement as SpeakerPlacement, Result as CodecResult,
 };
 use resonate_core::{
-    ChannelFold, ChannelLayout, Decibels, FrameSpan, Frames, Gain, MeasuredGain, MediaLocation,
-    PlaybackSpeed, Ratio, SampleFormat, SampleRate, Span, Speed, StreamSpec, TrackHints, TrackId,
-    Volume, abx::Arm,
+    Balance, ChannelFold, ChannelLayout, ChannelSwap, Decibels, FrameSpan, Frames, Gain,
+    MeasuredGain, MediaLocation, PlaybackSpeed, Polarity, Ratio, SampleFormat, SampleRate, Span,
+    Speed, StreamSpec, TrackHints, TrackId, Volume, abx::Arm,
 };
 use resonate_engine::{
     AudioSource, Audition, Backend, Band, BandGain, BandKind, Caught, Cause, Command, Contest,
@@ -1717,6 +1717,107 @@ fn a_fold_to_stereo_moves_a_surround_sink_onto_its_stereo_stream_and_back() -> R
             ChannelLayout::Stereo,
             ChannelLayout::Surround51
         ]
+    );
+    Ok(())
+}
+
+#[test]
+fn changing_balance_swap_or_polarity_while_playing_reaches_the_output_without_reopening()
+-> Result<()> {
+    const LEFT: i16 = 16_000;
+    const RIGHT: i16 = 8_000;
+    const TOLERANCE: i32 = 32;
+
+    let tree = Tree::new();
+    let data: Vec<u8> = (0..FRAMES * 20)
+        .flat_map(|_| [LEFT.to_le_bytes(), RIGHT.to_le_bytes()].concat())
+        .collect();
+
+    let path = tree.write("asymmetric.wav", &wave(16, CHANNELS, &data));
+
+    let (player, graph) = player(vec![sink(&[SampleRate::HZ_44100], &[SampleFormat::S16])])?;
+    let block = BLOCK_FRAMES * frame_bytes(SampleFormat::S16);
+
+    let last_frame = |graph: &Graph| -> Option<(i16, i16)> {
+        let bytes = graph.played.last_chunk::<4>()?;
+        Some((
+            i16::from_le_bytes([bytes[0], bytes[1]]),
+            i16::from_le_bytes([bytes[2], bytes[3]]),
+        ))
+    };
+    let near =
+        |actual: i16, expected: i16| (i32::from(actual) - i32::from(expected)).abs() <= TOLERANCE;
+
+    player.send(Command::Load {
+        items: vec![track(&path, 1)],
+        start_at: 0,
+        autoplay: true,
+    })?;
+    play_until(
+        &player,
+        &graph,
+        block,
+        |player, graph| {
+            player.state().output.map(|output| output.mode) == Some(OutputMode::BitPerfect)
+                && last_frame(graph) == Some((LEFT, RIGHT))
+        },
+        "neutral stereo to play bit-perfect",
+    );
+
+    answered(&player, Command::SetBalance(Balance::LEFT))?;
+    play_until(
+        &player,
+        &graph,
+        block,
+        |player, graph| {
+            player.state().output.map(|output| output.mode) == Some(OutputMode::Converted)
+                && last_frame(graph).is_some_and(|(left, right)| near(left, LEFT) && near(right, 0))
+        },
+        "full left balance to silence the right channel",
+    );
+
+    assert_eq!(player.output_settings().balance, Balance::LEFT);
+
+    answered(&player, Command::SetBalance(Balance::CENTER))?;
+    answered(&player, Command::SetChannelSwap(ChannelSwap::Swapped))?;
+    play_until(
+        &player,
+        &graph,
+        block,
+        |_, graph| {
+            last_frame(graph).is_some_and(|(left, right)| near(left, RIGHT) && near(right, LEFT))
+        },
+        "swapped channels to reach the output",
+    );
+
+    answered(&player, Command::SetChannelSwap(ChannelSwap::Normal))?;
+    answered(&player, Command::SetPolarity(Polarity::InvertLeft))?;
+    play_until(
+        &player,
+        &graph,
+        block,
+        |_, graph| {
+            last_frame(graph).is_some_and(|(left, right)| near(left, -LEFT) && near(right, RIGHT))
+        },
+        "left polarity inversion to reach the output",
+    );
+
+    answered(&player, Command::SetPolarity(Polarity::Normal))?;
+    play_until(
+        &player,
+        &graph,
+        block,
+        |player, graph| {
+            player.state().output.map(|output| output.mode) == Some(OutputMode::BitPerfect)
+                && last_frame(graph) == Some((LEFT, RIGHT))
+        },
+        "returning to neutral to restore bit-perfect playback",
+    );
+
+    assert_eq!(
+        graph.lock().opens,
+        1,
+        "changing balance, swap or polarity reopened the stream"
     );
     Ok(())
 }

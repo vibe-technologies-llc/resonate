@@ -205,6 +205,142 @@ impl ChannelFold {
     }
 }
 
+const HUNDREDTHS_OF_BALANCE: i8 = 100;
+
+#[derive(Clone, Copy, Debug, Default, Hash, PartialEq, Eq, PartialOrd, Ord)]
+pub struct Balance(i8);
+
+impl Balance {
+    pub const CENTER: Self = Self(0);
+    pub const LEFT: Self = Self(-HUNDREDTHS_OF_BALANCE);
+    pub const RIGHT: Self = Self(HUNDREDTHS_OF_BALANCE);
+
+    pub const fn from_hundredths(hundredths: i8) -> Option<Self> {
+        if hundredths < Self::LEFT.0 || hundredths > Self::RIGHT.0 {
+            return None;
+        }
+        Some(Self(hundredths))
+    }
+
+    pub const fn clamped(hundredths: i8) -> Self {
+        if hundredths < Self::LEFT.0 {
+            Self::LEFT
+        } else if hundredths > Self::RIGHT.0 {
+            Self::RIGHT
+        } else {
+            Self(hundredths)
+        }
+    }
+
+    pub fn from_fraction(fraction: f64) -> Option<Self> {
+        if !fraction.is_finite() || !(-1.0..=1.0).contains(&fraction) {
+            return None;
+        }
+
+        let hundredths = (fraction * f64::from(HUNDREDTHS_OF_BALANCE)).round();
+        Self::from_hundredths(hundredths as i8)
+    }
+
+    pub const fn hundredths(self) -> i8 {
+        self.0
+    }
+
+    pub fn fraction(self) -> f64 {
+        f64::from(self.0) / f64::from(HUNDREDTHS_OF_BALANCE)
+    }
+
+    pub const fn is_center(self) -> bool {
+        self.0 == 0
+    }
+
+    pub fn gains(self) -> (f64, f64) {
+        let span = f64::from(HUNDREDTHS_OF_BALANCE);
+        if self.0 < 0 {
+            (
+                1.0,
+                f64::from(i32::from(HUNDREDTHS_OF_BALANCE) + i32::from(self.0)) / span,
+            )
+        } else if self.0 > 0 {
+            (
+                f64::from(i32::from(HUNDREDTHS_OF_BALANCE) - i32::from(self.0)) / span,
+                1.0,
+            )
+        } else {
+            (1.0, 1.0)
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, Default, Hash, PartialEq, Eq)]
+pub enum ChannelSwap {
+    #[default]
+    Normal,
+    Swapped,
+}
+
+impl ChannelSwap {
+    pub const fn is_swapped(self) -> bool {
+        matches!(self, Self::Swapped)
+    }
+
+    pub const fn from_bool(swapped: bool) -> Self {
+        if swapped { Self::Swapped } else { Self::Normal }
+    }
+}
+
+#[derive(Clone, Copy, Debug, Default, Hash, PartialEq, Eq)]
+pub enum Polarity {
+    #[default]
+    Normal,
+    InvertLeft,
+    InvertRight,
+    InvertBoth,
+}
+
+impl Polarity {
+    pub const ALL: [Self; 4] = [
+        Self::Normal,
+        Self::InvertLeft,
+        Self::InvertRight,
+        Self::InvertBoth,
+    ];
+
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Normal => "none",
+            Self::InvertLeft => "left",
+            Self::InvertRight => "right",
+            Self::InvertBoth => "both",
+        }
+    }
+
+    pub fn named(text: &str) -> Option<Self> {
+        Self::ALL
+            .into_iter()
+            .find(|polarity| polarity.as_str() == text)
+    }
+
+    pub const fn is_normal(self) -> bool {
+        matches!(self, Self::Normal)
+    }
+
+    pub const fn inverts_left(self) -> bool {
+        matches!(self, Self::InvertLeft | Self::InvertBoth)
+    }
+
+    pub const fn inverts_right(self) -> bool {
+        matches!(self, Self::InvertRight | Self::InvertBoth)
+    }
+
+    pub const fn left_sign(self) -> f64 {
+        if self.inverts_left() { -1.0 } else { 1.0 }
+    }
+
+    pub const fn right_sign(self) -> f64 {
+        if self.inverts_right() { -1.0 } else { 1.0 }
+    }
+}
+
 #[derive(Clone, Copy, Debug, Hash, PartialEq, Eq)]
 pub enum ChannelPosition {
     FrontLeft,
@@ -233,6 +369,26 @@ impl ChannelPosition {
 
     const fn bit(self) -> u16 {
         1 << self as u16
+    }
+
+    pub const fn opposite(self) -> Option<Self> {
+        match self {
+            Self::FrontLeft => Some(Self::FrontRight),
+            Self::FrontRight => Some(Self::FrontLeft),
+            Self::RearLeft => Some(Self::RearRight),
+            Self::RearRight => Some(Self::RearLeft),
+            Self::SideLeft => Some(Self::SideRight),
+            Self::SideRight => Some(Self::SideLeft),
+            Self::FrontCenter | Self::Lfe | Self::RearCenter => None,
+        }
+    }
+
+    pub const fn is_left(self) -> bool {
+        matches!(self, Self::FrontLeft | Self::RearLeft | Self::SideLeft)
+    }
+
+    pub const fn is_right(self) -> bool {
+        matches!(self, Self::FrontRight | Self::RearRight | Self::SideRight)
     }
 }
 
@@ -497,5 +653,89 @@ mod tests {
         assert!(ChannelCount::new(0).is_err());
         assert!(ChannelCount::new(65).is_err());
         assert!(ChannelCount::new(64).is_ok());
+    }
+
+    #[test]
+    fn balance_attenuates_only_the_opposite_side_and_keeps_centre_at_exact_unity() {
+        assert_eq!(Balance::default(), Balance::CENTER);
+        assert!(Balance::CENTER.is_center());
+        assert_eq!(Balance::CENTER.gains(), (1.0, 1.0));
+        assert_eq!(Balance::LEFT.gains(), (1.0, 0.0));
+        assert_eq!(Balance::RIGHT.gains(), (0.0, 1.0));
+        assert_eq!(
+            Balance::from_hundredths(-50).expect("in range").gains(),
+            (1.0, 0.5)
+        );
+        assert_eq!(
+            Balance::from_hundredths(25).expect("in range").gains(),
+            (0.75, 1.0)
+        );
+        assert_eq!(Balance::from_fraction(0.0), Some(Balance::CENTER));
+        assert_eq!(Balance::from_fraction(-1.0), Some(Balance::LEFT));
+        assert_eq!(Balance::from_fraction(1.0), Some(Balance::RIGHT));
+        assert_eq!(Balance::from_fraction(-1.01), None);
+        assert_eq!(Balance::from_fraction(1.01), None);
+        assert_eq!(Balance::from_fraction(f64::NAN), None);
+        assert_eq!(Balance::from_hundredths(-101), None);
+        assert_eq!(Balance::from_hundredths(101), None);
+        assert_eq!(Balance::clamped(-120), Balance::LEFT);
+        assert_eq!(Balance::clamped(120), Balance::RIGHT);
+    }
+
+    #[test]
+    fn channel_swap_and_polarity_round_trip_and_name_every_channel_pair() {
+        assert_eq!(ChannelSwap::default(), ChannelSwap::Normal);
+        assert!(!ChannelSwap::Normal.is_swapped());
+        assert!(ChannelSwap::Swapped.is_swapped());
+        assert_eq!(ChannelSwap::from_bool(false), ChannelSwap::Normal);
+        assert_eq!(ChannelSwap::from_bool(true), ChannelSwap::Swapped);
+
+        assert_eq!(Polarity::default(), Polarity::Normal);
+        assert!(Polarity::Normal.is_normal());
+
+        for polarity in Polarity::ALL {
+            assert_eq!(Polarity::named(polarity.as_str()), Some(polarity));
+        }
+
+        assert_eq!(Polarity::named("inverted"), None);
+        assert_eq!(
+            (Polarity::Normal.left_sign(), Polarity::Normal.right_sign()),
+            (1.0, 1.0)
+        );
+        assert_eq!(
+            (
+                Polarity::InvertLeft.left_sign(),
+                Polarity::InvertLeft.right_sign()
+            ),
+            (-1.0, 1.0)
+        );
+        assert_eq!(
+            (
+                Polarity::InvertRight.left_sign(),
+                Polarity::InvertRight.right_sign()
+            ),
+            (1.0, -1.0)
+        );
+        assert_eq!(
+            (
+                Polarity::InvertBoth.left_sign(),
+                Polarity::InvertBoth.right_sign()
+            ),
+            (-1.0, -1.0)
+        );
+
+        for position in ChannelPosition::IN_WAVE_ORDER {
+            match position.opposite() {
+                Some(opposite) => {
+                    assert_eq!(opposite.opposite(), Some(position));
+                    assert_ne!(position.is_left(), opposite.is_left());
+                    assert_ne!(position.is_right(), opposite.is_right());
+                }
+
+                None => {
+                    assert!(!position.is_left() && !position.is_right());
+                }
+            }
+        }
     }
 }

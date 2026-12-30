@@ -7,10 +7,10 @@ use std::{
 
 use resonate_cast::Given;
 use resonate_core::{
-    Accent, AppId, ArtistsDrawn, ChannelFold, HeadYaw, Icon, Pictured, Presence, RemoteTrust,
-    ScrollbarMode, Shown, SidebarWidth, SpeakerAngle, SpeakerElevation, Speakers, SpectrumBands,
-    SpectrumFalls, SpectrumFloor, SpectrumTilt, Speed, SpeedPitch, SuggestionAlgorithm, Switch,
-    Switches, SyncedSongs, TextSize, Theme, Trim, Volume,
+    Accent, AppId, ArtistsDrawn, Balance, ChannelFold, ChannelSwap, HeadYaw, Icon, Pictured,
+    Polarity, Presence, RemoteTrust, ScrollbarMode, Shown, SidebarWidth, SpeakerAngle,
+    SpeakerElevation, Speakers, SpectrumBands, SpectrumFalls, SpectrumFloor, SpectrumTilt, Speed,
+    SpeedPitch, SuggestionAlgorithm, Switch, Switches, SyncedSongs, TextSize, Theme, Trim, Volume,
 };
 #[cfg(any(feature = "ui", test))]
 use resonate_core::{Appearance, Following};
@@ -67,6 +67,9 @@ pub struct Config {
     pub restoration: Option<Restoration>,
     pub crossfeed: Option<Crossfeed>,
     pub channel_fold: Option<ChannelFold>,
+    pub balance: Option<Balance>,
+    pub channel_swap: Option<ChannelSwap>,
+    pub polarity: Option<Polarity>,
     pub dither: Option<DitherKind>,
     pub noise_shaping: Option<NoiseShaping>,
     pub replay_gain: Option<ReplayGainMode>,
@@ -222,6 +225,9 @@ impl fmt::Debug for Config {
             restoration,
             crossfeed,
             channel_fold,
+            balance,
+            channel_swap,
+            polarity,
             dither,
             noise_shaping,
             replay_gain,
@@ -356,6 +362,9 @@ impl fmt::Debug for Config {
             .field("restoration", restoration)
             .field("crossfeed", crossfeed)
             .field("channel_fold", channel_fold)
+            .field("balance", balance)
+            .field("channel_swap", channel_swap)
+            .field("polarity", polarity)
             .field("dither", dither)
             .field("noise_shaping", noise_shaping)
             .field("replay_gain", replay_gain)

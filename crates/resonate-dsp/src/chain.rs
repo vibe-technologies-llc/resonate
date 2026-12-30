@@ -2,7 +2,7 @@ use std::{mem, sync::Arc};
 
 use resonate_core::{AppliedGain, StreamSpec, Volume, eq::Profile};
 
-use crate::{Easing, Error, ProcessCount, Processor, Recall, Result};
+use crate::{BalanceConfig, Easing, Error, ProcessCount, Processor, Recall, Result};
 
 pub struct Chain {
     stages: Vec<Box<dyn Processor>>,
@@ -193,6 +193,12 @@ impl Chain {
     pub fn set_equalisation(&mut self, profile: &Arc<Profile>) {
         for stage in &mut self.stages {
             stage.set_equalisation(profile);
+        }
+    }
+
+    pub fn set_balance(&mut self, config: BalanceConfig) {
+        for stage in &mut self.stages {
+            stage.set_balance(config);
         }
     }
 

@@ -92,6 +92,9 @@ keys! {
     RestoreLossy = "restore-lossy";
     Crossfeed = "crossfeed";
     Channels = "channels";
+    Balance = "balance";
+    SwapChannels = "swap-channels";
+    InvertPolarity = "invert-polarity";
     Dither = "dither";
     NoiseShaping = "noise-shaping";
     ReplayGain = "replay-gain";

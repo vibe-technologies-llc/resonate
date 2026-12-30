@@ -1,4 +1,5 @@
 use resonate_core::{ChannelLayout, Volume};
+use resonate_dsp::BalanceConfig;
 
 use crate::OutputPlan;
 
@@ -14,13 +15,14 @@ pub enum Stage {
     Equaliser,
     ReplayGain,
     Volume,
+    Balance,
     TruePeak,
     Dither,
     Rounding,
 }
 
 impl Stage {
-    pub const IN_ORDER: [Self; 13] = [
+    pub const IN_ORDER: [Self; 14] = [
         Self::Remix,
         Self::Speed,
         Self::Restoration,
@@ -31,6 +33,7 @@ impl Stage {
         Self::Equaliser,
         Self::ReplayGain,
         Self::Volume,
+        Self::Balance,
         Self::TruePeak,
         Self::Dither,
         Self::Rounding,
@@ -45,12 +48,14 @@ impl Stage {
 pub struct Stages {
     running: u16,
     folded_through: Option<ChannelLayout>,
+    balance: Option<BalanceConfig>,
 }
 
 impl Stages {
     pub const NONE: Self = Self {
         running: 0,
         folded_through: None,
+        balance: None,
     };
 
     pub fn of(plan: &OutputPlan) -> Self {
@@ -72,6 +77,7 @@ impl Stages {
                 Stage::Volume,
                 gain.is_some_and(|gain| gain.volume != Volume::MAX),
             ),
+            (Stage::Balance, plan.balance.is_some()),
             (Stage::TruePeak, plan.true_peak),
             (Stage::Dither, plan.dither_to.is_some()),
             (
@@ -85,6 +91,7 @@ impl Stages {
 
         Self {
             folded_through: plan.remix.and_then(|remixing| remixing.folded),
+            balance: plan.balance,
             ..ran
         }
     }
@@ -95,6 +102,10 @@ impl Stages {
 
     pub const fn folded_through(self) -> Option<ChannelLayout> {
         self.folded_through
+    }
+
+    pub const fn balance(self) -> Option<BalanceConfig> {
+        self.balance
     }
 
     pub fn in_order(self) -> impl Iterator<Item = Stage> {
@@ -109,6 +120,7 @@ impl FromIterator<Stage> for Stages {
         Self {
             running: stages.into_iter().fold(0, |held, stage| held | stage.bit()),
             folded_through: None,
+            balance: None,
         }
     }
 }
@@ -312,5 +324,37 @@ mod tests {
         );
         assert_eq!(gathered.folded_through(), None);
         assert_eq!(Stages::NONE.in_order().count(), 0);
+    }
+
+    #[test]
+    fn a_balanced_stream_names_the_stage_in_order_and_carries_what_is_in_force() {
+        let sink = dac(SampleRate::HZ_44100, SampleFormat::S16);
+        let config = EngineConfig {
+            balance: resonate_core::Balance::clamped(-40),
+            channel_swap: resonate_core::ChannelSwap::Swapped,
+            polarity: resonate_core::Polarity::InvertRight,
+            ..EngineConfig::default()
+        };
+
+        let stages = Stages::of(&plan_output(
+            Decoded::samples(cd()),
+            &sink,
+            &config,
+            AppliedGain::default(),
+        ));
+
+        assert!(stages.runs(Stage::Balance));
+        assert_eq!(
+            stages.balance(),
+            Some(BalanceConfig {
+                balance: config.balance,
+                swap: config.channel_swap,
+                polarity: config.polarity,
+            })
+        );
+        assert_eq!(
+            stages.in_order().collect::<Vec<_>>(),
+            [Stage::Balance, Stage::TruePeak, Stage::Dither]
+        );
     }
 }

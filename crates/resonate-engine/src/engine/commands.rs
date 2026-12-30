@@ -449,6 +449,21 @@ impl Engine {
                 self.rebind_where_the_plan_moves(ReadBy::PlanAlone)
             }
 
+            Command::SetBalance(balance) => {
+                self.config.balance = balance;
+                self.retune_heard_past_the_buffer(Retuning::Back)
+            }
+
+            Command::SetChannelSwap(swap) => {
+                self.config.channel_swap = swap;
+                self.retune_heard_past_the_buffer(Retuning::Back)
+            }
+
+            Command::SetPolarity(polarity) => {
+                self.config.polarity = polarity;
+                self.retune_heard_past_the_buffer(Retuning::Back)
+            }
+
             Command::SetTruePeak(on) => {
                 self.config.true_peak = on;
 
@@ -482,7 +497,7 @@ impl Engine {
 
             Command::SetEqualisation(equalisation) => {
                 self.config.equaliser = equalisation;
-                self.retune_heard_past_the_buffer(Retuning::Equaliser)
+                self.retune_heard_past_the_buffer(Retuning::Back)
             }
 
             Command::SetBitPerfect(prefer) => {

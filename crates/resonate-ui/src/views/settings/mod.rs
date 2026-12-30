@@ -611,6 +611,7 @@ impl RootView {
             Group::DeviceVolume => self.device_volume_group(cx),
             Group::SampleRate => self.sample_rate_group(cx),
             Group::Channels => self.channels_group(cx),
+            Group::Balance => self.balance_group(cx),
             Group::GraphRate => self.graph_rate_group(cx),
             Group::Buffer => self.buffer_group(cx),
             Group::Dop => self.dop_group(cx),
@@ -801,6 +802,7 @@ impl RootView {
                 cx,
             ),
             Group::BoundTo => self.unbind_every_device(cx),
+            Group::Balance => self.forget_the_aimed_balance(cx),
 
             Group::Lookups => {
                 self.clear_replication_token(cx);

@@ -187,6 +187,16 @@ studied-at = analysé à { $kilohertz } kHz
 explain-restore = restauration : { $restoration }, encodé en { $tuning }, son mur { $wall }
 explain-sing-along = karaoké : centre retiré au-dessus de { $hertz } Hz, graves conservés en dessous
 explain-crossfeed = crossfeed : { $crossfeed }
+explain-balance = balance : { $side ->
+    [left] { $percent } % à gauche
+   *[right] { $percent } % à droite
+}
+explain-swap = canaux : gauche et droite inversés
+explain-polarity = polarité : { $channels ->
+    [left] gauche inversée
+    [right] droite inversée
+   *[both] les deux canaux inversés
+}
 explain-guard = protection : crêtes vraies maintenues sous -0,1 dBTP
 explain-dither = dither : vers { $depth } [{ $shaping }]
 explain-dop = dop : { $reading }

@@ -116,6 +116,24 @@ impl Played {
             stages.push(format!("gain ×{:.3}", gain.amplitude()));
         }
 
+        if let Some(balance) = plan.balance {
+            let mut parts = Vec::new();
+
+            if !balance.balance.is_center() {
+                parts.push(format!("balance {:+}", balance.balance.hundredths()));
+            }
+
+            if balance.swap.is_swapped() {
+                parts.push("swap".to_owned());
+            }
+
+            if !balance.polarity.is_normal() {
+                parts.push(format!("polarity {}", balance.polarity.as_str()));
+            }
+
+            stages.push(parts.join(", "));
+        }
+
         if plan.true_peak {
             stages.push("guard".to_owned());
         }

@@ -10,10 +10,11 @@ use std::{
 use clap::ValueEnum as _;
 use resonate_cast::Given;
 use resonate_core::{
-    Accent, AppId, ArtistsDrawn, ChannelFold, HeadYaw, Icon, Pictured, RemoteTrust, ScrollbarMode,
-    SetupName, Setups, Shown, SidebarWidth, Sorted, SpeakerAngle, SpeakerElevation, SpectrumBands,
-    SpectrumFalls, SpectrumFloor, SpectrumTilt, Speed, SpeedPitch, SuggestionAlgorithm, Switch,
-    SyncedSongs, TextSize, Theme, Trim, Valued, Volume,
+    Accent, AppId, ArtistsDrawn, Balance, ChannelFold, ChannelSwap, HeadYaw, Icon, Pictured,
+    Polarity, RemoteTrust, ScrollbarMode, SetupName, Setups, Shown, SidebarWidth, Sorted,
+    SpeakerAngle, SpeakerElevation, SpectrumBands, SpectrumFalls, SpectrumFloor, SpectrumTilt,
+    Speed, SpeedPitch, SuggestionAlgorithm, Switch, SyncedSongs, TextSize, Theme, Trim, Valued,
+    Volume,
 };
 use resonate_engine::{
     Crossfeed, DitherKind, FilterPhase, Learnt, NodeName, NoiseShaping, Plays, Quality,
@@ -343,6 +344,16 @@ impl Config {
 
             Valued::Channels => {
                 config.channel_fold = Some(at.one_of(value, ChannelFold::named)?);
+            }
+
+            Valued::Balance => config.balance = Some(at.balance(value)?),
+
+            Valued::SwapChannels => {
+                config.channel_swap = Some(ChannelSwap::from_bool(at.boolean(value)?));
+            }
+
+            Valued::InvertPolarity => {
+                config.polarity = Some(at.one_of(value, Polarity::named)?);
             }
 
             Valued::ForceGraphRate => config.force_graph_rate = Some(at.boolean(value)?),
@@ -737,6 +748,10 @@ impl At<'_> {
 
     fn speed(self, value: &Item) -> Result<Speed> {
         Speed::from_rate(self.float(value)?).ok_or_else(|| self.rejected())
+    }
+
+    fn balance(self, value: &Item) -> Result<Balance> {
+        Balance::from_fraction(self.float(value)?).ok_or_else(|| self.rejected())
     }
 
     fn trim(self, value: &Item) -> Result<Trim> {

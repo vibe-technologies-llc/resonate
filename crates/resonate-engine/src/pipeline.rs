@@ -3,15 +3,16 @@ use std::{collections::BTreeMap, sync::Arc, time::Duration};
 use resonate_audio::{NodeName, SinkInfo};
 use resonate_codec::{Codec, Delivery, DsdRate, MediaInfo, Packing, ReplayGain};
 use resonate_core::{
-    AppliedGain, BitDepth, ChannelFold, ChannelLayout, Decibels, Frames, Gain, PlaybackSpeed,
-    SampleFormat, SampleRate, Silence, Speed, SpeedPitch, StreamSpec, Trim, Volume,
+    AppliedGain, Balance, BitDepth, ChannelFold, ChannelLayout, ChannelSwap, Decibels, Frames,
+    Gain, PlaybackSpeed, Polarity, SampleFormat, SampleRate, Silence, Speed, SpeedPitch,
+    StreamSpec, Trim, Volume,
     eq::{Frequency, Profile},
 };
 use resonate_dsp::{
-    Back, Chain, ChainBuilder, Convolver, Crossfeed, Crossfeeder, Dither, DitherKind, Equaliser,
-    FilterPhase, Front, GainConfig, GainStage, Impulse, NoiseShaping, Overs, Quality, Remix,
-    ReplayGainMode, Resampler, ResamplerConfig, Restoration, Restore, RestoreConfig, Result,
-    SingAlong, Stretch, TruePeak, Tuning,
+    Back, BalanceConfig, Balancer, Chain, ChainBuilder, Convolver, Crossfeed, Crossfeeder, Dither,
+    DitherKind, Equaliser, FilterPhase, Front, GainConfig, GainStage, Impulse, NoiseShaping, Overs,
+    Quality, Remix, ReplayGainMode, Resampler, ResamplerConfig, Restoration, Restore,
+    RestoreConfig, Result, SingAlong, Stretch, TruePeak, Tuning,
 };
 
 use crate::{KinSource, PreviousRestarts, SkipUnderRepeat, SmartShuffle, seed};
@@ -78,6 +79,9 @@ pub struct EngineConfig {
     pub convolution: Option<Arc<Impulse>>,
     pub crossfeed: Crossfeed,
     pub channel_fold: ChannelFold,
+    pub balance: Balance,
+    pub channel_swap: ChannelSwap,
+    pub polarity: Polarity,
     pub skip_under_repeat: SkipUnderRepeat,
     pub previous_restarts: PreviousRestarts,
     pub smart_shuffle: SmartShuffle,
@@ -181,6 +185,9 @@ impl Default for EngineConfig {
             convolution: None,
             crossfeed: Crossfeed::Off,
             channel_fold: ChannelFold::Source,
+            balance: Balance::CENTER,
+            channel_swap: ChannelSwap::Normal,
+            polarity: Polarity::Normal,
             skip_under_repeat: SkipUnderRepeat::default(),
             previous_restarts: PreviousRestarts::default(),
             smart_shuffle: SmartShuffle::default(),
@@ -330,6 +337,7 @@ pub struct OutputPlan {
     pub dither_to: Option<BitDepth>,
     pub shaping: NoiseShaping,
     pub gain: Option<GainConfig>,
+    pub balance: Option<BalanceConfig>,
     pub rounds: bool,
     pub decoded_as: SampleFormat,
     pub true_peak: bool,
@@ -346,6 +354,7 @@ impl OutputPlan {
             && self.convolution.is_none()
             && self.crossfeed.is_none()
             && self.gain.is_none()
+            && self.balance.is_none()
             && self.dither_to.is_none()
             && !self.rounds
             && !self.true_peak
@@ -406,6 +415,7 @@ impl OutputPlan {
             && self.dither_to == other.dither_to
             && self.shaping == other.shaping
             && self.gain.is_some() == other.gain.is_some()
+            && self.balance.is_some() == other.balance.is_some()
             && self.rounds == other.rounds
             && self.decoded_as == other.decoded_as
             && self.true_peak == other.true_peak
@@ -426,6 +436,7 @@ impl OutputPlan {
             && self.dither_to == other.dither_to
             && (self.dither_to.is_none() || self.shaping == other.shaping)
             && self.gain == other.gain
+            && self.balance == other.balance
             && self.rounds == other.rounds
             && self.decoded_as == other.decoded_as
             && self.true_peak == other.true_peak
@@ -591,6 +602,10 @@ impl OutputPlan {
             builder = builder.push(Box::new(GainStage::new(gain)));
         }
 
+        if let Some(balance) = self.balance {
+            builder = builder.push(Box::new(Balancer::new(balance)));
+        }
+
         if self.true_peak {
             builder = builder.push(Box::new(TruePeak::new()));
         } else if !self.is_transparent() {
@@ -660,7 +675,7 @@ pub fn packs_again(
         && dop_survives(source.spec, sink, config, replay_gain)
 }
 
-fn dop_survives(
+pub(crate) fn dop_survives(
     source: StreamSpec,
     sink: &SinkInfo,
     config: &EngineConfig,
@@ -672,6 +687,7 @@ fn dop_survives(
         && gain_config(config, Attenuator::of(config, sink), replay_gain).is_none()
         && eq_config(config, sink, source.rate).is_none()
         && config.crossfeed == Crossfeed::Off
+        && balance_config(config, source).is_none()
 }
 
 fn untouched(stream: StreamSpec, rate: DsdRate) -> OutputPlan {
@@ -690,6 +706,7 @@ fn untouched(stream: StreamSpec, rate: DsdRate) -> OutputPlan {
         dither_to: None,
         shaping: NoiseShaping::None,
         gain: None,
+        balance: None,
         rounds: false,
         decoded_as: stream.format,
         true_peak: false,
@@ -726,6 +743,7 @@ pub fn plan_for(
     let equalisation = eq_config(config, sink, stream.rate);
     let convolution = config.convolution.clone();
     let crossfeed = crossfeed_config(config, stream);
+    let balance = balance_config(config, stream);
     let sing_along = config.sing_along && sing_along_refused(source, stream).is_none();
 
     let converts = speed.is_some()
@@ -735,6 +753,7 @@ pub fn plan_for(
         || equalisation.is_some()
         || convolution.is_some()
         || crossfeed.is_some()
+        || balance.is_some()
         || restoration.is_some();
     let gain = gain_config(config, attenuator, replay_gain)
         .or_else(|| converts.then(|| gain_of(config, attenuator, replay_gain)));
@@ -780,6 +799,7 @@ pub fn plan_for(
         dither_to: dithers.then(|| stream.format.bit_depth()),
         shaping: config.noise_shaping.at(stream.rate),
         gain,
+        balance,
         rounds,
         decoded_as,
         true_peak,
@@ -877,6 +897,15 @@ pub fn sing_along_refused_for(source: StreamSpec, plan: &OutputPlan) -> Option<S
 fn crossfeed_config(config: &EngineConfig, stream: StreamSpec) -> Option<Crossfeed> {
     (config.crossfeed != Crossfeed::Off && stream.channels == ChannelLayout::Stereo)
         .then_some(config.crossfeed)
+}
+
+fn balance_config(config: &EngineConfig, stream: StreamSpec) -> Option<BalanceConfig> {
+    BalanceConfig {
+        balance: config.balance,
+        swap: config.channel_swap,
+        polarity: config.polarity,
+    }
+    .resolved_for(stream.channels)
 }
 
 fn gain_config(
@@ -3391,5 +3420,97 @@ mod tests {
         );
 
         assert!(!marked.becomes_on_the_same_stream(&decimated));
+    }
+
+    #[test]
+    fn neutral_balance_swap_and_polarity_leave_a_plan_untouched_and_each_alone_converts_it_and_holds_dop_off()
+     {
+        let stereo_dac = sink(&[SampleRate::HZ_44100], &[SampleFormat::S16]);
+        let cd = spec(SampleRate::HZ_44100, SampleFormat::S16);
+
+        let neutral = plan(cd, &stereo_dac, &EngineConfig::default());
+
+        assert_eq!(neutral.mode, OutputMode::BitPerfect);
+        assert!(neutral.is_transparent());
+        assert_eq!(neutral.balance, None);
+
+        let carrier = spec(SampleRate::HZ_176400, SampleFormat::S24);
+        let dop_dac = sink(&[SampleRate::HZ_176400], &[SampleFormat::S24]);
+
+        let dop_neutral = plan_output(
+            packed(carrier),
+            &dop_dac,
+            &dop_config(),
+            AppliedGain::default(),
+        );
+
+        assert!(matches!(dop_neutral.packing, Packing::DopMarked(_)));
+        assert_eq!(dop_neutral.mode, OutputMode::BitPerfect);
+
+        let variants = [
+            EngineConfig {
+                balance: Balance::clamped(-25),
+                ..EngineConfig::default()
+            },
+            EngineConfig {
+                channel_swap: ChannelSwap::Swapped,
+                ..EngineConfig::default()
+            },
+            EngineConfig {
+                polarity: Polarity::InvertLeft,
+                ..EngineConfig::default()
+            },
+            EngineConfig {
+                polarity: Polarity::InvertRight,
+                ..EngineConfig::default()
+            },
+            EngineConfig {
+                polarity: Polarity::InvertBoth,
+                ..EngineConfig::default()
+            },
+        ];
+
+        for variant in variants {
+            let pcm_plan = plan(cd, &stereo_dac, &variant);
+            let dop_plan = plan_output(
+                packed(carrier),
+                &dop_dac,
+                &EngineConfig {
+                    dop: true,
+                    ..variant.clone()
+                },
+                AppliedGain::default(),
+            );
+
+            assert_eq!(pcm_plan.mode, OutputMode::Converted);
+            assert!(!pcm_plan.is_transparent());
+            assert!(pcm_plan.balance.is_some());
+            assert_eq!(dop_plan.packing, Packing::Samples);
+            assert_eq!(dop_plan.mode, OutputMode::Converted);
+            assert!(dop_plan.balance.is_some());
+        }
+    }
+
+    #[test]
+    fn balance_swap_and_polarity_do_nothing_on_mono_or_discrete_and_leave_their_plans_untouched() {
+        let active = EngineConfig {
+            balance: Balance::LEFT,
+            channel_swap: ChannelSwap::Swapped,
+            polarity: Polarity::InvertBoth,
+            ..EngineConfig::default()
+        };
+        let discrete =
+            ChannelLayout::Discrete(resonate_core::ChannelCount::new(3).expect("3 is in range"));
+
+        for layout in [ChannelLayout::Mono, discrete] {
+            let device = taking(&[SampleRate::HZ_44100], &[SampleFormat::S16], &[layout]);
+            let source = StreamSpec::new(SampleRate::HZ_44100, layout, SampleFormat::S16);
+
+            let planned = plan(source, &device, &active);
+
+            assert_eq!(planned.mode, OutputMode::BitPerfect);
+            assert!(planned.is_transparent());
+            assert_eq!(planned.balance, None);
+        }
     }
 }

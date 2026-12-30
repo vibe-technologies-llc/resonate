@@ -1,7 +1,9 @@
 use std::{collections::BTreeSet, time::Duration};
 
-use gpui::{ClickEvent, Context, Div, SharedString, Stateful, Window, div, prelude::*, px};
-use resonate_core::{ChannelFold, SampleFormat, SampleRate, StreamSpec, Switch};
+use gpui::{ClickEvent, Context, Div, SharedString, Stateful, Window, div, prelude::*, px, rgb};
+use resonate_core::{
+    Balance, ChannelFold, ChannelSwap, Polarity, SampleFormat, SampleRate, StreamSpec, Switch,
+};
 use resonate_engine::{
     BluetoothWake, Command, HardwareVolume, Learning, Learnt, NodeName, Plays, Plugged, SinkId,
     SinkInfo, Trial, TrialVerdict, Unlearnt, Unplayed,
@@ -19,7 +21,8 @@ use crate::{
         kit::Reading as _,
         root::RootView,
         settings::{Choice, Rows, note, switch_row},
-        spoken,
+        slider::{Handle, Laid, Marked, balance_share},
+        spoken::{self, Reading},
     },
     words,
 };
@@ -186,6 +189,48 @@ impl Choice for ChannelFold {
             Self::Mono => words::settings_output::every_channel_is_folded_to_one(),
         })
     }
+}
+
+impl Choice for Polarity {
+    const ALL: &'static [Self] = &Self::ALL;
+
+    fn label(self) -> &'static str {
+        match self {
+            Self::Normal => words::settings_output::polarity_normal(),
+            Self::InvertLeft => words::settings_output::polarity_left(),
+            Self::InvertRight => words::settings_output::polarity_right(),
+            Self::InvertBoth => words::settings_output::polarity_both(),
+        }
+    }
+
+    fn meaning(self) -> SharedString {
+        SharedString::new_static(match self {
+            Self::Normal => words::settings_output::polarity_normal_meaning(),
+            Self::InvertLeft => words::settings_output::polarity_left_meaning(),
+            Self::InvertRight => words::settings_output::polarity_right_meaning(),
+            Self::InvertBoth => words::settings_output::polarity_both_meaning(),
+        })
+    }
+}
+
+fn balance_reading(balance: Balance) -> SharedString {
+    if balance.is_center() {
+        return SharedString::new_static(words::settings_output::balance_centre());
+    }
+
+    let side = if balance.hundredths() < 0 {
+        "left"
+    } else {
+        "right"
+    };
+
+    SharedString::from(
+        words::settings_output::BalanceSide {
+            percent: balance.hundredths().unsigned_abs(),
+            side,
+        }
+        .said(),
+    )
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -848,6 +893,95 @@ impl RootView {
                 }),
             )
             .note(words::settings_output::channels_note())
+    }
+
+    pub(super) fn balance_group(&mut self, cx: &mut Context<Self>) -> Rows {
+        let settings = self.player.read(cx).output_settings();
+        let balance = self.balance_now(cx);
+        let share = balance_share(balance);
+        let reading = balance_reading(balance);
+        let swapped = settings.channel_swap.is_swapped();
+        let polarity = settings.polarity;
+
+        let said = spoken::listening().then(|| Reading {
+            share,
+            said: reading.clone(),
+        });
+        let laid = Laid {
+            track: rgb(theme::soft_edge()),
+            filled: theme::accent(),
+            volume_wide: theme::volume_width(),
+        };
+
+        let slider_field = div()
+            .flex()
+            .flex_col()
+            .gap_1()
+            .child(
+                div()
+                    .flex_in_reading_order()
+                    .items_center()
+                    .justify_between()
+                    .text_size(px(theme::text_sm()))
+                    .text_color(rgb(theme::muted()))
+                    .child(words::settings_output::balance())
+                    .child(kit::figure(reading).text_color(rgb(theme::text()))),
+            )
+            .child(
+                div()
+                    .flex()
+                    .flex_row()
+                    .items_center()
+                    .gap_2()
+                    .w_full()
+                    .child(
+                        div()
+                            .flex_none()
+                            .text_size(px(theme::text_xs()))
+                            .text_color(rgb(theme::muted()))
+                            .child(words::settings_output::balance_left_mark()),
+                    )
+                    .child(self.rail(Handle::Balance, share, Marked::default(), said, laid, cx))
+                    .child(
+                        div()
+                            .flex_none()
+                            .text_size(px(theme::text_xs()))
+                            .text_color(rgb(theme::muted()))
+                            .child(words::settings_output::balance_right_mark()),
+                    ),
+            );
+
+        kit::rows()
+            .child(slider_field)
+            .child(self.in_the_ring(
+                "swap-channels",
+                switch_row(
+                    words::settings_output::swap_left_and_right(),
+                    words::settings_output::swap_left_and_right_detail(),
+                    swapped,
+                    "swap-channels",
+                ),
+                move |this, _, cx| {
+                    let next = ChannelSwap::from_bool(!swapped);
+
+                    this.send(Command::SetChannelSwap(next), cx);
+                    this.store(&Setting::ChannelSwap(next), cx);
+                },
+                cx,
+            ))
+            .child(kit::field(
+                words::settings_output::invert_polarity(),
+                self.choices(
+                    "invert-polarity",
+                    polarity,
+                    cx,
+                    |this, polarity: Polarity, cx| {
+                        this.send(Command::SetPolarity(polarity), cx);
+                        this.store(&Setting::Polarity(polarity), cx);
+                    },
+                ),
+            ))
+            .note(words::settings_output::balance_note())
     }
 
     pub(super) fn graph_rate_group(&mut self, cx: &mut Context<Self>) -> Rows {

@@ -1,11 +1,11 @@
 use std::path::Path;
 
 use resonate_codec::Packing;
-use resonate_core::{MediaLocation, StreamSpec};
+use resonate_core::{Balance, MediaLocation, Polarity, StreamSpec};
 use resonate_dsp::CROSSOVER_HZ;
 use resonate_engine::{
-    Decoded, EngineConfig, FilterPhase, NoiseShaping, OutputPlan, Quality, Remixing, SinkInfo,
-    Tuning, Words, plan_output, resolve_replay_gain,
+    BalanceConfig, Decoded, EngineConfig, FilterPhase, NoiseShaping, OutputPlan, Quality, Remixing,
+    SinkInfo, Tuning, Words, plan_output, resolve_replay_gain,
 };
 
 use crate::{
@@ -152,6 +152,10 @@ fn lines(
         lines.push(words::main::explain_crossfeed(crossfeed.as_str()));
     }
 
+    if let Some(balance) = plan.balance {
+        balanced(balance, &mut lines);
+    }
+
     if plan.true_peak {
         lines.push(words::main::explain_guard().to_owned());
     }
@@ -187,6 +191,44 @@ fn remixed(remixing: Remixing) -> String {
             to: remixing.to.to_string(),
         }
         .said(),
+    }
+}
+
+fn balanced(balance: BalanceConfig, lines: &mut Vec<String>) {
+    if !balance.balance.is_center() {
+        lines.push(balance_line(balance.balance));
+    }
+
+    if balance.swap.is_swapped() {
+        lines.push(words::main::explain_swap().to_owned());
+    }
+
+    if !balance.polarity.is_normal() {
+        lines.push(words::main::explain_polarity(polarity_selector(
+            balance.polarity,
+        )));
+    }
+}
+
+fn balance_line(balance: Balance) -> String {
+    let side = if balance.hundredths() < 0 {
+        "left"
+    } else {
+        "right"
+    };
+
+    words::main::ExplainBalance {
+        percent: balance.hundredths().unsigned_abs(),
+        side,
+    }
+    .said()
+}
+
+const fn polarity_selector(polarity: Polarity) -> &'static str {
+    match polarity {
+        Polarity::InvertLeft => "left",
+        Polarity::InvertRight => "right",
+        Polarity::Normal | Polarity::InvertBoth => "both",
     }
 }
 
@@ -252,7 +294,10 @@ fn dop_reading(
 
 #[cfg(test)]
 mod tests {
-    use resonate_core::{ChannelFold, ChannelLayout, SampleFormat, SampleRate, StreamSpec};
+    use resonate_core::{
+        Balance, ChannelFold, ChannelLayout, ChannelSwap, Polarity, SampleFormat, SampleRate,
+        StreamSpec,
+    };
     use resonate_engine::{DitherKind, NodeName, Restoration, SinkFormats, SinkId, plan_output};
 
     use super::*;
@@ -333,6 +378,52 @@ mod tests {
         let text = lines(source, Packing::Samples, &sink, &config, &plan).join("\n");
 
         assert!(text.contains("5.1 -> stereo -> 5.1"), "{text}");
+    }
+
+    #[test]
+    fn explain_names_balance_swap_and_polarity_only_where_in_force() {
+        let sink = sink_taking_sixteen_bits_at_48k();
+        let source = StreamSpec::new(
+            SampleRate::HZ_48000,
+            ChannelLayout::Stereo,
+            SampleFormat::S16,
+        );
+        let config = EngineConfig {
+            balance: Balance::clamped(-35),
+            channel_swap: ChannelSwap::Swapped,
+            polarity: Polarity::InvertLeft,
+            ..EngineConfig::default()
+        };
+
+        let plan = plan_output(Decoded::samples(source), &sink, &config, Default::default());
+        let text = lines(source, Packing::Samples, &sink, &config, &plan).join("\n");
+
+        assert!(text.contains("35% left"), "{text}");
+        assert!(text.contains("left and right swapped"), "{text}");
+        assert!(text.contains("left inverted"), "{text}");
+
+        let mono_sink = SinkInfo {
+            formats: vec![SinkFormats {
+                format: SampleFormat::S16,
+                words: Words::offered_for(SampleFormat::S16),
+                rates: vec![SampleRate::HZ_48000],
+                channels: vec![ChannelLayout::Mono],
+            }],
+            ..sink
+        };
+        let mono = StreamSpec::new(SampleRate::HZ_48000, ChannelLayout::Mono, SampleFormat::S16);
+
+        let mono_plan = plan_output(
+            Decoded::samples(mono),
+            &mono_sink,
+            &config,
+            Default::default(),
+        );
+        let mono_text = lines(mono, Packing::Samples, &mono_sink, &config, &mono_plan).join("\n");
+
+        assert!(!mono_text.contains("balance:"), "{mono_text}");
+        assert!(!mono_text.contains("swapped"), "{mono_text}");
+        assert!(!mono_text.contains("polarity:"), "{mono_text}");
     }
 
     fn assert_said_in_words(text: &str, fragment: &str, word: &str, debug: String) {

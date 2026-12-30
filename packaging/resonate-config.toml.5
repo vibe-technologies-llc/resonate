@@ -65,6 +65,24 @@ use. A device offering nothing as narrow is handed the fold where it stands (a p
 left and right, mono between them), its other channels silent. A source no wider than the fold
 plays as it is. Default: source.
 .TP
+.B balance
+Number from \-1 to 1. Left and right channel balance: negative values attenuate the right channels,
+positive values attenuate the left channels, and 0 leaves both at unity. Never boosts, so it never
+clips. Acts on every left/right pair by position (front, side and rear), leaving centre, LFE, mono
+and discrete layouts untouched. Any non-zero balance on a layout it touches converts the stream and
+turns DoP off. Default: 0.
+.TP
+.B swap-channels
+Boolean. Swap left and right channels by position across every left/right pair (front, side and
+rear), leaving centre, LFE, mono and discrete layouts untouched. When active on a layout it
+touches, converts the stream and turns DoP off. Default: false.
+.TP
+.B invert-polarity
+String: none, left, right or both. Invert the polarity (negate the waveform) of the chosen output
+channels across every left/right pair by position (front, side and rear), leaving centre, LFE, mono
+and discrete layouts untouched. Applied after any channel swap. When active on a layout it touches,
+converts the stream and turns DoP off. Default: none.
+.TP
 .B dither
 String: none, rectangular or triangular. The dither covering a word length the output is too short
 to hold. Default: triangular.
@@ -186,7 +204,7 @@ Table. Maps a sink's node.name to the named setups kept for it: chosen, the name
 force (absent for the standard one, which is the keys above), and setups, a table of setups by name.
 Each setup holds equaliser\-profile (a profile name, true for the device's own curve, or empty for
 the curve every other device uses), quality, filter\-phase, dither, noise\-shaping, restore\-lossy,
-crossfeed, channels, replay\-gain, replay\-gain\-pre\-amp, replay\-gain\-untagged, convolution (empty for
+crossfeed, channels, balance, swap\-channels, invert\-polarity, replay\-gain, replay\-gain\-pre\-amp, replay\-gain\-untagged, convolution (empty for
 none), speaker\-angle, speaker\-elevation and head\-yaw, spelled as the keys of those names; one
 it leaves out is the standard setup's, and one that will not read is ignored with a warning.
 Default: empty.

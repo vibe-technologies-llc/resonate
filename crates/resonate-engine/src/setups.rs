@@ -1,7 +1,7 @@
 use std::{collections::BTreeMap, path::PathBuf};
 
 use resonate_audio::{NodeName, SinkInfo};
-use resonate_core::{ChannelFold, SetupName, Setups, Speakers};
+use resonate_core::{Balance, ChannelFold, ChannelSwap, Polarity, SetupName, Setups, Speakers};
 use resonate_dsp::{
     Crossfeed, DitherKind, FilterPhase, NoiseShaping, Quality, ReplayGainMode, Restoration,
 };
@@ -17,6 +17,9 @@ pub struct Processing {
     pub restoration: Restoration,
     pub crossfeed: Crossfeed,
     pub channel_fold: ChannelFold,
+    pub balance: Balance,
+    pub channel_swap: ChannelSwap,
+    pub polarity: Polarity,
     pub replay_gain: ReplayGainMode,
     pub levelling: Levelling,
 }
@@ -31,6 +34,9 @@ impl Processing {
             restoration: config.restoration,
             crossfeed: config.crossfeed,
             channel_fold: config.channel_fold,
+            balance: config.balance,
+            channel_swap: config.channel_swap,
+            polarity: config.polarity,
             replay_gain: config.replay_gain,
             levelling: config.levelling,
         }
@@ -44,6 +50,9 @@ impl Processing {
         config.restoration = self.restoration;
         config.crossfeed = self.crossfeed;
         config.channel_fold = self.channel_fold;
+        config.balance = self.balance;
+        config.channel_swap = self.channel_swap;
+        config.polarity = self.polarity;
         config.replay_gain = self.replay_gain;
         config.levelling = self.levelling;
     }
@@ -58,6 +67,10 @@ impl Processing {
             (self.crossfeed != standing.crossfeed).then_some(Command::SetCrossfeed(self.crossfeed)),
             (self.channel_fold != standing.channel_fold)
                 .then_some(Command::SetChannelFold(self.channel_fold)),
+            (self.balance != standing.balance).then_some(Command::SetBalance(self.balance)),
+            (self.channel_swap != standing.channel_swap)
+                .then_some(Command::SetChannelSwap(self.channel_swap)),
+            (self.polarity != standing.polarity).then_some(Command::SetPolarity(self.polarity)),
             (self.dither != standing.dither).then_some(Command::SetDither(self.dither)),
             (self.noise_shaping != standing.noise_shaping)
                 .then_some(Command::SetNoiseShaping(self.noise_shaping)),
@@ -241,6 +254,43 @@ mod tests {
         assert_eq!(
             headphones().commands_from(folded),
             [Command::SetChannelFold(ChannelFold::Source)]
+        );
+    }
+
+    #[test]
+    fn two_setups_apart_only_in_balance_swap_or_polarity_switch_by_only_those_commands() {
+        let balanced = Processing {
+            balance: Balance::clamped(-20),
+            channel_swap: ChannelSwap::Swapped,
+            polarity: Polarity::InvertLeft,
+            ..headphones()
+        };
+
+        assert_eq!(
+            balanced.commands_from(headphones()),
+            [
+                Command::SetBalance(Balance::clamped(-20)),
+                Command::SetChannelSwap(ChannelSwap::Swapped),
+                Command::SetPolarity(Polarity::InvertLeft),
+            ]
+        );
+        assert_eq!(
+            headphones().commands_from(balanced),
+            [
+                Command::SetBalance(Balance::CENTER),
+                Command::SetChannelSwap(ChannelSwap::Normal),
+                Command::SetPolarity(Polarity::Normal),
+            ]
+        );
+
+        let only_balance = Processing {
+            balance: Balance::clamped(15),
+            ..headphones()
+        };
+
+        assert_eq!(
+            only_balance.commands_from(headphones()),
+            [Command::SetBalance(Balance::clamped(15))]
         );
     }
 

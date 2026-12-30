@@ -176,6 +176,16 @@ studied-at = studied at { $kilohertz } kHz
 explain-restore = restore: { $restoration }, encoded as { $tuning }, its wall { $wall }
 explain-sing-along = sing-along: the centre cancelled above { $hertz } Hz, the bass under it kept
 explain-crossfeed = crossfeed: { $crossfeed }
+explain-balance = balance: { $side ->
+    [left] { $percent }% left
+   *[right] { $percent }% right
+}
+explain-swap = channels: left and right swapped
+explain-polarity = polarity: { $channels ->
+    [left] left inverted
+    [right] right inverted
+   *[both] both channels inverted
+}
 explain-guard = guard:   true peaks held under -0.1 dBTP
 explain-dither = dither:  to { $depth } [{ $shaping }]
 explain-dop = dop:     { $reading }

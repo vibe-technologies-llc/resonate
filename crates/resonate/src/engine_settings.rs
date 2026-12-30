@@ -144,6 +144,9 @@ pub(crate) fn standard_engine_config(cli: &Cli, config: &Config) -> EngineConfig
         restoration: config.restoration.unwrap_or(defaults.restoration),
         crossfeed: config.crossfeed.unwrap_or(defaults.crossfeed),
         channel_fold: config.channel_fold.unwrap_or(defaults.channel_fold),
+        balance: config.balance.unwrap_or(defaults.balance),
+        channel_swap: config.channel_swap.unwrap_or(defaults.channel_swap),
+        polarity: config.polarity.unwrap_or(defaults.polarity),
         force_graph_rate: config.force_graph_rate.unwrap_or(defaults.force_graph_rate),
         bluetooth: BluetoothWake {
             on: config.bluetooth_wake.unwrap_or(defaults.bluetooth.on),

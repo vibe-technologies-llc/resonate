@@ -1,3 +1,4 @@
+mod balance;
 mod chain;
 mod convolve;
 mod crossfeed;
@@ -20,6 +21,7 @@ mod stretch;
 mod sweep;
 
 pub use crate::{
+    balance::{BalanceConfig, Balancer},
     chain::{Back, Chain, ChainBuilder, Front},
     convolve::{CROSSED_RESPONSES, Convolver, Impulse, Speaker, partition_frames_at, response_of},
     crossfeed::{Crossfeed, Crossfeeder},
@@ -109,6 +111,8 @@ pub trait Processor: Send {
     }
 
     fn set_equalisation(&mut self, _profile: &std::sync::Arc<resonate_core::eq::Profile>) {}
+
+    fn set_balance(&mut self, _config: BalanceConfig) {}
 
     fn gain_amplitude(&self) -> Option<f32> {
         None

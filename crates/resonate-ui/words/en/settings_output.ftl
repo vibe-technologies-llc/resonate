@@ -103,3 +103,23 @@ every-channel-the-file-carries = Every channel the file carries, as far as the d
 a-wider-file-is-folded-to-a-pair = A file of more than two channels is folded to a pair: the centre and surrounds mixed into left and right, the low-frequency channel left out. A surround device plays the pair in its front left and right.
 every-channel-is-folded-to-one = Every channel is folded to one, played between the speakers of a stereo device.
 channels-note = A setup of this device keeps its own choice, so headphones can hear a stereo fold while the speakers on the same device play every channel.
+balance = Balance
+balance-centre = Centre
+balance-side = { $side ->
+    [left] { $percent }% left
+   *[right] { $percent }% right
+}
+balance-left-mark = L
+balance-right-mark = R
+swap-left-and-right = Swap left and right
+swap-left-and-right-detail = Send the left channel to the right speaker and the right to the left
+invert-polarity = Invert polarity
+polarity-normal = Normal
+polarity-left = Left
+polarity-right = Right
+polarity-both = Both
+polarity-normal-meaning = Neither channel's waveform is inverted.
+polarity-left-meaning = Negates every left output channel (front, side and rear), leaving the right and centre untouched.
+polarity-right-meaning = Negates every right output channel (front, side and rear), leaving the left and centre untouched.
+polarity-both-meaning = Negates every left and right output channel, leaving centre and low-frequency channels untouched.
+balance-note = Balance attenuates only the opposite side and never boosts, so it cannot clip. All three act on left and right pairs by position (front, side and rear), leaving mono, centre and discrete layouts untouched. Any active setting converts the stream and turns DoP off; each output setup keeps its own.

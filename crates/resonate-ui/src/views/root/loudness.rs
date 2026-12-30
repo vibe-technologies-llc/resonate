@@ -1,5 +1,5 @@
 use gpui::{App, Context};
-use resonate_core::{Volume, ZoneId};
+use resonate_core::{Balance, Volume, ZoneId};
 use resonate_engine::Command;
 
 use super::{RootView, VOLUME_SETTLE};
@@ -112,6 +112,51 @@ impl RootView {
         if let Some(volume) = self.volume_to_keep(cx) {
             self.settings_written
                 .change(SettingChange::Store(Setting::Volume(volume)));
+        }
+    }
+
+    pub(crate) fn balance_now(&self, cx: &App) -> Balance {
+        self.rails
+            .read(cx)
+            .balance_aimed()
+            .unwrap_or_else(|| self.player.read(cx).output_settings().balance)
+    }
+
+    pub(crate) fn set_balance(&mut self, balance: Balance, cx: &mut Context<Self>) {
+        self.send(Command::SetBalance(balance), cx);
+
+        let settled = cx.spawn(async move |this, cx| {
+            cx.background_executor().timer(VOLUME_SETTLE).await;
+
+            let stored = this.update(cx, |this, cx| this.keep_the_balance(cx));
+            let _ = stored;
+        });
+
+        self.rails
+            .update(cx, |rails, _| rails.balance_aimed_at(balance, settled));
+    }
+
+    pub(crate) fn keep_the_balance(&mut self, cx: &mut Context<Self>) {
+        self.rails.update(cx, |rails, _| rails.balance_settled());
+
+        if let Some(balance) = self.balance_to_keep(cx) {
+            self.store(&Setting::Balance(balance), cx);
+        }
+    }
+
+    pub(crate) fn forget_the_aimed_balance(&mut self, cx: &mut App) {
+        self.rails
+            .update(cx, |rails, _| rails.forget_the_aimed_balance());
+    }
+
+    fn balance_to_keep(&self, cx: &mut App) -> Option<Balance> {
+        self.rails.update(cx, |rails, _| rails.balance_to_keep())
+    }
+
+    pub(crate) fn keep_the_balance_as_the_window_leaves(&mut self, cx: &mut App) {
+        if let Some(balance) = self.balance_to_keep(cx) {
+            self.settings_written
+                .change(SettingChange::Store(Setting::Balance(balance)));
         }
     }
 }

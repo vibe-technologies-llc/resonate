@@ -572,6 +572,12 @@ subject.
 - `channels`: `source` (the default, and what a file without the key plays), `stereo` or `mono`,
   `resonate_core::ChannelFold` (`audio.md`'s *Channel layout*); one of `SETUP_KEYS`, so a setup
   holds its own. The Output category offers it beside the sample rate (`Group::Channels`).
+- `balance`, `swap-channels` and `invert-polarity`: `balance` is a number from `-1` to `1`
+  (`Balance::from_fraction`, default `0`), `swap-channels` a boolean (`ChannelSwap`, default
+  `false`), and `invert-polarity` one of `none`, `left`, `right` or `both` (`Polarity`, default
+  `none`); all three are in `SETUP_KEYS`, so each setup holds its own, and the Output category
+  offers them beside `Group::Channels` (`Group::Balance`, `Handle::Balance`). `explain` prints each
+  active adjustment (`balanced`).
 - `sing-along`: a boolean, false by default, valued rather than a switch since no settings group
   shows it: the first zone's, written by the lyrics pane's switch only while it steers the first
   zone (`audio.md`'s *A zone sings along*). `explain` names the stage and its crossover where the

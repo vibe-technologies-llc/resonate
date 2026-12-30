@@ -5,7 +5,7 @@ use gpui::{
     Length, Modifiers, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, Point,
     Rgba, SharedString, Task, canvas, div, prelude::*, px, relative, rgb,
 };
-use resonate_core::{TrackId, Volume, ZoneId};
+use resonate_core::{Balance, TrackId, Volume, ZoneId};
 
 use crate::{
     RootView,
@@ -25,12 +25,34 @@ use crate::{
 const RAIL_GROUP: &str = "rail";
 
 const LOOP_BAND_SEEN_THROUGH: f32 = 0.35;
+const BALANCE_STEP: i8 = 5;
+const BALANCE_CENTRE_MARK_WIDTH: f32 = 2.0;
+const BALANCE_CENTRE_MARK_HEIGHT: f32 = 10.0;
+
+pub(crate) fn balance_along(share: f32) -> Balance {
+    let hundredths = ((share.clamp(0.0, 1.0) * 2.0 - 1.0) * 100.0).round() as i8;
+    Balance::clamped(hundredths)
+}
+
+pub(crate) fn balance_share(balance: Balance) -> f32 {
+    (f32::from(balance.hundredths()) + 100.0) / 200.0
+}
+
+fn balance_stepped(balance: Balance, toward_right: bool) -> Balance {
+    let hundredths = balance.hundredths();
+    Balance::clamped(if toward_right {
+        hundredths.saturating_add(BALANCE_STEP)
+    } else {
+        hundredths.saturating_sub(BALANCE_STEP)
+    })
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Handle {
     Seek,
     Volume,
     Speed,
+    Balance,
 }
 
 impl Handle {
@@ -39,12 +61,13 @@ impl Handle {
             Self::Seek => "seek",
             Self::Volume => "volume",
             Self::Speed => "custom-speed",
+            Self::Balance => "balance",
         }
     }
 
     fn track_width(self, laid: Laid) -> Length {
         match self {
-            Self::Seek | Self::Speed => relative(1.0).into(),
+            Self::Seek | Self::Speed | Self::Balance => relative(1.0).into(),
             Self::Volume => theme::width(halves_on_whole_pixels(laid.volume_wide)).into(),
         }
     }
@@ -54,16 +77,17 @@ impl Handle {
             Self::Seek => words::slider::position(),
             Self::Volume => words::slider::volume(),
             Self::Speed => words::slider::speed(),
+            Self::Balance => words::slider::balance(),
         }
     }
 
     const fn fills_its_row(self) -> bool {
-        matches!(self, Self::Seek | Self::Speed)
+        matches!(self, Self::Seek | Self::Speed | Self::Balance)
     }
 
     fn runs_from(self) -> Side {
         match self {
-            Self::Seek => Side::Left,
+            Self::Seek | Self::Balance => Side::Left,
             Self::Volume | Self::Speed => Side::start(),
         }
     }
@@ -88,6 +112,15 @@ fn snapped_by(handle: Handle, snaps: bool, fraction: f32) -> f32 {
     match handle {
         Handle::Volume if snaps => snapped_to_steps(fraction, VOLUME_STEP),
         Handle::Speed => share_of(speed_along(fraction)),
+
+        Handle::Balance if snaps => {
+            let step = f32::from(BALANCE_STEP);
+            let hundredths =
+                (((fraction.clamp(0.0, 1.0) * 2.0 - 1.0) * 100.0) / step).round() * step;
+            balance_share(Balance::clamped(hundredths as i8))
+        }
+
+        Handle::Balance => balance_share(balance_along(fraction)),
         Handle::Volume | Handle::Seek => fraction,
     }
 }
@@ -165,10 +198,14 @@ pub(crate) struct Rails {
     seek_pointed: Option<f32>,
     volume: Rail,
     speed: Rail,
+    balance: Rail,
     grabbed: Option<Grab>,
     volume_settled: Task<()>,
     volume_unkept: Option<(ZoneId, Volume)>,
     volume_aimed: Option<f32>,
+    balance_settled: Task<()>,
+    balance_unkept: Option<Balance>,
+    balance_aimed: Option<Balance>,
     muted_from: Option<Volume>,
     pub(crate) sidebar: Option<SidebarGrip>,
     pub(crate) sidebar_edge: EdgePointed,
@@ -181,10 +218,14 @@ impl Default for Rails {
             seek_pointed: None,
             volume: Rail::default(),
             speed: Rail::default(),
+            balance: Rail::default(),
             grabbed: None,
             volume_settled: Task::ready(()),
             volume_unkept: None,
             volume_aimed: None,
+            balance_settled: Task::ready(()),
+            balance_unkept: None,
+            balance_aimed: None,
             muted_from: None,
             sidebar: None,
             sidebar_edge: EdgePointed::Away,
@@ -198,6 +239,7 @@ impl Rails {
             Handle::Seek => &self.seek,
             Handle::Volume => &self.volume,
             Handle::Speed => &self.speed,
+            Handle::Balance => &self.balance,
         }
     }
 
@@ -269,8 +311,33 @@ impl Rails {
         self.volume_unkept.take()
     }
 
+    pub(crate) const fn balance_aimed(&self) -> Option<Balance> {
+        self.balance_aimed
+    }
+
+    pub(crate) fn balance_aimed_at(&mut self, balance: Balance, settled: Task<()>) {
+        self.balance_aimed = Some(balance);
+        self.balance_unkept = Some(balance);
+        self.balance_settled = settled;
+    }
+
+    pub(crate) const fn balance_settled(&mut self) {
+        self.balance_aimed = None;
+    }
+
+    pub(crate) const fn balance_to_keep(&mut self) -> Option<Balance> {
+        self.balance_unkept.take()
+    }
+
+    pub(crate) fn forget_the_aimed_balance(&mut self) {
+        self.balance_aimed = None;
+        self.balance_unkept = None;
+        self.balance_settled = Task::ready(());
+    }
+
     pub(crate) fn stop_settling(&mut self) {
         self.volume_settled = Task::ready(());
+        self.balance_settled = Task::ready(());
     }
 
     pub(crate) const fn another_zone_shown(&mut self) {
@@ -348,6 +415,10 @@ impl RootView {
             self.set_a_custom_speed(speed_along(grab.fraction), cx);
         }
 
+        if grab.handle == Handle::Balance {
+            self.keep_the_balance(cx);
+        }
+
         cx.notify();
     }
 
@@ -361,6 +432,7 @@ impl RootView {
         match handle {
             Handle::Seek | Handle::Speed => {}
             Handle::Volume => self.set_volume(fraction, cx),
+            Handle::Balance => self.set_balance(balance_along(fraction), cx),
         }
 
         cx.notify();
@@ -423,6 +495,11 @@ impl RootView {
             Handle::Seek => self.seek_to(share, cx),
             Handle::Volume => self.set_volume(share, cx),
             Handle::Speed => self.set_a_custom_speed(speed_along(share), cx),
+
+            Handle::Balance => {
+                self.set_balance(balance_along(share), cx);
+                self.keep_the_balance(cx);
+            }
         }
 
         cx.notify();
@@ -441,6 +518,14 @@ impl RootView {
                 let chosen = self.speed_now(cx).chosen.speed;
 
                 self.set_a_custom_speed(speed_stepped(chosen, toward == Toward::On), cx);
+            }
+
+            Handle::Balance => {
+                let now = self.balance_now(cx);
+                let next = balance_stepped(now, toward == Toward::On);
+
+                self.set_balance(next, cx);
+                self.keep_the_balance(cx);
             }
         }
     }
@@ -542,7 +627,7 @@ impl RootView {
             .when(handle == Handle::Seek, |rail| {
                 menu::opens_a_menu(rail, |this, at, cx| this.seek_rail_menu(at, cx), cx)
             })
-            .when(handle == Handle::Volume, |rail| {
+            .when(matches!(handle, Handle::Volume | Handle::Balance), |rail| {
                 rail.on_mouse_down(
                     MouseButton::Right,
                     cx.listener(move |this, event: &MouseDownEvent, window, cx| {
@@ -560,19 +645,35 @@ impl RootView {
                     .rounded_full()
                     .bg(laid.track)
                     .children(marked.looped.map(loop_band))
+                    .when(handle == Handle::Balance, |track| {
+                        track.child(centre_mark())
+                    })
                     .child(
                         div()
                             .absolute()
                             .top_0()
-                            .inset_on(handle.runs_from(), px(0.0))
+                            .when_else(
+                                handle == Handle::Balance,
+                                |bar| {
+                                    bar.left(relative(filled.min(0.5)))
+                                        .w(relative((filled - 0.5).abs()))
+                                },
+                                |bar| {
+                                    bar.inset_on(handle.runs_from(), px(0.0))
+                                        .w(relative(filled))
+                                },
+                            )
                             .h_full()
-                            .w(relative(filled))
                             .rounded_full()
                             .bg(rgb(laid.filled))
                             .group_hover(RAIL_GROUP, |filled| filled.bg(rgb(theme::accent())))
                             .when(held, |filled| filled.bg(rgb(theme::accent()))),
                     )
-                    .child(thumb(filled, held, handle.runs_from()))
+                    .child(thumb(
+                        filled,
+                        held || handle == Handle::Balance,
+                        handle.runs_from(),
+                    ))
                     .children(marked.pointed.as_ref().map(bubble))
                     .child(canvas(
                         move |bounds, _, _| painted.set(bounds),
@@ -581,6 +682,20 @@ impl RootView {
             )
             .into_any_element()
     }
+}
+
+fn centre_mark() -> Div {
+    div()
+        .absolute()
+        .left(relative(0.5))
+        .ml(theme::width(-BALANCE_CENTRE_MARK_WIDTH / 2.0))
+        .top(theme::width(
+            (theme::RAIL_TRACK - BALANCE_CENTRE_MARK_HEIGHT) / 2.0,
+        ))
+        .w(theme::width(BALANCE_CENTRE_MARK_WIDTH))
+        .h(theme::width(BALANCE_CENTRE_MARK_HEIGHT))
+        .rounded_full()
+        .bg(rgb(theme::faint()))
 }
 
 fn loop_edge(at: f32) -> Div {

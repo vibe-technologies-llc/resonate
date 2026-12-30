@@ -310,6 +310,9 @@ fn stored(editing: &mut Editing<'_>, setting: &Setting) -> resonate_ui::Result<(
         Setting::Restoration(restoration) => Some(restoration.as_str().into()),
         Setting::Crossfeed(crossfeed) => Some(crossfeed.as_str().into()),
         Setting::ChannelFold(fold) => Some(fold.as_str().into()),
+        Setting::Balance(balance) => Some(balance.fraction().into()),
+        Setting::ChannelSwap(swap) => Some(swap.is_swapped().into()),
+        Setting::Polarity(polarity) => Some(polarity.as_str().into()),
         Setting::Dither(dither) => Some(dither_text(*dither).into()),
         Setting::NoiseShaping(shaping) => Some(shaping_text(*shaping).into()),
         Setting::ReplayGain(mode) => Some(replay_gain_text(*mode).into()),
@@ -1386,6 +1389,40 @@ mod tests {
             Some("Study")
         );
         assert_eq!(cleared.offer_name(), None);
+    }
+
+    #[test]
+    fn balance_swap_and_polarity_written_by_the_pane_read_back_the_same() {
+        let folder = env::temp_dir().join(format!("resonate-settings-balance-{}", process::id()));
+        let path = folder.join("config.toml");
+        let file = File::at(path.clone(), Config::default());
+
+        file.apply(&[
+            SettingChange::Store(Setting::Balance(resonate_core::Balance::clamped(-40))),
+            SettingChange::Store(Setting::ChannelSwap(resonate_core::ChannelSwap::Swapped)),
+            SettingChange::Store(Setting::Polarity(resonate_core::Polarity::InvertRight)),
+        ])
+        .expect("a writable temporary directory");
+
+        let read = config::load(Some(&path)).expect("the file reads back");
+
+        assert_eq!(read.balance, Some(resonate_core::Balance::clamped(-40)));
+        assert_eq!(read.channel_swap, Some(resonate_core::ChannelSwap::Swapped));
+        assert_eq!(read.polarity, Some(resonate_core::Polarity::InvertRight));
+
+        file.apply(&[
+            SettingChange::Forget(ConfigKey::Balance),
+            SettingChange::Forget(ConfigKey::SwapChannels),
+            SettingChange::Forget(ConfigKey::InvertPolarity),
+        ])
+        .expect("a writable temporary directory");
+
+        let forgotten = config::load(Some(&path)).expect("the file reads back");
+        let _ = fs::remove_dir_all(folder);
+
+        assert_eq!(forgotten.balance, None);
+        assert_eq!(forgotten.channel_swap, None);
+        assert_eq!(forgotten.polarity, None);
     }
 
     #[test]

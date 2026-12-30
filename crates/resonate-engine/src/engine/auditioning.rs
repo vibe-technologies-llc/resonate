@@ -218,8 +218,8 @@ impl Engine {
             output.splice_owed = false;
         }
 
-        if let Err(error) = self.retune_for(Retuning::Equaliser) {
-            tracing::warn!(%error, "the equaliser owed to what the ring held could not be rendered");
+        if let Err(error) = self.retune_for(Retuning::Back) {
+            tracing::warn!(%error, "the change owed to what the ring held could not be rendered");
         }
     }
 

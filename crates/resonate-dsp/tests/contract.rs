@@ -443,6 +443,11 @@ fn the_crossfeed_holds_what_it_claims() {
 }
 
 #[test]
+fn the_balancer_holds_what_it_claims() {
+    holds_for("balance");
+}
+
+#[test]
 fn the_sing_along_holds_what_it_claims() {
     holds_for("sing-along");
 }

@@ -11151,6 +11151,16 @@ mod tests {
             });
         }
 
+        flipped_until(&mut driven, "swap-channels", |settings| {
+            settings.channel_swap.is_swapped()
+        });
+
+        for (index, held) in resonate_core::Polarity::ALL.into_iter().enumerate().rev() {
+            pressed_until(&mut driven, "invert-polarity", index, |settings| {
+                settings.polarity == held
+            });
+        }
+
         if Group::GraphRate.is_offered() {
             pressed_until(&mut driven, "graph-rate", 0, |settings| {
                 settings.force_graph_rate

@@ -1,13 +1,14 @@
 use std::sync::Arc;
 
 use resonate_core::{
-    BitDepth, ChannelLayout, SampleFormat, SampleRate, StreamSpec,
+    Balance, BitDepth, ChannelLayout, ChannelSwap, Polarity, SampleFormat, SampleRate, StreamSpec,
     eq::{Band, BandGain, BandKind, Frequency, Preamp, Profile, Q},
 };
 use resonate_dsp::{
-    Convolver, Crossfeed, Crossfeeder, Dither, DitherKind, Equaliser, FilterPhase, GainConfig,
-    GainStage, Impulse, NoiseShaping, Overs, Processor, Quality, Remix, Resampler, ResamplerConfig,
-    Restoration, Restore, RestoreConfig, SingAlong, Stretch, TruePeak, Tuning,
+    BalanceConfig, Balancer, Convolver, Crossfeed, Crossfeeder, Dither, DitherKind, Equaliser,
+    FilterPhase, GainConfig, GainStage, Impulse, NoiseShaping, Overs, Processor, Quality, Remix,
+    Resampler, ResamplerConfig, Restoration, Restore, RestoreConfig, SingAlong, Stretch, TruePeak,
+    Tuning,
 };
 use rustfft::{FftPlanner, num_complex::Complex};
 
@@ -151,6 +152,22 @@ fn stages_at(rate: SampleRate, layout: ChannelLayout) -> Vec<Stage> {
             })
         },
         stage("true peak", rate, layout, || boxed(TruePeak::new())),
+        stage("balance", rate, layout, || {
+            boxed(Balancer::new(BalanceConfig {
+                balance: Balance::clamped(-50),
+                ..BalanceConfig::NEUTRAL
+            }))
+        }),
+        Stage {
+            follows: false,
+            ..stage("balance swapped inverted", rate, layout, || {
+                boxed(Balancer::new(BalanceConfig {
+                    balance: Balance::clamped(25),
+                    swap: ChannelSwap::Swapped,
+                    polarity: Polarity::InvertLeft,
+                }))
+            })
+        },
     ];
 
     stages.push(stage("restore Off Mp3", rate, layout, || {

@@ -21,6 +21,16 @@ to = ל-{ $what }
 to-by-the-graph = ל-{ $graph } kHz לפי הגרף
 remixed = מתוך { $from } אל { $to }
 remixed-through = מתוך { $from } אל { $folded } ואז אל { $to }
+balanced = איזון { $side ->
+    [left] { $percent }% שמאלה
+   *[right] { $percent }% ימינה
+}
+channels-swapped = הערוצים מוחלפים
+polarity-inverted = { $channels ->
+    [left] קוטביות שמאל הפוכה
+    [right] קוטביות ימין הפוכה
+   *[both] קוטביות שני הערוצים הפוכה
+}
 no-gain = ללא הגבר
 gain = הגבר { $gain }
 source = מקור

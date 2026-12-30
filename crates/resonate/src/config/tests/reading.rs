@@ -938,6 +938,49 @@ fn the_channels_asked_of_a_device_are_read_by_name_and_a_file_without_them_plays
 }
 
 #[test]
+fn balance_swap_and_polarity_read_within_bounds_and_absent_keys_stay_neutral() {
+    let config =
+        read("balance = -0.35\nswap-channels = true\ninvert-polarity = \"left\"").expect("valid");
+    let unsaid = read("crossfeed = \"off\"").expect("absent");
+
+    assert_eq!(config.balance, Some(Balance::clamped(-35)));
+    assert_eq!(config.channel_swap, Some(ChannelSwap::Swapped));
+    assert_eq!(config.polarity, Some(Polarity::InvertLeft));
+    assert_eq!(
+        read("balance = 1").ok().and_then(|config| config.balance),
+        Some(Balance::RIGHT)
+    );
+    assert_eq!(
+        read("balance = 0").ok().and_then(|config| config.balance),
+        Some(Balance::CENTER)
+    );
+    assert_eq!(
+        read("swap-channels = false")
+            .ok()
+            .and_then(|config| config.channel_swap),
+        Some(ChannelSwap::Normal)
+    );
+
+    for polarity in Polarity::ALL {
+        let text = format!("invert-polarity = \"{}\"", polarity.as_str());
+
+        assert_eq!(
+            read(&text).ok().and_then(|config| config.polarity),
+            Some(polarity)
+        );
+    }
+
+    assert_eq!(unsaid.balance, None);
+    assert_eq!(unsaid.channel_swap, None);
+    assert_eq!(unsaid.polarity, None);
+    assert!(read("balance = 1.5").is_err());
+    assert!(read("balance = -1.2").is_err());
+    assert!(read("balance = \"left\"").is_err());
+    assert!(read("swap-channels = \"yes\"").is_err());
+    assert!(read("invert-polarity = \"phase\"").is_err());
+}
+
+#[test]
 fn a_lossy_restoration_is_read_by_name() {
     let config = read("restore-lossy = \"extend\"").expect("a known restoration");
 

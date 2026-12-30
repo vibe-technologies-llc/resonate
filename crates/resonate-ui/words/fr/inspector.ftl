@@ -21,6 +21,16 @@ to = Vers { $what }
 to-by-the-graph = Vers { $graph } kHz par le graphe
 remixed = De { $from } à { $to }
 remixed-through = De { $from } à { $folded } puis à { $to }
+balanced = Balance { $side ->
+    [left] { $percent } % G
+   *[right] { $percent } % D
+}
+channels-swapped = Canaux inversés
+polarity-inverted = { $channels ->
+    [left] Polarité gauche inversée
+    [right] Polarité droite inversée
+   *[both] Polarité des deux canaux inversée
+}
 no-gain = Pas de gain
 gain = Gain { $gain }
 source = Source

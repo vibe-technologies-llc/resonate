@@ -26,22 +26,23 @@ pub enum SignalStage {
     Rounding,
 }
 
-impl From<Stage> for SignalStage {
-    fn from(stage: Stage) -> Self {
+impl SignalStage {
+    const fn of(stage: Stage) -> Option<Self> {
         match stage {
-            Stage::Remix => Self::Remix,
-            Stage::Speed => Self::Speed,
-            Stage::Restoration => Self::Restoration,
-            Stage::SingAlong => Self::SingAlong,
-            Stage::Resample => Self::Resample,
-            Stage::Convolution => Self::RoomCorrection,
-            Stage::Crossfeed => Self::Crossfeed,
-            Stage::Equaliser => Self::Equaliser,
-            Stage::ReplayGain => Self::ReplayGain,
-            Stage::Volume => Self::Volume,
-            Stage::TruePeak => Self::PeakGuard,
-            Stage::Dither => Self::Dither,
-            Stage::Rounding => Self::Rounding,
+            Stage::Remix => Some(Self::Remix),
+            Stage::Speed => Some(Self::Speed),
+            Stage::Restoration => Some(Self::Restoration),
+            Stage::SingAlong => Some(Self::SingAlong),
+            Stage::Resample => Some(Self::Resample),
+            Stage::Convolution => Some(Self::RoomCorrection),
+            Stage::Crossfeed => Some(Self::Crossfeed),
+            Stage::Equaliser => Some(Self::Equaliser),
+            Stage::ReplayGain => Some(Self::ReplayGain),
+            Stage::Volume => Some(Self::Volume),
+            Stage::Balance => None,
+            Stage::TruePeak => Some(Self::PeakGuard),
+            Stage::Dither => Some(Self::Dither),
+            Stage::Rounding => Some(Self::Rounding),
         }
     }
 }
@@ -211,7 +212,11 @@ fn path_of(info: &MediaInfo, output: &OutputStatus, named: Named) -> SignalPath 
 
     SignalPath {
         source: SignalSource::of(info),
-        stages: output.stages.in_order().map(SignalStage::from).collect(),
+        stages: output
+            .stages
+            .in_order()
+            .filter_map(SignalStage::of)
+            .collect(),
         folded_through: output
             .stages
             .folded_through()

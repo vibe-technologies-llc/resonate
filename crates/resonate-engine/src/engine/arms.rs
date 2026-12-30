@@ -2,7 +2,7 @@ use std::{mem, sync::Arc};
 
 use resonate_codec::Packing;
 use resonate_core::{AppliedGain, AudioBuffer, Frames, StreamSpec, Volume, abx::Arm, eq::Profile};
-use resonate_dsp::{Chain, Recall};
+use resonate_dsp::{BalanceConfig, Chain, Recall};
 
 use super::{
     CHAIN_BLOCK, Output, Track, carried_samples,
@@ -84,6 +84,10 @@ impl Arms {
 
     pub(super) fn set_equalisation_of_the_other(&mut self, profile: &Arc<Profile>) {
         self.other.chain.set_equalisation(profile);
+    }
+
+    pub(super) fn set_balance_of_the_other(&mut self, balance: BalanceConfig) {
+        self.other.chain.set_balance(balance);
     }
 }
 
