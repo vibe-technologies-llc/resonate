@@ -750,7 +750,9 @@ impl Library {
         let id = Value::Integer(artist.get() as i64);
         let from_unheld = format!(
             "SELECT {} FROM discography_songs s
-              WHERE {SONG_HELD_NOWHERE} AND r.artist_id = ?1){SONGS_IN_ORDER}",
+              WHERE s.release_group IN (SELECT g.mbid FROM artist_releases g
+                                         WHERE g.artist_id = ?1)
+                AND {SONG_HELD_NOWHERE} AND r.artist_id = ?1){SONGS_IN_ORDER}",
             songs::SONG_COLUMNS
         );
 

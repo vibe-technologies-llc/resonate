@@ -760,10 +760,11 @@ pub(super) fn scoped_albums(
     Some(scoped)
 }
 
-pub(super) const BY_OR_HOLDING_THE_ARTIST: &str = "(a.artist_id = ?
-      OR EXISTS (SELECT 1 FROM tracks t WHERE t.album_id = a.id AND t.artist_id = ?)
-      OR EXISTS (SELECT 1 FROM tracks t JOIN track_credits c ON c.track_id = t.id
-                  WHERE t.album_id = a.id AND c.artist_id = ?))";
+pub(super) const BY_OR_HOLDING_THE_ARTIST: &str = "a.id IN (
+      SELECT o.id FROM albums o WHERE o.artist_id = ?
+      UNION ALL SELECT t.album_id FROM tracks t WHERE t.artist_id = ?
+      UNION ALL SELECT t.album_id FROM track_credits c JOIN tracks t ON t.id = c.track_id
+                 WHERE c.artist_id = ?)";
 
 const BY_OR_HOLDING_AN_ARTIST: &str = "(a.artist_id IS NOT NULL
       OR EXISTS (SELECT 1 FROM tracks t WHERE t.album_id = a.id AND t.artist_id IS NOT NULL)
