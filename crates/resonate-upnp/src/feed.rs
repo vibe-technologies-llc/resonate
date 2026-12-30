@@ -33,6 +33,27 @@ const A_WHOLE_SECONDS_READING_SPANS: Duration = Duration::from_secs(1);
 const RESET_AWAITED: Duration = Duration::from_millis(250);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PositionRead {
+    Exact(Duration),
+    CutToTheSecond(Duration),
+}
+
+impl PositionRead {
+    pub const fn at(self) -> Duration {
+        match self {
+            Self::Exact(at) | Self::CutToTheSecond(at) => at,
+        }
+    }
+
+    const fn spans(self) -> Duration {
+        match self {
+            Self::Exact(_) => Duration::ZERO,
+            Self::CutToTheSecond(_) => A_WHOLE_SECONDS_READING_SPANS,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 struct Ahead {
     least: u64,
     most: u64,
@@ -136,7 +157,7 @@ impl Feed {
         self.served.load(Ordering::Acquire)
     }
 
-    pub fn heard_through(&self, heard: Duration) {
+    pub fn heard_through(&self, heard: PositionRead) {
         let served = self.served.load(Ordering::Acquire);
         let ahead = self.ahead_by(served, heard);
         let rate = NonZeroU32::new(self.spec.rate.hz()).unwrap_or(NonZeroU32::MIN);
@@ -155,15 +176,11 @@ impl Feed {
         );
     }
 
-    fn ahead_by(&self, served: u64, heard: Duration) -> u64 {
-        let spans = if heard.subsec_nanos() == 0 {
-            A_WHOLE_SECONDS_READING_SPANS
-        } else {
-            Duration::ZERO
-        };
+    fn ahead_by(&self, served: u64, heard: PositionRead) -> u64 {
+        let latest = heard.at().saturating_add(heard.spans());
         let reading = Ahead {
-            least: served.saturating_sub(self.frames_of(heard.saturating_add(spans))),
-            most: served.saturating_sub(self.frames_of(heard)),
+            least: served.saturating_sub(self.frames_of(latest)),
+            most: served.saturating_sub(self.frames_of(heard.at())),
         };
         let mut kept = self.ahead.lock();
         let narrowed = kept.map_or(reading, |kept| kept.narrowed_by(reading));
@@ -517,6 +534,7 @@ mod tests {
         first_fetch.join().expect("the fetch ends");
     }
 
+    #[test]
     fn a_second_connection_that_closes_before_it_is_served_leaves_the_first_playing() {
         for wrapping in [Wrapping::Wave, Wrapping::L16] {
             probed_and_left(wrapping);
@@ -603,7 +621,9 @@ mod tests {
         let served = feed.frames_of(at.saturating_add(behind));
 
         feed.served.store(served, Ordering::Release);
-        feed.heard_through(Duration::from_secs(at.as_secs()));
+        feed.heard_through(PositionRead::CutToTheSecond(Duration::from_secs(
+            at.as_secs(),
+        )));
     }
 
     #[test]
@@ -648,17 +668,31 @@ mod tests {
         let rate = u64::from(feed.spec.rate.hz());
 
         feed.served.store(10 * rate, Ordering::Release);
-        feed.heard_through(Duration::from_millis(8_250));
+        feed.heard_through(PositionRead::Exact(Duration::from_millis(8_250)));
 
         let finer = feed.clock.latency().get();
 
         feed.served.store(20 * rate, Ordering::Release);
-        feed.heard_through(Duration::from_millis(19_500));
+        feed.heard_through(PositionRead::Exact(Duration::from_millis(19_500)));
 
         let moved = feed.clock.latency().get();
 
         assert_eq!(finer, feed.frames_of(Duration::from_millis(1_750)));
         assert_eq!(moved, feed.frames_of(Duration::from_millis(500)));
+    }
+
+    #[test]
+    fn an_exact_reading_on_a_whole_second_is_not_taken_for_a_cut_one() {
+        let feed = silent_feed();
+        let rate = u64::from(feed.spec.rate.hz());
+
+        feed.served.store(10 * rate, Ordering::Release);
+        feed.heard_through(PositionRead::Exact(Duration::from_secs(8)));
+
+        assert_eq!(
+            feed.clock.latency().get(),
+            feed.frames_of(Duration::from_secs(2))
+        );
     }
 
     #[test]

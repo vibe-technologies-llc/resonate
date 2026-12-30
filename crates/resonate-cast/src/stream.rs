@@ -17,7 +17,7 @@ use resonate_audio::{
     StreamCommand, StreamEvent, StreamRequest, StreamState, Words,
 };
 use resonate_core::{Frames, SampleFormat};
-use resonate_upnp::{Feed, Server, Token};
+use resonate_upnp::{Feed, PositionRead, Server, Token};
 
 use crate::{
     Asked, Device, Error, Result, device,
@@ -257,6 +257,12 @@ pub(crate) struct Entry {
     pub(crate) playing: bool,
     pub(crate) idle: Option<Idle>,
     pub(crate) heard: Option<Duration>,
+}
+
+impl Entry {
+    fn position(&self) -> Option<PositionRead> {
+        self.heard.map(PositionRead::Exact)
+    }
 }
 
 enum Reading {
@@ -502,8 +508,8 @@ impl Watch {
             };
         };
 
-        if let Some(heard) = entry.heard {
-            self.offer.feed.heard_through(heard);
+        if let Some(position) = entry.position() {
+            self.offer.feed.heard_through(position);
         }
         match entry.idle {
             Some(Idle::Finished) if drain_asked => Some(Reading::Drained),
@@ -744,6 +750,21 @@ mod tests {
             assert_eq!(old.let_go(|| ()), None);
             assert_eq!(new.steer(|| ()), Some(()));
         });
+    }
+
+    #[test]
+    fn a_position_a_receiver_says_on_a_whole_second_is_read_as_exact() {
+        let entry = Entry {
+            session: 1,
+            playing: true,
+            idle: None,
+            heard: Some(Duration::from_secs(12)),
+        };
+
+        assert_eq!(
+            entry.position(),
+            Some(PositionRead::Exact(Duration::from_secs(12)))
+        );
     }
 
     #[test]

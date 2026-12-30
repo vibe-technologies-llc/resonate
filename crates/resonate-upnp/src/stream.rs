@@ -316,7 +316,7 @@ impl Watch {
                         && self
                             .offer
                             .feed
-                            .frames_of(heard.saturating_add(HEARD_TO_THE_SECOND))
+                            .frames_of(heard.at().saturating_add(HEARD_TO_THE_SECOND))
                             >= ended
                     {
                         drained = true;

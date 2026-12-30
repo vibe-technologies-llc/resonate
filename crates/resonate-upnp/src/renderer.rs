@@ -8,7 +8,7 @@ use resonate_audio::{NodeName, Plays, RENDERER_NODES};
 use resonate_core::{StreamSpec, Volume};
 
 use crate::{
-    Action, Carriage, Error, Located, Result,
+    Action, Carriage, Error, Located, PositionRead, Result,
     carriage::{self, FlacUnsaid},
     description::{self, Service},
     soap::{self, Answered, escaped},
@@ -293,12 +293,12 @@ impl Renderer {
         soap::call(&self.transport, Action::Stop, &[INSTANCE]).map(drop)
     }
 
-    pub(crate) fn heard(&self) -> Result<Option<Duration>> {
+    pub(crate) fn heard(&self) -> Result<Option<PositionRead>> {
         let answered = soap::call(&self.transport, Action::GetPositionInfo, &[INSTANCE])?;
         let time = answered.named("RelTime").ok_or(Error::Unanswered {
             action: Action::GetPositionInfo,
         })?;
-        Ok(clock_of(time))
+        Ok(clock_of(time).map(read_as))
     }
 
     pub(crate) fn transport(&self) -> Result<Transport> {
@@ -374,6 +374,14 @@ fn didl(address: &str, title: &str, kind: &str) -> String {
         escaped(kind),
         escaped(address),
     )
+}
+
+fn read_as(rel_time: Duration) -> PositionRead {
+    if rel_time.subsec_nanos() == 0 {
+        PositionRead::CutToTheSecond(rel_time)
+    } else {
+        PositionRead::Exact(rel_time)
+    }
 }
 
 fn clock_of(time: &str) -> Option<Duration> {

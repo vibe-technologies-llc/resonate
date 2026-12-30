@@ -187,7 +187,7 @@ impl Tried<'_> {
             }
 
             match self.steer(|| self.renderer.heard())? {
-                Ok(Some(clock)) => signals.clocked(clock),
+                Ok(Some(read)) => signals.clocked(read.at()),
                 Ok(None) => {}
 
                 Err(error) => {

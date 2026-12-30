@@ -53,7 +53,7 @@ pub use crate::{
     },
     decoded::{AsWave, Pcm, wave_bytes, waves_alike},
     error::{Action, Asked, Error, FlacOp, Result, SearchOp, ServeOp},
-    feed::Feed,
+    feed::{Feed, PositionRead},
     fetched::Fetched,
     learning::{
         CLOCK_MOVED_AT_LEAST, PULLED_AT_LEAST, SETTLED_BETWEEN_TRIALS, Signals, Silence,
