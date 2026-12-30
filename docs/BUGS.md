@@ -8,17 +8,6 @@ ordering are in [ROADMAP.md](ROADMAP.md).
 - [M · 0.27.0] A shared playlist's row placed again and again between the same two neighbours can
   get a place longer than the 4,096 bytes `LONGEST_PLACE` reads back, since `Place::between` has no
   ceiling: the edit is then refused wherever it is decoded
-- [S · 0.27.0] A paired device can grow another's memory without end: `kept_from` and
-  `holdings_within` (`peer.rs`) gather every answer of a listing with no ceiling on their count or
-  bytes
-- [M · 0.27.0] One holder of a party's link can take all 1,024 seats of its room
-  (`SEATS_BOUND_AT_MOST`, `rooms.rs`), so nobody else can join
-- [S · 0.27.0] One guest can fill a party's whole list of asked-for songs: `PartySaid::Ask` is
-  neither paced, as chat is, nor capped for each guest
-- [S · 0.27.0] A closed space still takes staged uploads: `stage` and `staged` (`store.rs`) never
-  read `closed`, which only the finished snapshot is refused by
-- [S · 0.27.0] The server's kept search answers can outgrow their budget: `Searches` counts bodies
-  alone, not the target and content type kept beside each
 
 ## Playback
 
