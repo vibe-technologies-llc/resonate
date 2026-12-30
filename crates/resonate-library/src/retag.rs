@@ -881,7 +881,7 @@ impl Undoing {
     fn of(write: &Written) -> Self {
         Self {
             path: write.path.clone(),
-            pictured: write.picture.is_some(),
+            pictured: write.picture.is_some() || write.unpictured,
             was: write.was.clone(),
             wrote: write
                 .was
@@ -1620,7 +1620,12 @@ fn undone(
             continue;
         };
         let location = MediaLocation::local(&kept.path);
-        let held = match tags.read(&location, Picturing::Whether) {
+        let picturing = match kept.pictured {
+            true => Picturing::Copied,
+            false => Picturing::Whether,
+        };
+
+        let held = match tags.read(&location, picturing) {
             Ok(held) => held,
 
             Err(source) => {
@@ -1664,7 +1669,10 @@ fn undone(
         retagging.writes.push(Written {
             track,
             path: kept.path.clone(),
-            was: Held::of(&held.tags, standing.iter().map(|kept| kept.field), rated),
+            was: Held {
+                picture: held.picture.into_copied().map(Arc::new),
+                ..Held::of(&held.tags, standing.iter().map(|kept| kept.field), rated)
+            },
             edits: edits
                 .into_iter()
                 .filter_map(|kept| {

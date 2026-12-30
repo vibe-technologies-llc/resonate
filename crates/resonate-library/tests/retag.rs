@@ -2199,6 +2199,92 @@ fn a_cover_the_catalog_holds_is_written_into_a_file_that_carries_none() -> Resul
     Ok(())
 }
 
+#[test]
+fn undoing_an_undo_that_took_a_cover_away_puts_the_cover_back_and_one_that_put_a_cover_back_takes_it_off_again()
+-> Result<()> {
+    let tree = Tree::new();
+    let file = tree.write(
+        "1.aiff",
+        &Aiff::new()
+            .text(TITLE, "Lantern")
+            .text(ALBUM, "Tideline")
+            .text(ALBUM_ARTIST, "Example Band")
+            .build(),
+    );
+    let library = Library::open_in_memory()?;
+
+    scan(&library, &options(&tree))?;
+
+    let art = png_art(512);
+
+    covered(&library, &art)?;
+    retagged(&library, true)?;
+
+    assert_eq!(cover_of(&file), Some(art.clone()));
+
+    walked_back(&library, true)?;
+
+    assert_eq!(cover_of(&file), None, "the undo left the cover in the file");
+
+    walked_back(&library, true)?;
+
+    assert_eq!(
+        cover_of(&file),
+        Some(art.clone()),
+        "undoing the undo did not put the cover back"
+    );
+
+    walked_back(&library, true)?;
+
+    assert_eq!(cover_of(&file), None);
+    Ok(())
+}
+
+#[test]
+fn undoing_an_undo_that_put_a_cover_back_over_another_returns_the_file_to_the_cover_it_held()
+-> Result<()> {
+    let tree = Tree::new();
+    let thumbnail = drawn_png(120);
+
+    let file = tree.write(
+        "1.wav",
+        &Wav::new()
+            .text(TITLE, "Small Mercies")
+            .text(ARTIST, "The Orbiters")
+            .text(ALBUM, "Orbits")
+            .picture(&thumbnail)
+            .id3_in_a_chunk()
+            .build(),
+    );
+    let library = Library::open_in_memory()?;
+
+    scan(&library, &options(&tree))?;
+
+    let held = cover_of(&file).expect("the file carries its thumbnail");
+    let larger = CoverArt {
+        format: ImageFormat::Png,
+        bytes: drawn_png(600),
+    };
+
+    covered(&library, &larger)?;
+    retagged(&library, true)?;
+
+    assert_eq!(cover_of(&file), Some(larger.clone()));
+
+    walked_back(&library, true)?;
+
+    assert_eq!(cover_of(&file), Some(held.clone()));
+
+    walked_back(&library, true)?;
+
+    assert_eq!(
+        cover_of(&file),
+        Some(larger),
+        "undoing the undo did not return the file to the cover it held before"
+    );
+    Ok(())
+}
+
 fn matroska_named(tree: &Tree, name: &str, tags: &[&str]) -> Option<PathBuf> {
     if !ffmpeg() {
         passed_over!("no ffmpeg to build a {name}");

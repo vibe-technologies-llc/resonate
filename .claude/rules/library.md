@@ -2316,7 +2316,10 @@ NUL, MP4 holds an atom each, Matroska a `SimpleTag` each), which the reader join
   written. `RetagOptions::undo` plans from that record, not the catalog: each field read before
   written back, one the run added removed (`Writing::taken`), an added cover taken out
   (`Writing::unpictured`), rating put back; through the same `apply`, so putting the walk back
-  writes the run again. **A walk back cut short leaves the rest to the next**: `Noted::walking_back`
+  writes the run again, a walk back noting the cover its file held just before (or none) so that
+  undoing the undo returns the file to it
+  (`undoing_an_undo_that_took_a_cover_away_puts_the_cover_back_and_one_that_put_a_cover_back_takes_it_off_again`,
+  `undoing_an_undo_that_put_a_cover_back_over_another_returns_the_file_to_the_cover_it_held`). **A walk back cut short leaves the rest to the next**: `Noted::walking_back`
   holds the record read; a write that fails or reads back otherwise has its old note put back
   (`note_again`); unless every noted file was put back (`retag::walked_back`) the files that were
   lose their notes; a cancellation, a refusal and a file gone missing each keep the notes of the files
