@@ -3,11 +3,6 @@
 Defects: shipped behaviour that is wrong, lossy, unsafe or slower than it claims. Format and
 ordering are in [ROADMAP.md](ROADMAP.md).
 
-## Library
-
-- [S · 0.27.0] Two different songs a service reports in the same second are credited as one:
-  `credited` (`traded.rs`) keys a listen by the service and its unix second alone
-
 ## Sync, shared playlists and parties
 
 - [M · 0.27.0] A shared playlist's row placed again and again between the same two neighbours can
