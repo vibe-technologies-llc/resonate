@@ -34,7 +34,9 @@ use crate::{
     reading::{FrameBytes, Read, ReadingAhead, read_ahead, read_the_first},
     relay::Bucket,
     rooms::{self, JoinedRoom, Leaving, NotLetIn, RoomLimits, RoomNotice, Rooms},
-    store::{Appended, CaughtUp, Claim, Closing, Compacted, Reading, Staged, StagingId, Store},
+    store::{
+        Appended, CaughtUp, Claim, Closing, Compacted, Opening, Reading, Staged, StagingId, Store,
+    },
 };
 
 const HELLO_WITHIN: Duration = Duration::from_secs(10);
@@ -1099,11 +1101,17 @@ impl Server {
         let id = StagingId(staging_id()?);
         let store = Arc::clone(&self.store);
 
-        in_the_store(move || store.lock().stage(space, id, now())).await?;
-        *staging = Some(id);
-        send.send(&FromServer::Staging.encoded()).await?;
+        let opening = in_the_store(move || store.lock().stage(space, id, now())).await?;
 
-        Ok(())
+        *staging = Some(id);
+        match opening {
+            Opening::Opened => {
+                send.send(&FromServer::Staging.encoded()).await?;
+                Ok(())
+            }
+
+            Opening::Closed => self.told_it_closed(send, space).await,
+        }
     }
 
     async fn staged(
@@ -1134,6 +1142,8 @@ impl Server {
                 *staging = None;
                 refuse(send, Refusal::SpaceFull).await
             }
+
+            Staged::Closed => self.told_it_closed(send, space).await,
         }
     }
 

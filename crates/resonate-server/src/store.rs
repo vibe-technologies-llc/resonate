@@ -137,10 +137,17 @@ pub enum Compacted {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Opening {
+    Opened,
+    Closed,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Staged {
     Taken,
     Unstaged,
     Full,
+    Closed,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -676,7 +683,7 @@ impl Store {
         self.replaced(space, through, None, parts, space_bytes, now)
     }
 
-    pub fn stage(&mut self, space: SpaceId, id: StagingId, now: i64) -> Result<()> {
+    pub fn stage(&mut self, space: SpaceId, id: StagingId, now: i64) -> Result<Opening> {
         let transaction = self
             .connection
             .transaction_with_behavior(TransactionBehavior::Immediate)
@@ -688,15 +695,23 @@ impl Store {
                 params![space.0.as_slice()],
             )
             .map_err(|source| Error::store(StoreOp::Write, source))?;
-        transaction
-            .execute(
-                "INSERT INTO stagings (space, id, touched) VALUES (?1, ?2, ?3)",
-                params![space.0.as_slice(), id.0.cast_signed(), now],
-            )
-            .map_err(|source| Error::store(StoreOp::Write, source))?;
+
+        let opening = if closed_in(&transaction, space)? {
+            Opening::Closed
+        } else {
+            transaction
+                .execute(
+                    "INSERT INTO stagings (space, id, touched) VALUES (?1, ?2, ?3)",
+                    params![space.0.as_slice(), id.0.cast_signed(), now],
+                )
+                .map_err(|source| Error::store(StoreOp::Write, source))?;
+            Opening::Opened
+        };
+
         transaction
             .commit()
-            .map_err(|source| Error::store(StoreOp::Write, source))
+            .map_err(|source| Error::store(StoreOp::Write, source))?;
+        Ok(opening)
     }
 
     pub fn staged(
@@ -712,6 +727,20 @@ impl Store {
             .connection
             .transaction_with_behavior(TransactionBehavior::Immediate)
             .map_err(|source| Error::store(StoreOp::Write, source))?;
+
+        if closed_in(&transaction, space)? {
+            transaction
+                .execute(
+                    "DELETE FROM stagings WHERE space = ?1",
+                    params![space.0.as_slice()],
+                )
+                .map_err(|source| Error::store(StoreOp::Write, source))?;
+            transaction
+                .commit()
+                .map_err(|source| Error::store(StoreOp::Write, source))?;
+            return Ok(Staged::Closed);
+        }
+
         let Some((staged_bytes, staged_parts)) = staging_in(&transaction, space, id)? else {
             return Ok(Staged::Unstaged);
         };
@@ -952,6 +981,16 @@ fn summed(lengths: impl Iterator<Item = usize>) -> u64 {
     lengths.fold(0, |sum, length| {
         sum.saturating_add(u64::try_from(length).unwrap_or(u64::MAX))
     })
+}
+
+fn closed_in(connection: &rusqlite::Connection, space: SpaceId) -> Result<bool> {
+    connection
+        .query_row(
+            "SELECT closed IS NOT NULL FROM spaces WHERE id = ?1",
+            params![space.0.as_slice()],
+            |row| row.get(0),
+        )
+        .map_err(|source| Error::store(StoreOp::Read, source))
 }
 
 fn staging_in(
@@ -1506,6 +1545,38 @@ mod tests {
         assert_eq!(held_after_the_sweep, 300);
         assert_eq!(store.head(SPACE).expect("head"), (3, 0));
         assert_eq!(seqs_after(&store, 0), [1, 2, 3]);
+    }
+
+    #[test]
+    fn a_closed_space_takes_no_staging_and_keeps_none_it_had() {
+        let mut store = appended_three();
+
+        let before = store.stage(SPACE, STAGED, 1).expect("staged");
+
+        store
+            .staged(SPACE, STAGED, &[vec![7; 50]], 1 << 20, 1)
+            .expect("taken");
+        store.close(SPACE, &[9; 32], 1 << 20, 2).expect("closed");
+
+        let adding = store
+            .staged(SPACE, STAGED, &[vec![7; 50]], 1 << 20, 3)
+            .expect("weighed");
+        let (_, held) = store.totals().expect("totals");
+        let opening = store.stage(SPACE, STAGED_LATER, 4).expect("asked");
+        let into_the_new = store
+            .staged(SPACE, STAGED_LATER, &[vec![7; 50]], 1 << 20, 4)
+            .expect("weighed");
+        let finished = store
+            .compact_staged(SPACE, STAGED_LATER, 2, &[], 1 << 20, 4)
+            .expect("refused");
+
+        assert_eq!(before, Opening::Opened);
+        assert_eq!(adding, Staged::Closed);
+        assert_eq!(held, 332);
+        assert_eq!(opening, Opening::Closed);
+        assert_eq!(into_the_new, Staged::Closed);
+        assert_eq!(finished, Compacted::Closed);
+        assert_eq!(store.totals().expect("totals").1, held);
     }
 
     #[test]

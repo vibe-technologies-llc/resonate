@@ -183,6 +183,57 @@ async fn a_state_past_a_frames_share_is_compacted_in_parts_and_a_device_joining_
 }
 
 #[tokio::test]
+async fn a_closed_space_answers_every_step_of_a_staged_compaction_with_its_closing_word() {
+    let serving = serving_with(Limits::default());
+    let mut desk = welcomed(&serving, DESK).await;
+    let sealed = vec![9; RECORD_BYTES];
+
+    appended(&mut desk).await;
+    say(
+        &mut desk,
+        &ToServer::Close {
+            sealed: sealed.clone(),
+        },
+    )
+    .await;
+    heard(&mut desk, |frame| {
+        matches!(frame, FromServer::Closed { .. })
+    })
+    .await;
+
+    say(&mut desk, &ToServer::Stage).await;
+
+    let opened = next_frame(&mut desk).await;
+
+    say(
+        &mut desk,
+        &ToServer::Staged {
+            parts: snapshot_parts(1),
+        },
+    )
+    .await;
+
+    let taken = next_frame(&mut desk).await;
+
+    say(
+        &mut desk,
+        &ToServer::CompactStaged {
+            through: 2,
+            parts: snapshot_parts(1),
+        },
+    )
+    .await;
+
+    let finished = next_frame(&mut desk).await;
+
+    let closed = FromServer::Closed { sealed };
+
+    assert_eq!(opened, closed);
+    assert_eq!(taken, closed);
+    assert_eq!(finished, closed);
+}
+
+#[tokio::test]
 async fn a_device_leaving_part_way_through_a_compaction_leaves_the_old_log_whole() {
     let watching = Watching::named("leaving");
     let serving = watching.serving(Limits::default(), Capacity::UNLIMITED);

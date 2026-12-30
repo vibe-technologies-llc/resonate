@@ -247,6 +247,11 @@ holds. The `A_SPACE_MAY_BE_SHARED_AND_CLOSED` step adds two columns.
   is answered to its sender alone with the first (`Store::close` answers `Closing::Now` or
   `Closing::Before`, and only `Now` is told to every session, so the stored blob is sent once, not
   once per repeated `Close`), `Append` and `Compact` then answer `Closed`, and every view is told it.
+  **A closed space takes no staging either**: `Stage`, `Staged` and `CompactStaged` each answer
+  `Closed`, `Store::stage` and `Store::staged` keep nothing and drop what the space had staged, so a
+  staging cannot be filled behind the word that closed it
+  (`a_closed_space_takes_no_staging_and_keeps_none_it_had`,
+  `a_closed_space_answers_every_step_of_a_staged_compaction_with_its_closing_word`).
 
 ## Listening parties (`rooms.rs`, `party.md`)
 
