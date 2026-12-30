@@ -3,12 +3,6 @@
 Defects: shipped behaviour that is wrong, lossy, unsafe or slower than it claims. Format and
 ordering are in [ROADMAP.md](ROADMAP.md).
 
-## Sync, shared playlists and parties
-
-- [M · 0.27.0] A shared playlist's row placed again and again between the same two neighbours can
-  get a place longer than the 4,096 bytes `LONGEST_PLACE` reads back, since `Place::between` has no
-  ceiling: the edit is then refused wherever it is decoded
-
 ## Playback
 
 - [S · 0.27.1] An unchained Ogg file whose timestamps start above zero counts that offset toward its
