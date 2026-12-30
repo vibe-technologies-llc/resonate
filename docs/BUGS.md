@@ -15,6 +15,13 @@ ordering are in [ROADMAP.md](ROADMAP.md).
 - [S · 0.27.1] Android's word that the queue has changed too much for an undo is hidden while the
   queue sheet is open: `notice` draws in the shell's banner, which the sheet covers
 
+## Analysis
+
+- [M · 0.27.1] A song faac 2.2 encoded at 64 kbps and decoded back to FLAC is not told as lossy: its
+  AAC lattice reads 0.0027, no higher than its control, so
+  `faacs_and_fdk_aacs_decoded_back_to_flac_land_on_aacs_steps_whatever_blocks_they_choose` fails
+  where faac 2.2 is installed. Weigh what that encoder does differently at low rates (`analysis.md`)
+
 ## Later: Equaliser
 
 - [M] *Fit the preamp* can leave the preamp at unity when a long correction tail raises a peak
