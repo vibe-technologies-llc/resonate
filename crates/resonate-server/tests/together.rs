@@ -8,6 +8,7 @@ use std::{
     sync::{
         Arc,
         atomic::{AtomicBool, AtomicU32, Ordering},
+        mpsc,
     },
     time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
@@ -3669,11 +3670,14 @@ async fn a_song_the_host_plays_in_place_from_a_service_is_fetched_once_and_heard
 
 struct BreaksOff {
     left: usize,
+    once_heard: mpsc::Receiver<()>,
 }
 
 impl Read for BreaksOff {
     fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
         if self.left == 0 {
+            let _ = self.once_heard.recv_timeout(2 * ANSWERS_WITHIN);
+
             return Err(std::io::Error::from(std::io::ErrorKind::ConnectionReset));
         }
 
@@ -3696,6 +3700,8 @@ async fn a_service_song_the_host_cannot_read_is_refused_and_one_broken_off_fails
 {
     let server = hosted(Limits::default()).await;
     let size = 3 * 1024 * 1024;
+    let (heard, once_heard) = mpsc::channel();
+
     let songs: Songs = Arc::new(vec![
         (
             1,
@@ -3707,7 +3713,10 @@ async fn a_service_song_the_host_cannot_read_is_refused_and_one_broken_off_fails
             2,
             Arc::new(PartyFetched::of(None, None, move || {
                 Ok(PartyOpened {
-                    reader: Box::new(BreaksOff { left: size / 3 }),
+                    reader: Box::new(BreaksOff {
+                        left: size / 3,
+                        once_heard,
+                    }),
                     size: Some(u64::try_from(size).expect("a size")),
                     seekable: false,
                     extension: None,
@@ -3725,6 +3734,11 @@ async fn a_service_song_the_host_cannot_read_is_refused_and_one_broken_off_fails
     let broken = streamed_within(&guest, 2, ANSWERS_WITHIN)
         .await
         .expect("the song began to stream");
+
+    heard
+        .send(())
+        .expect("the service still delivering the song");
+
     let read = tokio::task::spawn_blocking(move || {
         let began = Instant::now();
         let mut reader = broken.reader();
