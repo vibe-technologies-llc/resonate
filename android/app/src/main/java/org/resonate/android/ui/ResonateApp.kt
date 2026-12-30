@@ -168,6 +168,7 @@ fun ResonateApp(resonate: Resonate) {
                     testTagsAsResourceId = true
                 }
             ) {
+                val queueSheetShown by resonate.library.queueSheetOpen.collectAsStateWithLifecycle()
                 AppShell(
                     root = navigator.root,
                     select = navigator::select,
@@ -181,7 +182,7 @@ fun ResonateApp(resonate: Resonate) {
                         }
                     },
                     footer = {
-                        Banners(showNotice = !expansion.shown)
+                        Banners(showNotice = !expansion.shown && !queueSheetShown)
                         MiniPlayer(player, expansion)
                     },
                 ) {
@@ -196,7 +197,7 @@ fun ResonateApp(resonate: Resonate) {
                                 .padding(bottom = 8.dp)
                     ) {
                         SnackbarHost(snackbar)
-                        StatusNotice()
+                        if (!queueSheetShown) StatusNotice()
                     }
                 }
                 AnimatedVisibility(touring, enter = fadeIn(tween(400)), exit = fadeOut(tween(400))) {
@@ -208,7 +209,6 @@ fun ResonateApp(resonate: Resonate) {
                 ListOfferDialog()
                 InvitationArrivals()
                 WrappedReminded(snackbar)
-                val queueSheetShown by resonate.library.queueSheetOpen.collectAsStateWithLifecycle()
                 if (!queueSheetShown) QueueUndoOffer(snackbar)
             }
         }

@@ -806,8 +806,11 @@ says how many of the listed songs were found. A picker dismissed or absent says 
 the removal keeps each row's place in the whole queue, and a snackbar offers *Undo*, which inserts
 the runs at those places (`insert_in_queue`), several coming back whole. It lapses, saying so, once a
 row left behind is gone or another zone is shown, and is not offered where a removed row is no song
-of the catalog (a served or streamed one). The queue sheet covers the shell's snackbar host, so while
-it stands it shows the offer on a host of its own (`QueueUndoOffer`, `queueSheetOpen`). A removal by
+of the catalog (a served or streamed one). The queue sheet covers the shell's snackbar host and
+notice, so while it stands it shows the offer and `StatusNotice` stacked at its bottom above the
+navigation bar (`QueueSheetBody`, `QueueUndoOffer`, `queueSheetOpen`), padding the list's end by
+the overlay's height so the last row scrolls clear while the shell suppresses its own notice so
+TalkBack reads it once. A removal by
 an outside controller offers none (`QueueUndoTest`).
 
 **Songs are multi-selected from every list of songs** with one helper, `Selection<K>` (`Selection.kt`):

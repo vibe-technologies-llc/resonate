@@ -48,6 +48,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -56,8 +57,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.delay
@@ -81,6 +85,7 @@ import org.resonate.android.ui.components.SelectionRemoval
 import org.resonate.android.ui.components.SheetRow
 import org.resonate.android.ui.components.SheetTitle
 import org.resonate.android.ui.components.SongSelectionBar
+import org.resonate.android.ui.components.StatusNotice
 import org.resonate.android.ui.components.TrackRow
 import org.resonate.android.ui.components.rememberReorder
 import org.resonate.android.ui.components.rememberSelection
@@ -153,22 +158,50 @@ fun QueueSheet(model: PlayerViewModel, onDismiss: () -> Unit) {
                 }
             }
         }
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = state) {
+        QueueSheetBody(
+            queue = queue,
+            presses = presses,
+            mixIntoQueue = { MixIntoQueueButton() },
+            servedDownload = { ExploreDownloadButton(it.uri) },
+        )
+    }
+}
+
+@Composable
+fun QueueSheetBody(
+    queue: QueueView,
+    presses: QueuePresses,
+    modifier: Modifier = Modifier,
+    mixIntoQueue: @Composable () -> Unit = {},
+    servedDownload: @Composable (Track) -> Unit = {},
+) {
     val library = LocalResonate.current.library
     DisposableEffect(library) {
         library.queueSheetOpen.value = true
         onDispose { library.queueSheetOpen.value = false }
     }
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = state) {
-        Box {
-            QueueContent(
-                queue = queue,
-                presses = presses,
-                mixIntoQueue = { MixIntoQueueButton() },
-                servedDownload = { ExploreDownloadButton(it.uri) },
-            )
-            val snackbar = remember { SnackbarHostState() }
-            QueueUndoOffer(snackbar)
-            SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).navigationBarsPadding())
+    var overlayHeight by remember { mutableIntStateOf(0) }
+    val bottomPadding = with(LocalDensity.current) { overlayHeight.toDp() }
+    val snackbar = remember { SnackbarHostState() }
+    QueueUndoOffer(snackbar)
+    Box(modifier) {
+        QueueContent(
+            queue = queue,
+            presses = presses,
+            mixIntoQueue = mixIntoQueue,
+            servedDownload = servedDownload,
+            bottomPadding = bottomPadding,
+        )
+        Column(
+            modifier =
+                Modifier.align(Alignment.BottomCenter)
+                    .navigationBarsPadding()
+                    .padding(bottom = 8.dp)
+                    .onSizeChanged { overlayHeight = it.height }
+        ) {
+            SnackbarHost(snackbar)
+            StatusNotice()
         }
     }
 }
@@ -180,6 +213,7 @@ fun QueueContent(
     modifier: Modifier = Modifier,
     mixIntoQueue: @Composable () -> Unit = {},
     servedDownload: @Composable (Track) -> Unit = {},
+    bottomPadding: Dp = 0.dp,
 ) {
     val sheets = LocalSheets.current
     var devicesOpen by rememberSaveable { mutableStateOf(false) }
@@ -343,7 +377,7 @@ fun QueueContent(
                         }
                     }
                 }
-                item("end") { Spacer(Modifier.height(24.dp)) }
+                item("end") { Spacer(Modifier.height(24.dp + bottomPadding)) }
             }
         }
     }

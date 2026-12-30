@@ -3,13 +3,16 @@ package org.resonate.android
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
@@ -26,10 +29,12 @@ import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.After
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -40,9 +45,13 @@ import org.resonate.android.lab.NowPlayingOnStage
 import org.resonate.android.lab.Staged
 import org.resonate.android.lab.Unpressed
 import org.resonate.android.ui.LocalResonate
+import org.resonate.android.ui.components.LocalSheets
+import org.resonate.android.ui.components.Sheets
 import org.resonate.android.ui.components.StatusNotice
 import org.resonate.android.ui.player.NowPlayingState
 import org.resonate.android.ui.player.PlayerActions
+import org.resonate.android.ui.player.QueueSheetBody
+import org.resonate.android.ui.player.QueueView
 
 @RunWith(AndroidJUnit4::class)
 class PlayerPresentationTest {
@@ -85,6 +94,46 @@ class PlayerPresentationTest {
         }
         rule.onNodeWithContentDescription("Dismiss").performClick()
         rule.onNodeWithText(DEVICE_NOTICE).assertDoesNotExist()
+    }
+
+    @Test
+    fun aStatusSetWhileTheQueueSheetIsUpShowsInTheSheetAndGoesWhenDismissed() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val scene = LabScene.read(context, "long-titles")
+        val queue = requireNotNull(scene.queue)
+        val view =
+            QueueView(
+                history = emptyList(),
+                current = queue.current,
+                upNext = queue.tracks.drop(1),
+                handoffs = emptyList(),
+                first = 0,
+                total = queue.tracks.size,
+            )
+        val lapsed = context.getString(R.string.queue_undo_lapsed)
+        rule.setContent {
+            CompositionLocalProvider(
+                LocalResonate provides resonate,
+                LocalSheets provides remember { Sheets(SnackbarHostState()) },
+            ) {
+                MaterialTheme {
+                    val queueSheetShown by resonate.library.queueSheetOpen.collectAsStateWithLifecycle()
+                    Box(Modifier.fillMaxSize()) {
+                        if (!queueSheetShown) StatusNotice()
+                        QueueSheetBody(queue = view, presses = Unpressed, modifier = Modifier.fillMaxSize())
+                    }
+                }
+            }
+        }
+        rule.waitForIdle()
+        assertTrue(resonate.library.queueSheetOpen.value)
+        resonate.library.notice(R.string.queue_undo_lapsed)
+        rule.waitForIdle()
+        rule.onNodeWithText(lapsed).assertIsDisplayed()
+        rule.onNodeWithContentDescription("Dismiss").performClick()
+        rule.waitForIdle()
+        rule.onNodeWithText(lapsed).assertDoesNotExist()
+        assertNull(resonate.library.status.value)
     }
 
     @Test
