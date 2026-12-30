@@ -1225,7 +1225,8 @@
 "search.scope.songs" = "Songs";
 "search.scope.top" = "Top";
 "search.see-all.spoken" = "See all %@";
-"search.showing-best" = "Top %lld shown. Add a word to narrow it.";
+"search.show-more" = "Show more";
+"search.show-more.pending" = "Reading more songs";
 "search.title" = "Search";
 "selection.all" = "Select all";
 "selection.more" = "More actions";

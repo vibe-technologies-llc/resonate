@@ -1684,6 +1684,13 @@ wants read again and the download queue told) and *Dismiss* as buttons and in it
   so a heart tapped on a result moved it up under the finger; an answer to the same text holding the
   same songs keeps the order shown with the rows read, and only one whose songs differ is shown in
   its own order.
+- **A long search is paged** (`SearchModel.moreSongs`): the Songs results end on *Showing N of M*
+  and *Show more* while the answer holds fewer songs than matched (`hasMoreSongs`), which reads the
+  next 500 through `search_tracks` from the count shown and appends each song once by id, as
+  Android's button does. One page is read at a time, a page for words since changed (or for a
+  refresh since asked) is dropped, the next search waits for it, and a refresh of the same words
+  reads again as many songs as were shown, so a heart on the 700th keeps it listed and in place
+  (`LongSearchTests`).
 - **A shared playlist's or a party's link in either search field is offered, never searched for**
   (`SearchModel.invitation`, the boundary's `invitation_kind`, which the desktop's and the phones'
   joining reads): `InvitationFound` says what it joins with *Join*, which calls `Together.arrive` and
@@ -1787,7 +1794,7 @@ wants read again and the download queue told) and *Dismiss* as buttons and in it
   or the last deleted swapped the shelf for its results, and the field came back unfocused with the
   keyboard down. The Songs shelf likewise holds one band over both lists (`LibraryBand`),
   and while a search is asked the band is the field, so *Select songs* is not offered. The Songs results' count is a
-  `SectionTitle` row with its separators hidden, and *Showing the best N*
+  `SectionTitle` row with its separators hidden, and *Showing N of M* with *Show more*
   a row beneath them, never a `Section` header and footer: the plain list drew that header centred
   under an indented line of its own. The Search tab dismisses the keyboard interactively on a drag and the Library tab
   dismisses it immediately. Choosing a result (a song played, an album or artist opened) drops the field's focus first

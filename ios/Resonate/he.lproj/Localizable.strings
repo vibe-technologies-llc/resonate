@@ -1225,7 +1225,8 @@
 "search.scope.songs" = "שירים";
 "search.scope.top" = "המובילים";
 "search.see-all.spoken" = "הצגת הכול: %@";
-"search.showing-best" = "מוצגות %lld התוצאות המובילות. אפשר להוסיף מילה כדי לצמצם.";
+"search.show-more" = "הצגת עוד";
+"search.show-more.pending" = "קריאת שירים נוספים";
 "search.title" = "חיפוש";
 "selection.all" = "בחירת הכול";
 "selection.more" = "פעולות נוספות";

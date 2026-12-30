@@ -33,19 +33,23 @@ public final class SearchModel {
     public private(set) var found = SearchModel.nothing
     public private(set) var answered = ""
     public private(set) var asking = false
+    public private(set) var loadingMore = false
     public private(set) var recents: [String] = []
 
     @ObservationIgnored private let answering: @Sendable (String) async throws -> LibrarySearch
+    @ObservationIgnored private let paging: @Sendable (String, UInt32, UInt32) async throws -> [Track]
     @ObservationIgnored private let reporting: @MainActor (any Swift.Error) -> Void
     @ObservationIgnored private let settle: Duration
     @ObservationIgnored private let ignoringLinks: Bool
     @ObservationIgnored private let remembered: UserDefaults?
     @ObservationIgnored private var pending: Task<Void, Never>?
     @ObservationIgnored private var running: Task<LibrarySearch, any Swift.Error>?
+    @ObservationIgnored private var paged: Task<Void, Never>?
     @ObservationIgnored private var generation = 0
 
     public init(
         answering asking: @escaping @Sendable (String) async throws -> LibrarySearch,
+        paging: @escaping @Sendable (String, UInt32, UInt32) async throws -> [Track],
         reporting: @escaping @MainActor (any Swift.Error) -> Void,
         remembering: Bool,
         ignoringLinks: Bool = false,
@@ -53,6 +57,7 @@ public final class SearchModel {
         settle: Duration = SearchModel.settle
     ) {
         self.answering = asking
+        self.paging = paging
         self.reporting = reporting
         self.settle = settle
         self.ignoringLinks = ignoringLinks
@@ -68,6 +73,54 @@ public final class SearchModel {
     public var hasAnswer: Bool { !answered.isEmpty }
     public var matchedNothing: Bool { hasAnswer && found.trackCount == 0 }
     public var invitation: InvitationKind? { invitationKind(text: query) }
+    public var hasMoreSongs: Bool { hasAnswer && found.tracks.count < Int(found.trackCount) }
+
+    public func moreSongs() {
+        guard hasMoreSongs, answered == query, !asking, !loadingMore else { return }
+        loadingMore = true
+        let asked = generation
+        let query = query
+        let from = found.tracks.count
+        paged = Task { [weak self, paging] in
+            do {
+                let page = try await paging(query, UInt32(from), Self.mostSongs)
+                guard let self, asked == generation else { return }
+                append(page, after: from)
+            } catch {
+                guard let self, asked == generation else { return }
+                reporting(error)
+            }
+            self?.loadingMore = false
+        }
+    }
+
+    private func append(_ page: [Track], after from: Int) {
+        guard found.tracks.count == from else { return }
+        found.tracks = Self.joined(found.tracks, page)
+    }
+
+    private nonisolated static func joined(_ shown: [Track], _ page: [Track]) -> [Track] {
+        var held = Set(shown.map(\.id))
+        return shown + page.filter { held.insert($0.id).inserted }
+    }
+
+    private nonisolated static func extended(
+        _ answer: LibrarySearch,
+        to wanted: Int,
+        of query: String,
+        by paging: @Sendable (String, UInt32, UInt32) async throws -> [Track]
+    ) async throws -> LibrarySearch {
+        var extended = answer
+        while extended.tracks.count < min(wanted, Int(extended.trackCount)) {
+            try Task.checkCancellation()
+            let limit = min(Int(mostSongs), wanted - extended.tracks.count)
+            let page = try await paging(query, UInt32(extended.tracks.count), UInt32(limit))
+            let grown = joined(extended.tracks, page)
+            if grown.count == extended.tracks.count { break }
+            extended.tracks = grown
+        }
+        return extended
+    }
 
     @concurrent
     private static func changed(_ answer: LibrarySearch, from shown: LibrarySearch) async -> LibrarySearch? {
@@ -118,6 +171,8 @@ public final class SearchModel {
         generation += 1
         pending?.cancel()
         running?.cancel()
+        paged?.cancel()
+        loadingMore = false
         let asked = generation
         let query = query
 
@@ -139,11 +194,13 @@ public final class SearchModel {
             }
             guard let self else { return }
             if let running { _ = await running.result }
+            if let paged { await paged.value }
             guard asked == generation else { return }
 
-            let lookup = Task { [weak self, answering] in
+            let wanted = answered == query ? found.tracks.count : 0
+            let lookup = Task { [weak self, answering, paging] in
                 defer { self?.running = nil }
-                return try await answering(query)
+                return try await Self.extended(try await answering(query), to: wanted, of: query, by: paging)
             }
             running = lookup
 

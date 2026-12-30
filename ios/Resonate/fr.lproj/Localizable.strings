@@ -1225,7 +1225,8 @@
 "search.scope.songs" = "Morceaux";
 "search.scope.top" = "Meilleurs résultats";
 "search.see-all.spoken" = "Tout voir : %@";
-"search.showing-best" = "%lld meilleurs résultats affichés. Ajoutez un mot pour affiner.";
+"search.show-more" = "Afficher plus";
+"search.show-more.pending" = "Lecture d’autres morceaux";
 "search.title" = "Rechercher";
 "selection.all" = "Tout sélectionner";
 "selection.more" = "Autres actions";

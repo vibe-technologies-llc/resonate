@@ -103,11 +103,8 @@ struct SearchResults: View, Equatable {
         ForEach(found.tracks, id: \.id) { track in
             songRow(track, among: found.tracks, query)
         }
-        if found.trackCount > found.tracks.count {
-            Text(said("search.showing-best", found.tracks.count))
-                .font(.footnote)
-                .foregroundStyle(Color.quiet)
-                .listRowSeparator(.hidden)
+        if search.hasMoreSongs {
+            MoreSongs(search: search)
         }
     }
 
@@ -175,6 +172,29 @@ struct SearchResults: View, Equatable {
     private func picked() {
         chosen()
         search.remember()
+    }
+}
+
+private struct MoreSongs: View {
+    let search: SearchModel
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(said("search.showing-songs", search.found.tracks.count, Int(search.found.trackCount)))
+                .font(.footnote)
+                .foregroundStyle(Color.quiet)
+            if search.loadingMore {
+                ProgressView()
+                    .frame(minHeight: 44)
+                    .accessibilityLabel("search.show-more.pending")
+            } else {
+                Button { search.moreSongs() } label: {
+                    Text("search.show-more").touchTarget()
+                }
+                .buttonStyle(.borderless)
+            }
+        }
+        .listRowSeparator(.hidden)
     }
 }
 

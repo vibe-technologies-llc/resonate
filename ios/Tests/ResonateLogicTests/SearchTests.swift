@@ -68,7 +68,8 @@ func eventually(_ condition: @MainActor () async -> Bool) async {
     func model(
         remembering: Bool = true,
         ignoringLinks: Bool = false,
-        answering: (@Sendable (String) async throws -> LibrarySearch)? = nil
+        answering: (@Sendable (String) async throws -> LibrarySearch)? = nil,
+        paging: (@Sendable (String, UInt32, UInt32) async throws -> [Track])? = nil
     ) -> SearchModel {
         let asked = asked
         return SearchModel(
@@ -76,6 +77,7 @@ func eventually(_ condition: @MainActor () async -> Bool) async {
                 await asked.note(query)
                 return found(title: query)
             },
+            paging: paging ?? { _, _, _ in [] },
             reporting: { [reported] failure in reported.note(failure) },
             remembering: remembering,
             ignoringLinks: ignoringLinks,
@@ -373,6 +375,134 @@ func eventually(_ condition: @MainActor () async -> Bool) async {
     }
 }
 
+actor LongLibrary {
+    private(set) var ids: [UInt64]
+    private(set) var pages: [[UInt32]] = []
+
+    init(_ count: UInt64) { ids = Array(1...count) }
+
+    func first() -> LibrarySearch {
+        LibrarySearch(
+            tracks: ids.prefix(Int(SearchModel.mostSongs)).map { track($0) },
+            trackCount: UInt32(ids.count),
+            albums: [],
+            artists: [],
+            reads: [],
+            didYouMean: nil,
+            completions: []
+        )
+    }
+
+    func page(_ offset: UInt32, _ limit: UInt32) -> [Track] {
+        pages.append([offset, limit])
+        return ids.dropFirst(Int(offset)).prefix(Int(limit)).map { track($0) }
+    }
+
+    func rerank() { ids.reverse() }
+}
+
+@MainActor @Suite struct LongSearchTests {
+    let history = Defaults()
+    let reported = Reported()
+
+    func model(
+        _ library: LongLibrary,
+        paging: (@Sendable (String, UInt32, UInt32) async throws -> [Track])? = nil
+    ) -> SearchModel {
+        SearchModel(
+            answering: { _ in await library.first() },
+            paging: paging ?? { _, offset, limit in await library.page(offset, limit) },
+            reporting: { [reported] failure in reported.note(failure) },
+            remembering: false,
+            historySuite: history.name,
+            settle: .milliseconds(20)
+        )
+    }
+
+    func searched(_ search: SearchModel) async {
+        search.text = "song"
+        await eventually { search.hasAnswer && !search.asking }
+    }
+
+    @Test func theRestOfALongSearchIsPagedInAfterWhatIsShownUntilEverySongIsThere() async {
+        let library = LongLibrary(1_200)
+        let search = model(library)
+        await searched(search)
+        #expect(search.found.tracks.count == 500)
+        #expect(search.hasMoreSongs)
+
+        search.moreSongs()
+        #expect(search.loadingMore)
+        await eventually { !search.loadingMore }
+        search.moreSongs()
+        await eventually { !search.loadingMore }
+
+        #expect(search.found.tracks.map(\.id) == Array(1...1_200))
+        #expect(search.found.trackCount == 1_200)
+        #expect(!search.hasMoreSongs)
+        #expect(await library.pages == [[500, 500], [1_000, 500]])
+    }
+
+    @Test func pressingAgainWhileAPageIsReadAsksForItOnce() async {
+        let library = LongLibrary(1_200)
+        let search = model(library)
+        await searched(search)
+
+        search.moreSongs()
+        search.moreSongs()
+        await eventually { !search.loadingMore }
+
+        #expect(await library.pages == [[500, 500]])
+    }
+
+    @Test func aPageForWordsSinceChangedIsDropped() async {
+        let library = LongLibrary(1_200)
+        let held = HeldSearch()
+        let search = model(library) { _, offset, limit in
+            await held.wait()
+            return await library.page(offset, limit)
+        }
+        await searched(search)
+        search.moreSongs()
+        await eventually { await held.isWaiting }
+
+        search.text = "other"
+        #expect(!search.loadingMore)
+        await held.release()
+        await eventually { search.answered == "other" }
+
+        #expect(search.found.tracks.count == 500)
+    }
+
+    @Test func aRefreshAfterPagingKeepsAsManySongsShownInTheirOrder() async {
+        let library = LongLibrary(900)
+        let search = model(library)
+        await searched(search)
+        search.moreSongs()
+        await eventually { !search.loadingMore }
+
+        await library.rerank()
+        search.refresh()
+        await eventually { !search.asking }
+
+        #expect(search.found.tracks.map(\.id) == Array(1...900))
+        #expect(await library.pages.last == [500, 400])
+    }
+
+    @Test func aPageThatCannotBeReadIsReportedAndCanBeAskedForAgain() async {
+        let library = LongLibrary(900)
+        let search = model(library) { _, _, _ in throw Refusal() }
+        await searched(search)
+
+        search.moreSongs()
+        await eventually { !search.loadingMore }
+
+        #expect(reported.count == 1)
+        #expect(search.found.tracks.count == 500)
+        #expect(search.hasMoreSongs)
+    }
+}
+
 @MainActor @Suite struct SearchedInvitationTests {
     nonisolated static let links = [
         "resonate://shared/E-ABCDE-12345",
@@ -390,6 +520,7 @@ func eventually(_ condition: @MainActor () async -> Bool) async {
                 await asked.note(query)
                 return found()
             },
+            paging: { _, _, _ in [] },
             reporting: { _ in },
             remembering: true,
             historySuite: history.name,
@@ -411,6 +542,7 @@ func eventually(_ condition: @MainActor () async -> Bool) async {
         let history = Defaults()
         let search = SearchModel(
             answering: { _ in found() },
+            paging: { _, _, _ in [] },
             reporting: { _ in },
             remembering: false,
             historySuite: history.name
@@ -426,6 +558,10 @@ func eventually(_ condition: @MainActor () async -> Bool) async {
         #expect(TogetherWords.foundInSearch(.party) == "Join this listening party")
         #expect(TogetherWords.foundInSearch(.playlist) == "Join this shared playlist")
         #expect(TogetherWords.foundInSearchSays == "This is a Resonate invitation, not something to search for.")
+    }
+
+    @Test func theCountOfAPagedSearchIsSaidByItsTotal() {
+        #expect(said("search.showing-songs", 500, 1_200).hasSuffix("songs."))
     }
 }
 

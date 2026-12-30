@@ -62,6 +62,11 @@ extension SearchModel {
                 try Task.checkCancellation()
                 return try await Work.onScreen { try native.searchLibrary(text: query, limit: SearchModel.mostSongs) }
             },
+            paging: { [unowned library] query, offset, limit in
+                let native = try await library.player()
+                try Task.checkCancellation()
+                return try await Work.onScreen { try native.searchTracks(text: query, offset: offset, limit: limit) }
+            },
             reporting: { [unowned library] error in library.report(error) },
             remembering: remembering,
             ignoringLinks: ignoringLinks
