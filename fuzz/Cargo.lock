@@ -2102,9 +2102,9 @@ dependencies = [
 
 [[package]]
 name = "mibz2"
-version = "0.5.40"
+version = "0.5.41"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "dc434f45a0c8e64b6f99356248d7da240358fe77edd101785335f5e4156372a6"
+checksum = "ae95289e6f69fc7f37b9967cc5ee0c27f88deba77da5014c7732b15ad8a30104"
 
 [[package]]
 name = "minimal-lexical"
@@ -3677,9 +3677,9 @@ dependencies = [
 
 [[package]]
 name = "serde_json"
-version = "1.0.157"
+version = "1.0.158"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "debc07d7854b58dfc9e9b75c1ed833dbc8fa7e5a1458fc0c7e33d217567eb9cc"
+checksum = "32677bed4724cf5acfc0a6e253be59bdf934239bd35e0e5f7c67966db69bf39a"
 dependencies = [
  "foldhash",
  "indexmap",
