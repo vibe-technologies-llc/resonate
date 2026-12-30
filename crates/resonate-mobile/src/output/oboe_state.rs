@@ -172,7 +172,13 @@ impl Routing {
         self.usable(self.requested()).way_for(spec, self.follows())
     }
 
-    pub(crate) fn exclusive_refused(&self) {
+    pub(crate) fn exclusive_refused(&self, claim: &Claim) {
+        let standing = claim.standing.lock();
+
+        if *standing == Standing::Abandoned {
+            return;
+        }
+
         self.offers.lock().exclusive = None;
         self.announced();
     }
@@ -493,12 +499,30 @@ mod tests {
 
         let _ = announced(&routing);
 
-        routing.exclusive_refused();
+        routing.exclusive_refused(&routing.claim());
 
         assert_eq!(announced(&routing), 1);
         assert_eq!(routing.offered(probe), vec![MIXED]);
         assert_eq!(probes.get(), 1);
         assert_eq!(routing.way_for(NATIVE), Way::Mixed);
+    }
+
+    #[test]
+    fn an_opening_abandoned_before_it_is_refused_exclusive_leaves_the_next_ones_offer() {
+        let routing = Routing::new();
+        let late = routing.claim();
+
+        routing.follow_song_rate(true);
+        routing.offered(|_| Some(NATIVE));
+
+        let _ = announced(&routing);
+
+        assert!(late.abandon());
+
+        routing.exclusive_refused(&late);
+
+        assert_eq!(announced(&routing), 0);
+        assert_eq!(routing.way_for(NATIVE), Way::Exclusive);
     }
 
     struct Throwing;

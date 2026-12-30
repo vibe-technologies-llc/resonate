@@ -218,7 +218,7 @@ where
     let requested = routing.requested();
 
     if way == Way::Exclusive && !opens_as_asked::<T, C>(&Asked::of(way, requested), spec) {
-        routing.exclusive_refused();
+        routing.exclusive_refused(&claim);
         way = Way::Mixed;
     }
 

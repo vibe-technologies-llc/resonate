@@ -345,7 +345,8 @@ matching attributes, under the install-time `MODIFY_AUDIO_SETTINGS`) and then op
 mixed where Android declines; exclusive first opens a callback-less probe at exactly the spec (the
 callback owns the engine's source, so a refused open could not be retried) and opens for real only
 where it came back exclusive in that spec, else marks the route's exclusive offer refused (offered
-no longer, announced, not probed again) and opens mixed; mixed opens shared and lets Oboe convert
+no longer, announced, not probed again, and only while the open's `Claim` is not abandoned,
+`an_opening_abandoned_before_it_is_refused_exclusive_leaves_the_next_ones_offer`) and opens mixed; mixed opens shared and lets Oboe convert
 (`SampleRateConversionQuality::Best`), and gives back any bit-perfect preference
 (`clearPreferredMixerAttributes`), as the stream that held it closes (`Routing::closed`, only for the
 stream still current, so a late close of an earlier stream leaves the next one's preference), as
