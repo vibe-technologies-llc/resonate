@@ -10,13 +10,6 @@ ordering are in [ROADMAP.md](ROADMAP.md).
 - [S · 0.27.1] A seek into a 48 kHz link of a chained Ogg file that opens at 44.1 kHz lands 1 or 2
   frames off, positions being counted on the first link's rate
 
-## Window
-
-- [S · 0.27.0] Songs added to the queue can be lost to another press: an album's or artist's *Add to
-  queue* waits through `gathers` (`plays_everything_in_each`), so a later play or add drops it before
-  it is read, and a playlist added while an earlier *Play* is still being read is replaced when that
-  *Play* lands. A song pressed in a listing at hand is likewise overtaken by an older *Play*
-
 ## Later: Equaliser
 
 - [M] *Fit the preamp* can leave the preamp at unity when a long correction tail raises a peak
