@@ -3,11 +3,6 @@
 Gaps: what is not built, a limit by design, an unsupported format or a behaviour the listener cannot
 reach. Format and ordering are in [ROADMAP.md](ROADMAP.md).
 
-## Library
-
-- [S · 0.28.0] The phones answer `composer:`, `label:` and `catalogue:` in search with nothing: their
-  catalog keeps a song's composer and label for filing alone, and no catalogue number
-
 ## Later: Sources and providers
 
 - [M] Nothing downloads through TorBox yet: `resonate-torbox` adds, follows, fetches and deletes
