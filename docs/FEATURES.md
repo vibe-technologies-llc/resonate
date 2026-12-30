@@ -5,17 +5,10 @@ reach. Format and ordering are in [ROADMAP.md](ROADMAP.md).
 
 ## Phones
 
-- [M · 0.27.0] Android neither imports nor exports a playlist file, though the boundary has
-  `import_playlist_file` and `export_playlist` and iOS offers both
-- [S · 0.27.0] Android offers no undo for a song removed from the queue; iOS puts it back through
-  `insertInQueue`
 - [S · 0.27.0] iOS search does not know an invitation: a shared playlist's or a party's link is
   searched for or opened as a music link, where Android and the desktop offer to join
 - [S · 0.27.0] iOS shows the first 500 songs a library search finds and has no way to the rest,
   which `searchTracks` pages
-- [S · 0.27.0] Android draws an artist by a song's cover in lists, shelves and search, and shows the
-  fetched portrait on the artist's page alone
-- [S · 0.27.0] Android's online search results show icons where iOS shows covers (`onlineCover`)
 
 ## Playback and sound
 

@@ -10,6 +10,11 @@ ordering are in [ROADMAP.md](ROADMAP.md).
 - [S · 0.27.1] A seek into a 48 kHz link of a chained Ogg file that opens at 44.1 kHz lands 1 or 2
   frames off, positions being counted on the first link's rate
 
+## Phones
+
+- [S · 0.27.1] Android's word that the queue has changed too much for an undo is hidden while the
+  queue sheet is open: `notice` draws in the shell's banner, which the sheet covers
+
 ## Later: Equaliser
 
 - [M] *Fit the preamp* can leave the preamp at unity when a long correction tail raises a peak
