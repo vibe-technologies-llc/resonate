@@ -696,6 +696,7 @@ impl Server {
             host_token: host_digest.as_ref(),
             member,
             seat: seat_digest.as_ref(),
+            from: admitted.source(),
         };
         let limits = RoomLimits {
             rooms: self.limits.rooms,

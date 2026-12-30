@@ -10,10 +10,14 @@ use parking_lot::Mutex;
 use resonate_sync::{DeviceId, SpaceId, wire::Refusal};
 use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender, unbounded_channel};
 
-use crate::hub::{RELAY_BACKLOG_BYTES_AT_MOST, relayed_weight};
+use crate::{
+    guard::Source,
+    hub::{RELAY_BACKLOG_BYTES_AT_MOST, relayed_weight},
+};
 
 pub const ROOM_BACKLOG_BYTES_AT_MOST: usize = 1024 * 1024;
 pub const SEATS_BOUND_AT_MOST: usize = 1024;
+pub const SEATS_BOUND_FROM_ONE_ADDRESS_AT_MOST: usize = 128;
 const TURNED_OUT_AT_MOST: usize = 1024;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -35,6 +39,12 @@ struct Member {
     opened_toward: BTreeSet<DeviceId>,
 }
 
+#[derive(Clone, Copy)]
+struct BoundSeat {
+    token: [u8; 32],
+    from: Source,
+}
+
 struct Room {
     token: [u8; 32],
     host_token: [u8; 32],
@@ -42,8 +52,16 @@ struct Room {
     host_session: Option<u64>,
     host_away: Option<Absence>,
     members: BTreeMap<DeviceId, Member>,
-    seats: BTreeMap<DeviceId, [u8; 32]>,
+    seats: BTreeMap<DeviceId, BoundSeat>,
     turned_out: BTreeSet<DeviceId>,
+}
+
+impl Room {
+    fn may_bind_no_more_from(&self, from: Source) -> bool {
+        self.seats.len() >= SEATS_BOUND_AT_MOST
+            || self.seats.values().filter(|seat| seat.from == from).count()
+                >= SEATS_BOUND_FROM_ONE_ADDRESS_AT_MOST
+    }
 }
 
 #[derive(Default)]
@@ -72,6 +90,7 @@ pub struct Asked<'a> {
     pub host_token: Option<&'a [u8; 32]>,
     pub member: DeviceId,
     pub seat: Option<&'a [u8; 32]>,
+    pub from: Source,
 }
 
 #[derive(Debug)]
@@ -150,14 +169,14 @@ impl Rooms {
 
         if !hosting {
             match (room.seats.get(&asked.member), asked.seat) {
-                (Some(bound), Some(given)) if bound == given => {}
+                (Some(bound), Some(given)) if bound.token == *given => {}
                 (Some(_), _) => return Err(Refusal::Token.into()),
 
                 (None, _) if room.members.contains_key(&asked.member) => {
                     return Err(Refusal::Busy.into());
                 }
 
-                (None, Some(_)) if room.seats.len() >= SEATS_BOUND_AT_MOST => {
+                (None, Some(_)) if room.may_bind_no_more_from(asked.from) => {
                     return Err(Refusal::Busy.into());
                 }
 
@@ -174,7 +193,10 @@ impl Rooms {
         }
 
         if let (false, Some(seat)) = (hosting, asked.seat) {
-            room.seats.insert(asked.member, *seat);
+            room.seats.entry(asked.member).or_insert(BoundSeat {
+                token: *seat,
+                from: asked.from,
+            });
         }
 
         let (notices, received) = unbounded_channel();
@@ -471,6 +493,8 @@ fn told(member: &Member, from: DeviceId, sealed: &[u8]) {
 
 #[cfg(test)]
 mod tests {
+    use std::net::IpAddr;
+
     use super::*;
 
     const ROOM: SpaceId = SpaceId([1; 16]);
@@ -484,6 +508,10 @@ mod tests {
         members: 3,
     };
 
+    fn from(last: u8) -> Source {
+        Source::of(IpAddr::from([203, 0, 113, last]))
+    }
+
     fn host(rooms: &Rooms) -> JoinedRoom {
         rooms
             .join(
@@ -493,6 +521,7 @@ mod tests {
                     host_token: Some(&HOST_TOKEN),
                     member: HOST,
                     seat: None,
+                    from: from(1),
                 },
                 &LIMITS,
                 || true,
@@ -516,6 +545,7 @@ mod tests {
                 host_token: None,
                 member,
                 seat,
+                from: from(1),
             },
             &LIMITS,
             || true,
@@ -539,6 +569,7 @@ mod tests {
                 host_token: None,
                 member: GUEST,
                 seat: None,
+                from: from(1),
             },
             &LIMITS,
             || true,
@@ -562,6 +593,7 @@ mod tests {
                 host_token: Some(&TOKEN),
                 member: GUEST,
                 seat: None,
+                from: from(1),
             },
             &LIMITS,
             || true,
@@ -677,46 +709,81 @@ mod tests {
         assert_eq!(hosting.notices.try_recv(), Ok(RoomNotice::Left(GUEST)));
     }
 
+    fn a_seat_bound_from(rooms: &Rooms, index: usize, address: Source) -> Result<(), NotLetIn> {
+        let mut member = [0; 16];
+
+        member[..8].copy_from_slice(&u64::try_from(index + 1).expect("small").to_be_bytes());
+        member[15] = 9;
+
+        let joined = rooms.join(
+            &Asked {
+                room: ROOM,
+                token: &TOKEN,
+                host_token: None,
+                member: DeviceId(member),
+                seat: Some(&[12; 32]),
+                from: address,
+            },
+            &LIMITS,
+            || true,
+        )?;
+
+        rooms.leave(ROOM, DeviceId(member), joined.session);
+        Ok(())
+    }
+
     #[test]
     fn a_room_binds_only_so_many_places() {
         let rooms = Rooms::default();
         let _hosting = host(&rooms);
-        let big = RoomLimits {
-            rooms: 2,
-            members: 3,
-        };
-
-        let join = |index: u32| {
-            let mut member = [0; 16];
-
-            member[..4].copy_from_slice(&index.to_be_bytes());
-
-            let joined = rooms.join(
-                &Asked {
-                    room: ROOM,
-                    token: &TOKEN,
-                    host_token: None,
-                    member: DeviceId(member),
-                    seat: Some(&[12; 32]),
-                },
-                &big,
-                || true,
-            );
-
-            if let Ok(joined) = &joined {
-                rooms.leave(ROOM, DeviceId(member), joined.session);
-            }
-            joined.map(|_| ())
-        };
 
         for index in 0..SEATS_BOUND_AT_MOST {
-            join(u32::try_from(index).expect("a small number")).expect("a place is bound");
+            let address =
+                u8::try_from(index / SEATS_BOUND_FROM_ONE_ADDRESS_AT_MOST).expect("a small number");
+
+            a_seat_bound_from(&rooms, index, from(address)).expect("a place is bound");
         }
 
         assert!(matches!(
-            join(u32::MAX),
+            a_seat_bound_from(&rooms, SEATS_BOUND_AT_MOST, from(200)),
             Err(NotLetIn::Refused(Refusal::Busy))
         ));
+    }
+
+    #[test]
+    fn one_address_binds_only_its_share_of_a_rooms_places_and_keeps_those_it_holds() {
+        let rooms = Rooms::default();
+        let _hosting = host(&rooms);
+
+        for index in 0..SEATS_BOUND_FROM_ONE_ADDRESS_AT_MOST {
+            a_seat_bound_from(&rooms, index, from(1)).expect("a place is bound");
+        }
+
+        let past_its_share =
+            a_seat_bound_from(&rooms, SEATS_BOUND_FROM_ONE_ADDRESS_AT_MOST, from(1));
+        let coming_back = a_seat_bound_from(&rooms, 0, from(1));
+        let another_address =
+            a_seat_bound_from(&rooms, SEATS_BOUND_FROM_ONE_ADDRESS_AT_MOST, from(2));
+        let host_back = rooms.join(
+            &Asked {
+                room: ROOM,
+                token: &TOKEN,
+                host_token: Some(&HOST_TOKEN),
+                member: HOST,
+                seat: Some(&[13; 32]),
+                from: from(1),
+            },
+            &LIMITS,
+            || true,
+        );
+
+        assert!(matches!(
+            past_its_share,
+            Err(NotLetIn::Refused(Refusal::Busy))
+        ));
+        assert!(coming_back.is_ok());
+        assert!(another_address.is_ok());
+        assert!(host_back.is_ok());
     }
 
     #[test]
@@ -820,6 +887,7 @@ mod tests {
             host_token,
             member,
             seat: None,
+            from: from(1),
         };
 
         let stranger_first = rooms.join(&knocking(GUEST, Some(&TOKEN)), &LIMITS, || true);
@@ -876,6 +944,7 @@ mod tests {
                 host_token: Some(&HOST_TOKEN),
                 member: HOST,
                 seat: None,
+                from: from(1),
             },
             &full,
             || true,

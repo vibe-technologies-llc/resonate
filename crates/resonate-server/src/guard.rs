@@ -44,7 +44,7 @@ impl Default for Allowance {
 }
 
 #[derive(Clone, Copy, Debug, Hash, PartialEq, Eq)]
-struct Source(IpAddr);
+pub struct Source(IpAddr);
 
 #[derive(Clone, Copy, Debug, Hash, PartialEq, Eq)]
 enum Width {
@@ -162,7 +162,7 @@ pub struct Admitted {
 }
 
 impl Source {
-    fn of(address: IpAddr) -> Self {
+    pub(crate) fn of(address: IpAddr) -> Self {
         match address.to_canonical() {
             IpAddr::V6(v6) => {
                 let mut octets = v6.octets();
@@ -486,6 +486,10 @@ impl Ledger {
 }
 
 impl Admitted {
+    pub(crate) const fn source(&self) -> Source {
+        self.source
+    }
+
     pub fn may_make_a_space(&self) -> bool {
         self.spending(Making::Space)
     }
