@@ -1640,7 +1640,7 @@ checksum = "d902046e6a28a1e4c3cab97258a0ce11e994903f01c2d97a9447a0b3df85f4f6"
 
 [[package]]
 name = "resonate-analysis"
-version = "0.27.0"
+version = "0.28.0"
 dependencies = [
  "ahash",
  "parking_lot 0.13.0",
@@ -1659,7 +1659,7 @@ dependencies = [
 
 [[package]]
 name = "resonate-apple"
-version = "0.27.0"
+version = "0.28.0"
 dependencies = [
  "block2",
  "dispatch2",
@@ -1679,7 +1679,7 @@ dependencies = [
 
 [[package]]
 name = "resonate-audio"
-version = "0.27.0"
+version = "0.28.0"
 dependencies = [
  "crossbeam-channel",
  "resonate-core",
@@ -1689,7 +1689,7 @@ dependencies = [
 
 [[package]]
 name = "resonate-codec"
-version = "0.27.0"
+version = "0.28.0"
 dependencies = [
  "ape-decoder",
  "fs4",
@@ -1712,7 +1712,7 @@ dependencies = [
 
 [[package]]
 name = "resonate-core"
-version = "0.27.0"
+version = "0.28.0"
 dependencies = [
  "bytemuck",
  "chardetng",
@@ -1730,7 +1730,7 @@ dependencies = [
 
 [[package]]
 name = "resonate-coreaudio"
-version = "0.27.0"
+version = "0.28.0"
 dependencies = [
  "crossbeam-channel",
  "parking_lot 0.13.0",
@@ -1744,7 +1744,7 @@ dependencies = [
 
 [[package]]
 name = "resonate-dsp"
-version = "0.27.0"
+version = "0.28.0"
 dependencies = [
  "parking_lot 0.13.0",
  "realfft",
@@ -1770,7 +1770,7 @@ dependencies = [
 
 [[package]]
 name = "resonate-engine"
-version = "0.27.0"
+version = "0.28.0"
 dependencies = [
  "ahash",
  "crossbeam-channel",
@@ -1792,7 +1792,7 @@ dependencies = [
 
 [[package]]
 name = "resonate-linux"
-version = "0.27.0"
+version = "0.28.0"
 dependencies = [
  "libc",
  "thiserror",
@@ -1800,7 +1800,7 @@ dependencies = [
 
 [[package]]
 name = "resonate-pipewire"
-version = "0.27.0"
+version = "0.28.0"
 dependencies = [
  "crossbeam-channel",
  "libspa",
@@ -1817,7 +1817,7 @@ dependencies = [
 
 [[package]]
 name = "resonate-wasapi"
-version = "0.27.0"
+version = "0.28.0"
 dependencies = [
  "crossbeam-channel",
  "parking_lot 0.13.0",
@@ -1832,7 +1832,7 @@ dependencies = [
 
 [[package]]
 name = "resonate-win32"
-version = "0.27.0"
+version = "0.28.0"
 dependencies = [
  "thiserror",
  "windows 0.101.0",
@@ -1841,7 +1841,7 @@ dependencies = [
 
 [[package]]
 name = "resonate-words"
-version = "0.27.0"
+version = "0.28.0"
 dependencies = [
  "fluent-bundle",
  "icu_calendar",
@@ -1856,7 +1856,7 @@ dependencies = [
 
 [[package]]
 name = "resonate-words-build"
-version = "0.27.0"
+version = "0.28.0"
 dependencies = [
  "fluent-syntax",
  "thiserror",
