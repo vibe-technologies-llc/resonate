@@ -27,6 +27,13 @@ impl Timeline {
         }
     }
 
+    pub(crate) fn opened_by(mut self, first: Timestamp, priming: Frames) -> Self {
+        self.music_at = first
+            .checked_add(Ticks::new(priming.get()))
+            .unwrap_or(first);
+        self
+    }
+
     pub fn is_sample_accurate(&self) -> bool {
         self.time_base == TimeBase::try_from_recip(self.rate.hz())
     }

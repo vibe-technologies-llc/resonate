@@ -466,6 +466,8 @@ struct Coded {
     linked: Option<Linked>,
     pending: usize,
     consumed: usize,
+    unheard: usize,
+    unplaced: bool,
     silent: bool,
     holes: Holes,
     sounded: bool,
@@ -485,6 +487,7 @@ impl Coded {
             match self.reader.next_packet() {
                 Ok(Some(packet)) if packet.track_id == self.track.0 => {
                     self.first_ts.get_or_insert(packet.pts);
+                    self.place_the_link(&packet);
                     return Ok(Some(packet));
                 }
 
@@ -517,13 +520,29 @@ impl Coded {
         self.params = params.clone();
         self.track = id;
         self.framing = None;
+        self.unheard = track
+            .delay
+            .map_or(0, |delay| usize::try_from(delay).unwrap_or(usize::MAX));
         self.linked = Some(Linked {
             index: self.link().saturating_add(1),
             timeline: Timeline::new(track.time_base, Timestamp::ZERO, spec.rate),
             rate: spec.rate,
         });
+        self.unplaced = true;
         tracing::debug!(%location, %spec, "a stream chained on to another; its decoder is made afresh");
         Ok(())
+    }
+
+    fn place_the_link(&mut self, first: &Packet) {
+        if !mem::take(&mut self.unplaced) {
+            return;
+        }
+
+        if let Some(linked) = &mut self.linked {
+            linked.timeline = linked
+                .timeline
+                .opened_by(first.pts, Frames(self.unheard as u64));
+        }
     }
 
     fn link(&self) -> usize {
@@ -544,6 +563,7 @@ impl Coded {
         self.track = id;
         self.framing = None;
         self.linked = None;
+        self.unplaced = false;
         self.ahead = None;
         Ok(())
     }
@@ -573,6 +593,13 @@ impl Coded {
 
         self.framing = Some(shape);
         Ok(())
+    }
+
+    fn priming_within(&mut self, trimmed: usize, frames: usize) -> usize {
+        let unheard = self.unheard.min(frames);
+
+        self.unheard -= unheard;
+        trimmed.max(unheard).min(frames)
     }
 
     fn warm_up(&mut self, location: &MediaLocation) -> Result<Option<Timestamp>> {
@@ -802,6 +829,8 @@ impl Decoder {
                         linked: None,
                         pending: 0,
                         consumed: 0,
+                        unheard: 0,
+                        unplaced: false,
                         silent: false,
                         holes: Holes::default(),
                         sounded: false,
@@ -1368,6 +1397,7 @@ impl Decoder {
                 coded.decoder.reset();
                 coded.pending = 0;
                 coded.consumed = 0;
+                coded.unheard = 0;
                 coded.silent = false;
                 coded.ahead = None;
             }
@@ -1521,7 +1551,7 @@ impl Decoder {
                     return Err(Error::from_symphonia(source, CodecOp::Decode, location));
                 }
             };
-            let lead = trims.lead.min(frames);
+            let lead = coded.priming_within(trims.lead, frames);
 
             frames = frames.saturating_sub(lead).saturating_sub(trims.tail);
 

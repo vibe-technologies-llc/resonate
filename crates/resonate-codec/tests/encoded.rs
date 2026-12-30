@@ -5968,45 +5968,6 @@ fn a_seek_into_a_later_link_of_a_chained_opus_hears_what_decoding_through_hears_
     );
 }
 
-const FROM_THE_HEAD_OF_A_LINK: [i64; 7] = [-100, 0, 1, 100, 312, 1_000, 2_880];
-
-#[test]
-fn a_seek_to_the_head_of_a_later_link_of_a_chained_opus_hears_every_frame_from_there() {
-    let tree = Tree::new();
-    let links = [STEREO_AT_DAT_RATE, STEREO_A_FIFTH_UP];
-
-    let Some(path) = joined(&tree, "chained.opus", &links, &OPUS_IN_OGG) else {
-        return;
-    };
-    let whole = decode(&path).samples;
-
-    for from_the_head in FROM_THE_HEAD_OF_A_LINK {
-        let (mut decoder, info) = Decoder::open(&Sources::local(), &MediaLocation::local(&path))
-            .expect("a chained ogg opus opens");
-        let channels = usize::from(info.spec.channel_count().get());
-        let second = STEREO_AT_DAT_RATE.frames();
-        let at = Frames(second.saturating_add_signed(from_the_head));
-
-        let landed = decoder.seek(at).expect("a seek about the second link");
-        let heard = drain(&mut decoder, info.spec);
-        let wanted = &whole[at.get() as usize * channels..];
-
-        assert_eq!(landed, at, "{from_the_head} from the head");
-        assert_eq!(
-            heard.len(),
-            wanted.len(),
-            "{from_the_head} from the head of the second link lost or gained samples"
-        );
-
-        let apart = drift(&heard, wanted);
-
-        assert!(
-            apart < 1e-6,
-            "{from_the_head} from the head of the second link landed {apart:e} RMS of full scale away"
-        );
-    }
-}
-
 const VORBIS_IN_OGG_STARTING_AFTER_ZERO: [&str; 8] = [
     "-c:a",
     "libvorbis",
@@ -6017,6 +5978,96 @@ const VORBIS_IN_OGG_STARTING_AFTER_ZERO: [&str; 8] = [
     "-f",
     "ogg",
 ];
+
+const CHAINS: [(&str, &[&str]); 2] = [
+    ("chained.opus", &OPUS_IN_OGG),
+    ("chained.ogg", &VORBIS_IN_OGG),
+];
+
+const FROM_THE_HEAD_OF_A_LINK: [i64; 9] = [-100, 0, 1, 100, 312, 1_000, 2_880, 30_000, 47_900];
+
+#[test]
+fn every_link_of_a_chained_ogg_plays_as_it_does_decoded_alone() {
+    let links = [STEREO_AT_DAT_RATE, STEREO_A_FIFTH_UP];
+
+    for (name, codec) in CHAINS {
+        let tree = Tree::new();
+        let Some(path) = joined(&tree, name, &links, codec) else {
+            return;
+        };
+        let (mut decoder, info) = Decoder::open(&Sources::local(), &MediaLocation::local(&path))
+            .expect("a chained ogg opens");
+        let channels = usize::from(info.spec.channel_count().get());
+
+        let whole = drain(&mut decoder, info.spec);
+        let music = Frames(links.iter().map(|link| link.frames()).sum());
+
+        assert_eq!(info.duration, Some(music), "{name} declares another length");
+        assert_eq!(decoder.position(), music, "{name} ran to another position");
+        assert_eq!(whole.len() as u64, music.get() * channels as u64, "{name}");
+
+        let mut from = 0;
+
+        for (index, link) in links.iter().enumerate() {
+            let alone = decode(&tree.at(&format!("{index}-{name}"))).samples;
+            let held = link.frames() as usize * channels;
+
+            let apart = drift(&whole[from..from + held], &alone[..held]);
+
+            assert!(
+                apart < 1e-6,
+                "link {index} of {name} plays {apart:e} RMS of full scale away from itself alone"
+            );
+
+            from += held;
+        }
+    }
+}
+
+#[test]
+fn a_seek_to_the_head_of_a_later_link_of_a_chained_ogg_hears_every_frame_from_there() {
+    let links = [STEREO_AT_DAT_RATE, STEREO_A_FIFTH_UP];
+
+    for (name, codec) in CHAINS {
+        let tree = Tree::new();
+        let Some(path) = joined(&tree, name, &links, codec) else {
+            return;
+        };
+        let whole = decode(&path).samples;
+
+        for from_the_head in FROM_THE_HEAD_OF_A_LINK {
+            let (mut decoder, info) =
+                Decoder::open(&Sources::local(), &MediaLocation::local(&path))
+                    .expect("a chained ogg opens");
+            let channels = usize::from(info.spec.channel_count().get());
+            let second = STEREO_AT_DAT_RATE.frames();
+            let at = Frames(second.saturating_add_signed(from_the_head));
+
+            let wanted = &whole[at.get() as usize * channels..];
+
+            for time in ["first", "second"] {
+                let landed = decoder.seek(at).expect("a seek about the second link");
+                let heard = drain(&mut decoder, info.spec);
+
+                assert_eq!(landed, at, "{name}, {from_the_head} from the head, {time}");
+                assert_eq!(
+                    heard.len(),
+                    wanted.len(),
+                    "{name}, {from_the_head} from the head of the second link lost or gained \
+                     samples the {time} time"
+                );
+
+                let apart = drift(&heard, wanted);
+
+                assert!(
+                    apart < 1e-6,
+                    "{name}, {from_the_head} from the head of the second link landed {apart:e} \
+                     RMS of full scale away the {time} time"
+                );
+            }
+        }
+    }
+}
 
 #[test]
 fn a_seek_into_a_vorbis_hears_what_decoding_from_the_start_hears_there() {
