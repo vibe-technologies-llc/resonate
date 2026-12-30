@@ -1558,8 +1558,9 @@ genre, never lyrics; `title:`, `artist:` (artist or album artist), `album:`, `ge
 scope; quotes ask a run of whole words inside one name; `artist:=Kestrel` asks the whole name (not
 *Airiel*); `-` denies one token; `or` alternates. `albumartist:` (`Field::AlbumArtist`) reads the
 album artist a row's tags declare, else the song's artist where it has an album, as the desktop owns
-an album. `composer:`, `label:` and `catalogue:` reach no field, since a document keeps none of the
-three, so they hold nothing and their denial everything
+an album. `composer:`, `label:` and `catalogue:` reach no field, so they hold nothing and their denial
+everything: a document keeps its composer and label for filing alone (`mobile.md`), which the search
+does not read, and no catalogue number
 (`an_album_artist_is_asked_apart_from_the_songs_artist_and_credits_the_phone_lacks_hold_nothing`). Terms answered: `year:`, `length:`, `rate:`,
 `depth:` (`bits`), `codec:`, `plays:` (with `@` windows over listens), `played:`, `is:` lossless,
 lossy, mono, stereo, multichannel, hires, favourite. `added:` (a row's `added` second, `Row::added`; an undated row answers neither way), and `is:fake`/`suspect` (the
