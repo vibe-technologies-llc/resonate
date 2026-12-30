@@ -14,8 +14,10 @@ ordering are in [ROADMAP.md](ROADMAP.md).
 
 ## Phones
 
-- [S · 0.27.1] Android's word that the queue has changed too much for an undo is hidden while the
-  queue sheet is open: `notice` draws in the shell's banner, which the sheet covers
+- [M] A status or a failure said while any Android sheet but the queue's is open is hidden behind it
+  until the sheet closes: each `ModalBottomSheet` is a window above the shell's banners and none but
+  `QueueSheetBody` draws `StatusNotice` (`SongSheet`, `TagEditorSheet`, `SharingSheet`, `ZonesSheet`
+  and a dozen more)
 
 ## Analysis
 
