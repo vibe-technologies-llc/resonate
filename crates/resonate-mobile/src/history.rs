@@ -11,13 +11,14 @@ use std::{
 };
 
 use resonate_core::{
-    seconds_since_the_epoch,
+    Recording, seconds_since_the_epoch,
     writer::{self, Held, Writer},
 };
 use resonate_library::{
     BroughtIn, HeardElsewhere, HeardOnce, History, HistoryFrom, HistoryPages, HistoryRead,
     KeptListens, ListeningService, LookupOp, SAME_LISTEN_WITHIN, Scrobbler, StoreOp, TokenHeld,
-    Unpinned, bring_in_history, bring_in_stream, history_lines,
+    Unpinned, bring_in_history, bring_in_stream, history_lines, origin_of_two_in_one_second,
+    stands_for_the_same_listen,
 };
 use resonate_online::{Application, LastFm, LastfmHistory, ListenBrainz, ListenBrainzHistory};
 use rusqlite::{Connection, OptionalExtension as _, Transaction, params};
@@ -29,7 +30,7 @@ use crate::{
     downloads::fresh_destination,
     error::HistoryFileOp,
     online_tools::{ScrobbleAccount, ScrobbleService, billed},
-    sync::SongsHeld,
+    sync::{RECORDING_COLUMNS, SongsHeld, recording_at},
 };
 
 const SPOOL_FOLDER: &str = "history-spool";
@@ -59,7 +60,7 @@ const HELD_AT_THAT_MOMENT: &str = "SELECT EXISTS (
 
 const CREDITED: &str = "INSERT OR IGNORE INTO listens
          (track, began, heard_ms, counted, elsewhere, origin_device, origin_id)
-     VALUES (?1, ?2, ?3, 1, 1, ?4, ?2)";
+     VALUES (?1, ?2, ?3, 1, 1, ?4, ?5)";
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, uniffi::Record)]
 pub struct HistoryBroughtIn {
@@ -447,14 +448,72 @@ fn credited(
             .optional()?
             .unwrap_or(0),
     };
+    let origin = match holder_of(transaction, service, at, track, &listen.recording)? {
+        Holder::Nobody => at,
+        Holder::ThisListen => return Ok(Landed::HeldAlready),
+
+        Holder::AnotherSong => {
+            let derived = origin_of_two_in_one_second(at, &listen.recording);
+
+            match holder_of(transaction, service, derived, track, &listen.recording)? {
+                Holder::Nobody => derived,
+                Holder::ThisListen | Holder::AnotherSong => return Ok(Landed::HeldAlready),
+            }
+        }
+    };
+
     let inserted = transaction.execute(
         CREDITED,
-        params![track, at, heard_ms, service.name().as_bytes()],
+        params![track, at, heard_ms, service.name().as_bytes(), origin],
     )?;
     Ok(if inserted == 0 {
         Landed::HeldAlready
     } else {
         Landed::Credited
+    })
+}
+
+enum Holder {
+    Nobody,
+    ThisListen,
+    AnotherSong,
+}
+
+fn holder_of(
+    transaction: &Transaction<'_>,
+    service: ListeningService,
+    origin: i64,
+    track: i64,
+    heard: &Recording,
+) -> rusqlite::Result<Holder> {
+    let held = transaction
+        .query_row(
+            &format!(
+                "SELECT d.id, {RECORDING_COLUMNS}
+                   FROM listens l LEFT JOIN documents d ON d.id = l.track
+                  WHERE l.origin_device = ?1 AND l.origin_id = ?2"
+            ),
+            params![service.name().as_bytes(), origin],
+            |row| {
+                Ok(match row.get::<_, Option<i64>>(0)? {
+                    Some(holding) => Some((holding, recording_at(row, 1)?)),
+                    None => None,
+                })
+            },
+        )
+        .optional()?;
+
+    Ok(match held {
+        None => Holder::Nobody,
+        Some(None) => Holder::ThisListen,
+
+        Some(Some((holding, recording)))
+            if holding == track || stands_for_the_same_listen(&recording, heard) =>
+        {
+            Holder::ThisListen
+        }
+
+        Some(Some(_)) => Holder::AnotherSong,
     })
 }
 
@@ -1057,6 +1116,138 @@ pub(crate) mod tests {
                 (Some(slow_water), MOMENTS[0], 240_000, true, true),
                 (Some(say), MOMENTS[1] + 1, 100_000, true, false),
             ]
+        );
+    }
+
+    fn served_once(heard: Vec<HeardElsewhere>) -> LastfmServing {
+        LastfmServing {
+            pages: vec![HeardPage { heard, next: None }],
+            asked: Mutex::new(Vec::new()),
+        }
+    }
+
+    fn another_copy(player: &MobilePlayer, uri: &str, recording: Option<&str>) -> i64 {
+        let copy = player
+            .catalog
+            .upsert(Track {
+                uri: uri.to_owned(),
+                name: "copy.flac".to_owned(),
+                title: SONGS[0].0.to_owned(),
+                artist: SONGS[0].1.to_owned(),
+                album: SONGS[0].2.to_owned(),
+                duration_ms: 240_000,
+                ..Track::default()
+            })
+            .expect("a copy")
+            .id
+            .cast_signed();
+
+        if let Some(recording) = recording {
+            listened(
+                player,
+                "UPDATE documents SET recording = ?2 WHERE id = ?1",
+                params![copy, recording],
+            );
+        }
+        copy
+    }
+
+    #[test]
+    fn two_songs_a_service_reports_in_the_same_second_are_both_credited_and_a_repeat_import_adds_none()
+     {
+        let phone = player();
+        let [slow_water, say] = songs_held(&phone);
+        let heard = vec![
+            scrobbled("Slow Water", "Example Band", MOMENTS[0], None),
+            scrobbled("Say", "Third Band", MOMENTS[0], None),
+        ];
+        let reversed = served_once(heard.iter().rev().cloned().collect());
+        let serving = served_once(heard.clone());
+
+        let first = phone.brought_in_from(&serving).expect("brought in");
+        let again = phone.brought_in_from(&serving).expect("brought in again");
+        let turned = phone.brought_in_from(&reversed).expect("brought in turned");
+        let origin: i64 = phone
+            .catalog
+            .0
+            .lock()
+            .query_row(
+                "SELECT origin_id FROM listens WHERE track = ?1",
+                [say],
+                |row| row.get(0),
+            )
+            .expect("the second song's listen");
+
+        assert_eq!((first.credited, first.held_already), (2, 0));
+        assert_eq!((again.credited, again.held_already), (0, 2));
+        assert_eq!((turned.credited, turned.held_already), (0, 2));
+        assert_eq!(
+            origin,
+            origin_of_two_in_one_second(MOMENTS[0], &heard[1].recording)
+        );
+        assert_eq!(
+            listens(&phone),
+            [
+                (Some(slow_water), MOMENTS[0], 240_000, true, true),
+                (Some(say), MOMENTS[0], 240_000, true, true),
+            ]
+        );
+    }
+
+    #[test]
+    fn a_listen_brought_in_again_after_its_song_moved_to_another_copy_is_not_counted_again() {
+        const RECORDING: &str = "83d91898-7763-47d7-b03b-b92132375c47";
+
+        let phone = player();
+        let [slow_water, _] = songs_held(&phone);
+        let serving = served_once(vec![scrobbled(
+            "Slow Water",
+            "Example Band",
+            MOMENTS[0],
+            Some(RECORDING),
+        )]);
+
+        let first = phone.brought_in_from(&serving).expect("brought in");
+
+        another_copy(&phone, "content://test/identified.flac", Some(RECORDING));
+
+        let again = phone.brought_in_from(&serving).expect("brought in again");
+
+        assert_eq!(first.credited, 1);
+        assert_eq!((again.credited, again.held_already), (0, 1));
+        assert_eq!(
+            listens(&phone),
+            [(Some(slow_water), MOMENTS[0], 240_000, true, true)]
+        );
+    }
+
+    #[test]
+    fn a_listen_brought_in_again_after_the_copy_it_was_credited_to_went_is_not_counted_again() {
+        let phone = player();
+        let [slow_water, _] = songs_held(&phone);
+        let serving = served_once(vec![scrobbled(
+            "Slow Water",
+            "Example Band",
+            MOMENTS[0],
+            None,
+        )]);
+
+        let first = phone.brought_in_from(&serving).expect("brought in");
+
+        listened(
+            &phone,
+            "UPDATE documents SET missing = 1 WHERE id = ?1",
+            [slow_water],
+        );
+        another_copy(&phone, "content://test/better.flac", None);
+
+        let again = phone.brought_in_from(&serving).expect("brought in again");
+
+        assert_eq!(first.credited, 1);
+        assert_eq!((again.credited, again.held_already), (0, 1));
+        assert_eq!(
+            listens(&phone),
+            [(Some(slow_water), MOMENTS[0], 240_000, true, true)]
         );
     }
 

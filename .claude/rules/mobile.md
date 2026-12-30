@@ -1413,7 +1413,15 @@ A catalog in memory (the tests') has no file to open a second connection on and 
 `resolved_in` reads), and lands a song held as a counted `elsewhere` listen with the service's name
 as `origin_device` and the unix second as `origin_id`, `held_already` where the document has a
 listen within `SAME_LISTEN_WITHIN` of that moment, `unmatched` where no document holds it, all of a
-page in one transaction
+page in one transaction. A second already taken is this listen's (`held_already`) where its holder
+is the same document, a document naming the same song (the library's `stands_for_the_same_listen`,
+so a song that resolves to another copy is not credited again) or a row with no document; only
+another song's holder leads to the id the desktop derives too (`origin_of_two_in_one_second`,
+negative, which nothing on a phone reads but the `listens_by_origin` index), so two songs reported in
+one second are both credited
+(`two_songs_a_service_reports_in_the_same_second_are_both_credited_and_a_repeat_import_adds_none`,
+`a_listen_brought_in_again_after_its_song_moved_to_another_copy_is_not_counted_again`,
+`a_listen_brought_in_again_after_the_copy_it_was_credited_to_went_is_not_counted_again`)
 (`a_history_exported_from_one_phone_lands_on_another_once_and_a_pass_stays_behind`,
 `lastfm_scrobbles_land_on_the_songs_held_once_and_one_scrobbled_from_here_is_not_counted_again`).
 
