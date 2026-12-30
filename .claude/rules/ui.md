@@ -2467,7 +2467,10 @@ Inside a sheet, which a menu would close, `kit::radio_row`s (the Listen
   `QUIET_POLLS_BEFORE_SLEEPING` (90); a window nobody sees (`Watched::Loosely`, above) waits
   `UNSEEN_POLL_INTERVAL` (500 ms) whatever moves. **A press wakes it**: `send`, `send_by_position_at`
   and `seek` ring the model's `Presses`, which ends the wait (`pace::waited`, `Woken::ByAPress`) and
-  starts the pace over, so an answer is drawn at once however long the poll had rested
+  starts the pace over, so an answer is drawn at once however long the poll had rested. **The engine
+  wakes it again once the answer stands**: `PlayerModel::new` hands `Player::stirs` a watcher ringing the
+  same `Presses` (`audio.md`), since the look a press woke comes before the engine has acted and would
+  then sleep a whole step. A ring while nobody waits is owed to the next wait, however many there were
   (`a_quiet_poll_rests_and_then_sleeps_and_a_press_wakes_it`,
   `a_press_ends_the_wait_and_a_press_nobody_waits_for_is_dropped`). The lyrics pane reads its clock
   through `keep_time`, which runs on between polls, so a slower poll costs it nothing.

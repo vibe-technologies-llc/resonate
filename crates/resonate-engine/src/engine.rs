@@ -610,6 +610,7 @@ pub struct Engine {
     graph_still_away: Option<Error>,
     fill_owed: bool,
     events_unpublished: VecDeque<Event>,
+    stirred: bool,
     events_owed: VecDeque<Event>,
     underruns_told_at: Option<Instant>,
     missing_untold: Frames,
@@ -813,6 +814,7 @@ impl Engine {
             graph_still_away: None,
             fill_owed: false,
             events_unpublished: VecDeque::new(),
+            stirred: false,
             events_owed: VecDeque::new(),
             underruns_told_at: None,
             missing_untold: Frames::ZERO,
@@ -893,6 +895,7 @@ impl Engine {
                 self.publish();
                 self.tell_what_was_published();
                 self.answer();
+                self.tell_who_watches();
 
                 if !heard.is_what(&self) {
                     break;

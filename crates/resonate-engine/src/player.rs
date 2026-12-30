@@ -24,7 +24,7 @@ use resonate_wasapi::Wasapi;
 use crate::{
     Backend, Command, Contest, ContestLevels, CoverArt, Engine, EngineConfig, Error, Event,
     HeardAt, HeardClock, Landing, MediaInfo, Outcome, OutputSettings, PlayerState, Published,
-    QueueItem, QueueRows, Queued, Request, Result, Stepping, StreamDigest, Tapped,
+    QueueItem, QueueRows, Queued, Request, Result, Stepping, Stirred, StreamDigest, Tapped,
     catalog::{ArtRead, Catalog, TagsRead},
     levels_of,
     state::Relocated,
@@ -251,6 +251,10 @@ impl Player {
 
     pub(crate) fn moves_watched(&self) -> Receiver<Relocated> {
         self.published.moves.watched()
+    }
+
+    pub fn stirs(&self, watcher: &Arc<Stirred>) {
+        self.published.stirs.told_to(watcher);
     }
 
     pub fn heard_clock(&self) -> HeardClock {

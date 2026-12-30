@@ -1313,6 +1313,12 @@ is the one correction of a running stream, a fade, `RingProducer::hold_in_step` 
   end keeps no clock. `OutputSettings` is the engine's whole configured output (a new `Arc` only when
   one moves), so the settings pane marks the chosen option from what is in force;
   `EngineConfig::sink` `None` = follow the default (`Setting::Sink` carries `Option<NodeName>`).
+- **Who watches is told once something they would draw moved.** `Player::stirs` takes an
+  `Arc<Stirred>` held weakly in `Published`'s `Stirs`, called from the engine's thread after `answer`
+  (`Engine::tell_who_watches`), so it does no more than wake its owner. A command's answer, an event, the
+  settings, queue, sinks and digest stir it; a `PlayerState` in which only the position, the latency or
+  the sleep left moved does not (`PlayerState::replaced_by`), so a window paces its own clock
+  (`a_watcher_is_told_once_what_it_asked_for_stands_and_never_of_a_clock_alone`).
 - **A command is answered once the state answering for it is published** (`Engine::answer` after
   `publish`, so `Outcome::wait` means the published state already says so). `Reply`: `Player::send`
   (unwaited; refusal announced as `Event::CommandFailed`), `Player::request` (refusal in its

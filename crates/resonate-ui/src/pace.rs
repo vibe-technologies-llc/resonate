@@ -1,5 +1,6 @@
 use std::{
     future::{Future, poll_fn},
+    mem,
     pin::pin,
     sync::Arc,
     task::Poll as Ready,
@@ -66,20 +67,42 @@ impl Pace {
 }
 
 #[derive(Clone, Default)]
-pub(crate) struct Presses(Arc<Mutex<Option<oneshot::Sender<()>>>>);
+pub(crate) struct Presses(Arc<Mutex<Awaited>>);
+
+#[derive(Default)]
+enum Awaited {
+    #[default]
+    Nobody,
+    By(oneshot::Sender<()>),
+    Owed,
+}
 
 impl Presses {
     pub(crate) fn heard(&self) -> oneshot::Receiver<()> {
         let (press, heard) = oneshot::channel();
 
-        *self.0.lock() = Some(press);
+        let mut awaited = self.0.lock();
+
+        if matches!(*awaited, Awaited::Owed) {
+            *awaited = Awaited::Nobody;
+
+            let _ = press.send(());
+        } else {
+            *awaited = Awaited::By(press);
+        }
         heard
     }
 
     pub(crate) fn press(&self) {
-        if let Some(press) = self.0.lock().take() {
-            let _ = press.send(());
-        }
+        let mut awaited = self.0.lock();
+
+        *awaited = match mem::take(&mut *awaited) {
+            Awaited::By(press) => match press.send(()) {
+                Ok(()) => Awaited::Nobody,
+                Err(()) => Awaited::Owed,
+            },
+            Awaited::Nobody | Awaited::Owed => Awaited::Owed,
+        };
     }
 }
 
@@ -187,21 +210,23 @@ mod tests {
     }
 
     #[test]
-    fn a_press_ends_the_wait_and_a_press_nobody_waits_for_is_dropped() {
+    fn a_press_ends_the_wait_and_one_nobody_waits_for_ends_the_next_and_no_other() {
         let presses = Presses::default();
         let heard = presses.heard();
 
+        let looked_at = |heard| {
+            pin!(waited(pending(), heard)).poll(&mut Context::from_waker(std::task::Waker::noop()))
+        };
+
+        presses.press();
+
+        assert_eq!(looked_at(heard), Ready::Ready(Woken::ByAPress));
+
         presses.press();
         presses.press();
 
-        let mut woken = pin!(waited(pending(), heard));
-
-        assert_eq!(
-            woken
-                .as_mut()
-                .poll(&mut Context::from_waker(std::task::Waker::noop())),
-            Ready::Ready(Woken::ByAPress)
-        );
+        assert_eq!(looked_at(presses.heard()), Ready::Ready(Woken::ByAPress));
+        assert_eq!(looked_at(presses.heard()), Ready::Pending);
     }
 
     #[test]

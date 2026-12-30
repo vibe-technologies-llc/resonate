@@ -22,7 +22,7 @@ use resonate_core::{
 use resonate_engine::{
     ArtRead, BitRate, Cause, Command, CommandKind, Event, Learnt, MediaInfo, NodeName, Outcome,
     OutputSettings, PlaybackState, Player, PlayerState, QueueRows, Queued, SinkId, SinkInfo,
-    StreamDigest, Tapped, TrackState, Watched, Zones,
+    Stirred, StreamDigest, Tapped, TrackState, Watched, Zones,
 };
 use resonate_eq::Corrected;
 use resonate_library::{
@@ -407,6 +407,7 @@ pub struct PlayerModel {
     moved: Moved,
     player: Arc<Player>,
     presses: Presses,
+    _stirred: Arc<Stirred>,
     _poll: Task<()>,
 }
 
@@ -414,6 +415,11 @@ impl PlayerModel {
     pub fn new(player: Arc<Player>, cx: &mut Context<Self>) -> Self {
         let presses = Presses::default();
         let heard = presses.clone();
+        let stirring = presses.clone();
+        let stirred: Arc<Stirred> = Arc::new(move || stirring.press());
+
+        player.stirs(&stirred);
+
         let poll = cx.spawn(async move |this, cx| {
             let mut pace = Pace::default();
             let mut interval = POLL_INTERVAL;
@@ -454,6 +460,7 @@ impl PlayerModel {
             moved: Moved::default(),
             player,
             presses,
+            _stirred: stirred,
             _poll: poll,
         }
     }

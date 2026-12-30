@@ -33,7 +33,14 @@ impl Engine {
         }
     }
 
+    pub(super) fn tell_who_watches(&mut self) {
+        if mem::take(&mut self.stirred) {
+            self.published.stirs.tell();
+        }
+    }
+
     fn tell(&mut self, event: Event) {
+        self.stirred = true;
         self.hand_over_what_is_owed();
 
         if !self.events_owed.is_empty() {
@@ -134,6 +141,8 @@ impl Engine {
     }
 
     pub(super) fn reply(&mut self, kind: CommandKind, reply: Reply, outcome: Result<()>) {
+        self.stirred = true;
+
         if let Err(error) = outcome.as_ref() {
             tracing::warn!(%error, ?kind, "command rejected");
         }

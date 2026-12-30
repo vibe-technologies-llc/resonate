@@ -37,9 +37,9 @@ use resonate_engine::{
     Reading, RepeatMode, ReplayGainMode, Resampling, Reshaped, Reshaper, Restoration, Result,
     Resumable, Resumption, Seat, Seeks, Sight, SingAlongRefused, SinkChange, SinkError,
     SinkFormats, SinkId, SinkInfo, SinkPort, SinkResult, SinkStream, SkipUnderRepeat, SmartShuffle,
-    Sounding, SourceId, Sources, SpeedPitch, Stage, Stages, Stepping, StreamClock, StreamCommand,
-    StreamEvent, StreamRequest, StreamState, StreamVolume, Surveyor, TakenUp, Tapped, Unreshapable,
-    Until, Watched, Words, Zone, ZoneId, ZoneName, Zones, stamp_of,
+    Sounding, SourceId, Sources, SpeedPitch, Stage, Stages, Stepping, Stirred, StreamClock,
+    StreamCommand, StreamEvent, StreamRequest, StreamState, StreamVolume, Surveyor, TakenUp,
+    Tapped, Unreshapable, Until, Watched, Words, Zone, ZoneId, ZoneName, Zones, stamp_of,
 };
 
 const REQUIRED_BY: &str = "RESONATE_ENGINE_FFMPEG_TESTS";
@@ -16895,5 +16895,47 @@ fn sing_along_toggled_again_and_again_keeps_the_song_it_was_toggled_on() -> Resu
         );
         assert!(failures.is_empty(), "{failures:?}");
     }
+    Ok(())
+}
+
+#[test]
+fn a_watcher_is_told_once_what_it_asked_for_stands_and_never_of_a_clock_alone() -> Result<()> {
+    let (player, _graph) = player(vec![sink(&[SampleRate::HZ_44100], &[SampleFormat::S16])])?;
+
+    player
+        .request(Command::SleepUntil(Some(Until::After(A_LONG_DOZE))))?
+        .wait_for(PATIENCE)?;
+    wait_for(
+        &player,
+        |player| player.state().sleeping.is_some(),
+        "the sleep timer to publish itself",
+    );
+
+    let (tell, told) = crossbeam_channel::unbounded();
+    let watcher: Arc<Stirred> = Arc::new(move || {
+        let _ = tell.send(());
+    });
+
+    player.stirs(&watcher);
+    thread::sleep(A_SHORT_DOZE * 4);
+    while told.try_recv().is_ok() {}
+
+    assert!(told.recv_timeout(A_SHORT_DOZE * 4).is_err());
+
+    player.send(Command::SetShuffle(true))?;
+
+    assert!(told.recv_timeout(PATIENCE).is_ok());
+    assert!(player.state().shuffle);
+
+    drop(watcher);
+    while told.try_recv().is_ok() {}
+    player.send(Command::SetShuffle(false))?;
+    wait_for(
+        &player,
+        |player| !player.state().shuffle,
+        "the shuffle to be put back",
+    );
+
+    assert!(told.try_recv().is_err());
     Ok(())
 }

@@ -61,7 +61,7 @@ impl Engine {
     fn take_the_survey(&mut self, found: Surveyed) {
         match found {
             Ok(found) => {
-                *self.published.sinks.write() = found.into();
+                self.publish_sinks(found);
                 self.follow_the_devices_volume();
                 self.follow_the_sink_it_would_choose();
                 self.follow_the_names_of_the_sink();
@@ -269,7 +269,7 @@ impl Engine {
         if self.sinks_are_stale() && !self.the_survey_answers_for_the_list() {
             self.stale_sinks = false;
             match self.surveyor.enumerate_sinks(SINK_TIMEOUT) {
-                Ok(found) => *self.published.sinks.write() = found.into(),
+                Ok(found) => self.publish_sinks(found),
                 Err(error) if self.published.sinks.read().is_empty() => return Err(error.into()),
 
                 Err(error) => {

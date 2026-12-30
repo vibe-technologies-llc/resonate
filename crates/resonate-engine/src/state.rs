@@ -1,5 +1,6 @@
 use std::{
-    sync::{Arc, atomic::AtomicBool},
+    mem,
+    sync::{Arc, Weak, atomic::AtomicBool},
     time::Duration,
 };
 
@@ -129,6 +130,37 @@ pub struct PlayerState {
     pub seeks: Seeks,
     pub sleeping: Option<Asleep>,
     pub output: Option<OutputStatus>,
+}
+
+impl PlayerState {
+    pub(crate) fn replaced_by(&mut self, now: Self) -> Replaced {
+        let mut was = mem::replace(self, now);
+
+        let playback = was.playback;
+
+        if let (Some(track), Some(now)) = (was.current.as_mut(), self.current) {
+            track.position = now.position;
+        }
+
+        if let (Some(output), Some(now)) = (was.output.as_mut(), self.output) {
+            output.latency = now.latency;
+        }
+
+        if let (Some(asleep), Some(now)) = (was.sleeping.as_mut(), self.sleeping) {
+            asleep.left = now.left;
+        }
+
+        Replaced {
+            playback,
+            only_the_clock_moved: was == *self,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct Replaced {
+    pub(crate) playback: PlaybackState,
+    pub(crate) only_the_clock_moved: bool,
 }
 
 impl Default for PlayerState {
@@ -317,6 +349,36 @@ pub struct Published {
     pub heard: HeardClock,
     pub stepping: Arc<RwLock<Stepping>>,
     pub moves: Arc<MovesTold>,
+    pub stirs: Arc<Stirs>,
+}
+
+pub type Stirred = dyn Fn() + Send + Sync;
+
+#[derive(Default)]
+pub struct Stirs {
+    watching: Mutex<Vec<Weak<Stirred>>>,
+}
+
+impl Stirs {
+    pub(crate) fn told_to(&self, watcher: &Arc<Stirred>) {
+        self.watching.lock().push(Arc::downgrade(watcher));
+    }
+
+    pub(crate) fn tell(&self) {
+        let mut standing = Vec::new();
+
+        self.watching.lock().retain(|watcher| {
+            let watcher = watcher.upgrade();
+            let stands = watcher.is_some();
+
+            standing.extend(watcher);
+            stands
+        });
+
+        for stirred in standing {
+            stirred();
+        }
+    }
 }
 
 #[derive(Clone, Debug)]

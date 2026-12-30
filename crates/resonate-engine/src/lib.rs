@@ -89,7 +89,8 @@ pub use crate::{
     stages::{Stage, Stages},
     state::{
         Event, FirstSurvey, MovesTold, OutputSettings, OutputStatus, PlaybackState, PlayerState,
-        Published, Seeks, SingAlongState, SpeedState, StreamDigest, TrackState, TransportState,
+        Published, Seeks, SingAlongState, SpeedState, Stirred, Stirs, StreamDigest, TrackState,
+        TransportState,
     },
     tap::{Caught, Tap, Tapped},
     watched::{Sight, Watched},

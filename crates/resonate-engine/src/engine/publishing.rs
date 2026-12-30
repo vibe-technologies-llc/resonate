@@ -3,6 +3,7 @@ use std::{
     sync::{Arc, atomic::Ordering},
 };
 
+use resonate_audio::SinkInfo;
 use resonate_core::Frames;
 
 use super::{
@@ -129,34 +130,30 @@ impl Engine {
         self.publish_settings();
         self.publish_tap();
 
-        let previous = {
-            let mut state = self.published.state.write();
-
-            let previous = state.playback;
-
-            *state = PlayerState {
-                playback,
-                current,
-                volume: self.heard_volume(),
-                speed: self.speed_state(carried),
-                sing_along: self.sing_along_state(carried),
-                repeat: self.queue.repeat(),
-                skip_under_repeat: self.config.skip_under_repeat,
-                previous_restarts: self.config.previous_restarts,
-                shuffle: self.queue.shuffle(),
-                smart_shuffle: self.queue.smart_shuffle(),
-                queue_position: self.queue.cursor(),
-                loaded_position: self.queue.position(),
-                queue_len: self.queue.len(),
-                queue_stamp: self.queue.playing_from(),
-                seeks: self.seeks,
-                sleeping: self.sleep.map(Sleeping::published),
-                output: carried.map(|carried| carried.status),
-            };
-            previous
+        let now = PlayerState {
+            playback,
+            current,
+            volume: self.heard_volume(),
+            speed: self.speed_state(carried),
+            sing_along: self.sing_along_state(carried),
+            repeat: self.queue.repeat(),
+            skip_under_repeat: self.config.skip_under_repeat,
+            previous_restarts: self.config.previous_restarts,
+            shuffle: self.queue.shuffle(),
+            smart_shuffle: self.queue.smart_shuffle(),
+            queue_position: self.queue.cursor(),
+            loaded_position: self.queue.position(),
+            queue_len: self.queue.len(),
+            queue_stamp: self.queue.playing_from(),
+            seeks: self.seeks,
+            sleeping: self.sleep.map(Sleeping::published),
+            output: carried.map(|carried| carried.status),
         };
+        let replaced = self.published.state.write().replaced_by(now);
 
-        if previous != playback {
+        self.stirred |= !replaced.only_the_clock_moved;
+
+        if replaced.playback != playback {
             self.emit(Event::PlaybackChanged(playback));
         }
     }
@@ -206,7 +203,12 @@ impl Engine {
         }
     }
 
-    fn publish_settings(&self) {
+    pub(super) fn publish_sinks(&mut self, found: Vec<SinkInfo>) {
+        *self.published.sinks.write() = found.into();
+        self.stirred = true;
+    }
+
+    fn publish_settings(&mut self) {
         let set = match self.auditioning {
             Some(_) => Cow::Owned(self.settings_as_set()),
             None => Cow::Borrowed(&self.config),
@@ -218,6 +220,7 @@ impl Engine {
         }
 
         *self.published.settings.write() = Arc::new(OutputSettings::of(&set));
+        self.stirred = true;
     }
 
     fn publish_queue(&mut self) {
@@ -229,6 +232,7 @@ impl Engine {
 
         self.announced = Some(revision);
         *self.published.queue.write() = self.queue.published();
+        self.stirred = true;
     }
 
     fn publish_digest(&mut self) {
@@ -240,6 +244,7 @@ impl Engine {
         let Some(track) = heard else {
             if self.published.digest.read().is_some() {
                 *self.published.digest.write() = None;
+                self.stirred = true;
             }
 
             return;
@@ -253,5 +258,6 @@ impl Engine {
 
         track.published = Some(points);
         *self.published.digest.write() = Some(Arc::new(track.digest(mode)));
+        self.stirred = true;
     }
 }

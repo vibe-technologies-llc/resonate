@@ -135,7 +135,7 @@ impl Engine {
             .enumerate_sinks(SINK_TIMEOUT)
             .map_err(Error::Sink)
             .and_then(|found| {
-                *self.published.sinks.write() = found.into();
+                self.publish_sinks(found);
                 self.stale_sinks = false;
                 self.rebind(Some(at), None)
             });
