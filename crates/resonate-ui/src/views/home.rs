@@ -215,21 +215,20 @@ impl RootView {
                     self.the_heard_albums_cover(cover, id, cx),
                     kit::hero_actions(self.hero_words_within())
                         .child(self.play_songs_button(
-                            move |this, window, cx| {
+                            move |this, _, cx| {
                                 this.plays_in_order(cx);
                                 this.plays_everything_in(
                                     Selection::Album(id),
                                     Placement::Queued,
                                     true,
-                                    window,
                                     cx,
                                 );
                             },
                             cx,
                         ))
                         .child(self.shuffle_songs_button(
-                            move |this, window, cx| {
-                                this.shuffle_everything_in(Selection::Album(id), window, cx);
+                            move |this, _, cx| {
+                                this.shuffle_everything_in(Selection::Album(id), cx);
                             },
                             cx,
                         )),

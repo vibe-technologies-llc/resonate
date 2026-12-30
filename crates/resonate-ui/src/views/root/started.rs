@@ -133,6 +133,13 @@ impl RootView {
         at: Placement,
         cx: &mut Context<Self>,
     ) {
+        if self.waits_behind_another_press(cx) {
+            let entries = entries.to_vec();
+
+            self.takes_its_turn(cx, move |this, cx| this.queue_mixed(&entries, at, cx));
+            return;
+        }
+
         let beside: Vec<QueueItem> = self
             .player_acted_on(cx)
             .read(cx)
@@ -147,7 +154,7 @@ impl RootView {
             return;
         }
 
-        let play = self.player_acted_on(cx).read(cx).state().current.is_none();
+        let play = self.nothing_is_playing_or_about_to(cx);
 
         self.server
             .update(cx, |server, _| server.remember_explored(&offers));

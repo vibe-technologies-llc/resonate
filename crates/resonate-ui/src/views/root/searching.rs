@@ -82,7 +82,7 @@ impl RootView {
         if matches!(exit, SearchExit::Open)
             && self.library.read(cx).page_narrowed_by().is_some()
             && !self.something_stands_over_the_pane(cx)
-            && self.open_a_search_result(window, cx)
+            && self.open_a_search_result(cx)
         {
             cx.notify();
             return;
@@ -93,7 +93,7 @@ impl RootView {
         cx.notify();
     }
 
-    fn open_a_search_result(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
+    fn open_a_search_result(&mut self, cx: &mut Context<Self>) -> bool {
         if let Some((shift, held)) = self.reachable(cx) {
             match shift {
                 Shift::Listing(
@@ -125,7 +125,7 @@ impl RootView {
                 }
             }
 
-            self.play_reached_row(shift, row, window, cx);
+            self.play_reached_row(shift, row, cx);
             return true;
         }
 
@@ -142,7 +142,7 @@ impl RootView {
             _ => return false,
         };
 
-        self.press_top_entry(entry, window, cx);
+        self.press_top_entry(entry, cx);
         true
     }
 

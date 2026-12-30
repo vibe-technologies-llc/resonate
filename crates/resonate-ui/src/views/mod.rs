@@ -62,3 +62,5 @@ mod wrapped_reminder;
 pub(crate) mod zones;
 
 pub use crate::views::root::{Pane, RootView};
+#[cfg(test)]
+pub(crate) use crate::views::root::{QueuePress, listed};

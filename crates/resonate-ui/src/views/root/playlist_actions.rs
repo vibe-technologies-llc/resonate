@@ -1,11 +1,11 @@
-use gpui::{App, Context, Pixels, Point, Task, Window};
+use gpui::{App, Context, Pixels, Point, Window};
 use resonate_core::PlaylistId;
 use resonate_engine::{Command, Placement, QueueRows, stamp_of};
 use resonate_library::{
     Direction, Kept, Playing, Playlist, PlaylistEntry, RowOrder, SavedQuery, SortOrder, Track,
 };
 
-use super::{Pane, RootView, queued, somewhere_in};
+use super::{Pane, RootView, gathering::QueuePress, queued, somewhere_in};
 use crate::{
     Notice,
     toast::{self},
@@ -19,63 +19,42 @@ use crate::{
 impl RootView {
     pub(crate) fn with_playlist_entries(
         &mut self,
+        press: QueuePress,
         playlist: PlaylistId,
         cx: &mut Context<Self>,
         then: impl FnOnce(&mut Self, Vec<PlaylistEntry>, &mut Context<Self>) + 'static,
     ) {
-        self.reading_the_entries(playlist, cx, then).detach();
-    }
-
-    fn plays_the_entries_of(
-        &mut self,
-        playlist: PlaylistId,
-        cx: &mut Context<Self>,
-        then: impl FnOnce(&mut Self, Vec<PlaylistEntry>, &mut Context<Self>) + 'static,
-    ) {
-        let reading = self.reading_the_entries(playlist, cx, then);
-
-        self.gathers(reading, cx);
-    }
-
-    fn reading_the_entries(
-        &mut self,
-        playlist: PlaylistId,
-        cx: &mut Context<Self>,
-        then: impl FnOnce(&mut Self, Vec<PlaylistEntry>, &mut Context<Self>) + 'static,
-    ) -> Task<()> {
         if let Some(held) = self.library.read(cx).held_entries_of(playlist) {
             then(self, held, cx);
-            return Task::ready(());
+            return;
         }
 
         let library = self.library.read(cx).catalog();
-        let zone = self.zone_acted_on(cx);
 
-        cx.spawn(async move |this, cx| {
-            let read = cx
-                .background_executor()
-                .spawn(async move { library.playlist_entries(playlist, None) })
-                .await;
-            let _ = this.update(cx, |this, cx| match read {
-                Ok(entries) => this.act_on_the_zone(zone, cx, |this, cx| then(this, entries, cx)),
+        self.read_in_turn(
+            press,
+            move || library.playlist_entries(playlist, None),
+            cx,
+            move |this, read, cx| match read {
+                Ok(entries) => then(this, entries, cx),
 
                 Err(error) => {
                     tracing::error!(%error, playlist = playlist.get(), "a playlist could not be read");
                     toast::tell(toast::could_not(words::root::read_that_playlist(), &error), cx);
                 }
-            });
-        })
+            },
+        );
     }
 
     pub(crate) fn play_the_playlist(&mut self, playlist: PlaylistId, cx: &mut Context<Self>) {
-        self.plays_the_entries_of(playlist, cx, move |this, entries, cx| {
+        self.with_playlist_entries(QueuePress::Plays, playlist, cx, move |this, entries, cx| {
             this.plays_in_order(cx);
             this.play_playlist(playlist, &entries, 0, true, cx);
         });
     }
 
     pub(crate) fn shuffle_the_playlist(&mut self, playlist: PlaylistId, cx: &mut Context<Self>) {
-        self.plays_the_entries_of(playlist, cx, move |this, entries, cx| {
+        self.with_playlist_entries(QueuePress::Plays, playlist, cx, move |this, entries, cx| {
             this.play_playlist(playlist, &entries, somewhere_in(entries.len()), true, cx);
             this.send(Command::SetShuffle(true), cx);
         });
@@ -87,7 +66,7 @@ impl RootView {
         at: Placement,
         cx: &mut Context<Self>,
     ) {
-        self.with_playlist_entries(playlist, cx, move |this, entries, cx| {
+        self.with_playlist_entries(QueuePress::Adds, playlist, cx, move |this, entries, cx| {
             this.queue(&entries, at, cx);
         });
     }
@@ -103,29 +82,31 @@ impl RootView {
             return;
         };
         let library = self.library.read(cx).catalog();
-        let zone = self.zone_acted_on(cx);
+        let press = match now {
+            true => QueuePress::Plays,
+            false => QueuePress::Adds,
+        };
 
-        let reading = cx.spawn(async move |this, cx| {
-            let read = cx
-                .background_executor()
-                .spawn(async move {
-                    let mut entries = Vec::new();
+        self.read_in_turn(
+            press,
+            move || {
+                let mut entries = Vec::new();
 
-                    for playlist in playlists {
-                        entries.extend(library.playlist_entries(playlist, None)?);
-                    }
-                    Ok::<_, resonate_library::Error>(entries)
-                })
-                .await;
-            let _ = this.update(cx, |this, cx| match read {
-                Ok(entries) => this.act_on_the_zone(zone, cx, |this, cx| {
+                for playlist in playlists {
+                    entries.extend(library.playlist_entries(playlist, None)?);
+                }
+                Ok::<_, resonate_library::Error>(entries)
+            },
+            cx,
+            move |this, read, cx| match read {
+                Ok(entries) => {
                     if now {
                         this.plays_in_order(cx);
                         this.play_playlist(first, &entries, 0, false, cx);
                     } else {
                         this.queue(&entries, at, cx);
                     }
-                }),
+                }
 
                 Err(error) => {
                     tracing::error!(%error, "playlists could not be read");
@@ -134,13 +115,8 @@ impl RootView {
                         cx,
                     );
                 }
-            });
-        });
-
-        match now {
-            true => self.gathers(reading, cx),
-            false => reading.detach(),
-        }
+            },
+        );
     }
 
     pub(crate) fn play_playlist(
@@ -185,6 +161,15 @@ impl RootView {
         at: Placement,
         cx: &mut Context<Self>,
     ) {
+        if self.waits_behind_another_press(cx) {
+            let entries = entries.to_vec();
+
+            self.takes_its_turn(cx, move |this, cx| {
+                this.queue_under(&entries, at, None, cx);
+            });
+            return;
+        }
+
         self.queue_under(entries, at, None, cx);
     }
 
@@ -196,6 +181,11 @@ impl RootView {
         cx: &mut Context<Self>,
     ) {
         if !self.player_acted_on(cx).read(cx).is_queued_at(drawn_at) {
+            return;
+        }
+
+        if self.waits_behind_another_press(cx) {
+            self.queue(entries, Placement::At(row), cx);
             return;
         }
 
@@ -221,7 +211,7 @@ impl RootView {
             .filter_map(|entry| entry.track.clone())
             .collect();
 
-        let play = self.player_acted_on(cx).read(cx).state().current.is_none();
+        let play = self.nothing_is_playing_or_about_to(cx);
 
         self.library
             .update(cx, |library, _| library.remember(&scanned));

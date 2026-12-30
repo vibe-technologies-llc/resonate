@@ -1,6 +1,4 @@
-use gpui::{
-    App, Context, Div, ElementId, SharedString, Stateful, Window, div, prelude::*, px, rgb,
-};
+use gpui::{App, Context, Div, ElementId, SharedString, Stateful, div, prelude::*, px, rgb};
 use resonate_library::{Favoured, Track};
 
 use super::{Chooses, Plays, ROW_CONTROLS, controls_width};
@@ -37,7 +35,6 @@ impl RootView {
         plays: Plays,
         played: &Rows<Track>,
         index: usize,
-        window: &mut Window,
         cx: &mut Context<Self>,
     ) {
         match plays {
@@ -48,7 +45,7 @@ impl RootView {
                     return;
                 };
 
-                self.play_the_listing_from(&drawn, start, window, cx);
+                self.play_the_listing_from(&drawn, start, cx);
             }
         }
     }

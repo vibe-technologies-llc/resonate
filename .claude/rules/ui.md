@@ -308,19 +308,35 @@ the root's list:
   (`ANNOUNCED_AT_MOST_EVERY`); the root observes it for that wake alone (`Announcer::made_for`).
   Which line is due stays the root's (`keep_the_announcements`, reading the library and the search),
   as does its node (`announcement`).
-- `Gathering` (`views/root/gathering.rs`, `RootView::gathering`): the read a gesture over more rows
-  than are drawn waits on (`with_everything_listed`, `with_the_whole_library`, `with_the_rows_of`,
-  `plays_everything_in_each`, `shuffle_everything_in_each`, `hold_scopes_for_a_playlist`), one at a
-  time, so a second gesture before the first read lands drops it
-  (`a_whole_read_asked_for_again_before_it_lands_queues_only_what_was_asked_last`). A playlist
-  played (`plays_the_entries_of`, `queue_the_playlists` with `now`) waits there too, an opened one
-  whose rows are at hand replacing a read still under way
-  (`a_playlist_played_after_another_is_what_plays_however_their_reads_finish`,
-  `an_opened_playlist_played_is_not_replaced_by_one_still_being_read`), while a playlist only added
-  to the queue is read on a task of its own, so no later press drops it
-  (`playlists_added_to_the_queue_one_after_another_are_all_added`). The task is
-  spawned by the root, since what it does with the rows (play, queue, hold for the picker) is the
-  root's, and stored on the entity (`RootView::gathers`), which nothing notifies.
+- `Gathering` (`views/root/gathering.rs`, `RootView::gathering`): **presses on the queue act in the
+  order they were made**. Each zone has one line of them, a press being read (`QueuePress::Plays` or
+  `QueuePress::Adds`, through `RootView::read_in_turn`) or an addition whose rows were already at
+  hand. **A play drops every older press of its zone**, plays and additions alike, whether it is
+  read first (`plays_everything_in_each` with `now`, `shuffle_everything_in_each`,
+  `with_everything_listed`, `play_from_the_whole_library`, `play_from_the_services`,
+  `play_the_download`, a playlist played or shuffled, a server's songs played) or made at once
+  (`RootView::send` of a `Command::Load`, `Gathering::played_at_once`). **An addition is never
+  dropped by a later one**: it lands behind the older presses of its zone, its read finishing first
+  or not, and one with its rows at hand takes its turn too (`queue`, `queue_mixed`, `queue_served`,
+  `takes_its_turn`), so the rows are minted and `play` decided against the queue it lands on.
+  `nothing_is_playing_or_about_to` answers that `play`: a queue just told to start is not started
+  again by the addition landing before the engine has published it. A drop at a drawn row that has
+  to wait is checked against the revision at the press and then put at that row. Lines of different
+  zones never touch each other, and a press lands on the zone it was made on (`RootView::land_on`).
+  A read made while a press is landing goes ahead of what waits and drops none of it. A song
+  arriving from a download (`play_what_arrives`, `play_what_was_downloaded`) is no press, so it drops
+  nothing. Rows gathered for the playlist picker (`hold_scopes_for_a_playlist`) are not a press on
+  the queue and keep *the last one wins* (`Gathering::picks`). A jump to a row already queued, and
+  an edit of the queue by position, act at once and leave what is being read.
+  (`additions_land_in_the_order_pressed_however_their_reads_finish`,
+  `a_play_drops_every_older_press_and_a_read_finishing_late_lands_nothing`,
+  `a_read_made_while_a_press_lands_goes_ahead_of_what_waits_and_drops_none_of_it`,
+  `two_albums_added_one_after_the_other_both_land_in_the_order_pressed`,
+  `an_addition_pressed_while_a_play_is_being_read_lands_after_it`,
+  `a_song_played_at_once_is_not_replaced_by_a_play_still_being_read`,
+  `a_press_on_one_zone_leaves_what_another_is_still_reading`). The read is spawned by the root,
+  since what it does with the rows is the root's, and kept in the line, so a press dropped is a task
+  cancelled; nothing notifies the entity.
 - `Dropping` (`views/dropping.rs`, `RootView::dropping`): files dragged in from outside (*Files
   dragged in from outside are weighed while over the window and copied when dropped*, under
   *Panes*). The drag over the window (`Incoming`: its paths and their weighing) with the two tasks on
@@ -1182,7 +1198,7 @@ so `editing` sees it.
   (`zones::refusal`). **A command lands on the zone it was asked on, not the one shown when an await
   ends**: `send` addresses `zone_acted_on`, the zone shown unless `act_on_the_zone` aims it
   elsewhere, and every play or queue that reads the catalog first (`with_everything_listed`,
-  `with_the_whole_library`, `with_the_rows_of`, `plays_everything_in_each`, `with_playlist_entries`,
+  `play_from_the_whole_library`, `with_the_rows_of`, `plays_everything_in_each`, `with_playlist_entries`,
   `queue_the_playlists`, `landed_albums`, `play_what_was_downloaded`, whose zone travels with the pending fetch as an `Arrival`) takes `zone_acted_on` at the
   press and acts inside `act_on_the_zone` once the read lands, so the queue it reads and the rows it
   sends are that zone's (`player_acted_on`) and a zone taken away meanwhile is left alone
@@ -1601,7 +1617,7 @@ Inside a sheet, which a menu would close, `kit::radio_row`s (the Listen
     as is and queues what Play would (`RootView::play_the_listing_from`: held rows where they are the
     whole listing, else `with_everything_listed`;
     `a_row_played_from_a_listing_read_in_part_queues_the_whole_listing_from_that_row`).
-    **With shuffle on, a row pressed in a search of the whole library (nothing scoped) plays the whole library from that song** (`with_the_whole_library`), shuffle left on, so a search picks where the shuffle starts and does not narrow it; a row on an album or artist page the box still narrows plays that page's listing, and a pressed song the library read does not hold (`is:hidden`) falls to the listing drawn (`play_from_the_listing_read_whole`). `RootView::play` clears the playing-playlist mark that only `play_playlist` sets.
+    **With shuffle on, a row pressed in a search of the whole library (nothing scoped) plays the whole library from that song** (`play_from_the_whole_library`), shuffle left on, so a search picks where the shuffle starts and does not narrow it; a row on an album or artist page the box still narrows plays that page's listing, and a pressed song the library read does not hold (`is:hidden`) falls to the listing drawn, read in the same press. `RootView::play` clears the playing-playlist mark that only `play_playlist` sets.
   - An album hero shows its release kind eyebrow (`Release::kind`, falling back to *ALBUM*),
     optional disambiguation note and one line of its year, count of tracks and length (what its
     release and its services say is on the record card alone, behind the info mark), a primary *Download album* action when no tracks are held yet (or

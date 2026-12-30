@@ -1,8 +1,9 @@
-use gpui::{App, Context, ScrollStrategy, Window};
+use gpui::{App, Context, ScrollStrategy};
 use resonate_core::{AlbumId, ArtistsDrawn};
+use resonate_engine::Placement;
 use resonate_library::{AsDrawn, Cut, Track};
 
-use super::{Pane, RootView, listed, read_each};
+use super::{Pane, RootView, gathering::QueuePress, listed, read_each};
 use crate::{
     ResonateApp, Selection,
     toast::{self},
@@ -16,23 +17,13 @@ use crate::{
 };
 
 impl RootView {
-    pub(super) fn press_at_the_top(
-        &mut self,
-        row: usize,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
+    pub(super) fn press_at_the_top(&mut self, row: usize, cx: &mut Context<Self>) {
         if let Some(entry) = TopRun::of(self.library.read(cx)).at(row) {
-            self.press_top_entry(entry, window, cx);
+            self.press_top_entry(entry, cx);
         }
     }
 
-    pub(super) fn press_top_entry(
-        &mut self,
-        entry: TopEntry,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
+    pub(super) fn press_top_entry(&mut self, entry: TopEntry, cx: &mut Context<Self>) {
         let library = self.library.read(cx);
 
         match entry {
@@ -50,7 +41,7 @@ impl RootView {
 
             TopEntry::Song(at) => {
                 if let Some((played, start)) = library.played_from(at) {
-                    self.play_the_listing_from(&played, start, window, cx);
+                    self.play_the_listing_from(&played, start, cx);
                 }
             }
 
@@ -99,25 +90,50 @@ impl RootView {
     ) {
         let library = self.library.read(cx).catalog();
         let scopes = albums.into_iter().map(Selection::Album).collect();
-        let zone = self.zone_acted_on(cx);
 
-        cx.spawn(async move |this, cx| {
-            let read = cx
-                .background_executor()
-                .spawn(async move { read_each(&library, scopes) })
-                .await;
-            let _ = this.update(cx, |this, cx| match read {
-                Ok(tracks) => {
-                    this.act_on_the_zone(zone, cx, |this, cx| this.landed(&tracks, into, drawn, cx))
-                }
+        let read = move || read_each(&library, scopes);
+        let landing = move |this: &mut Self,
+                            read: resonate_library::Result<Vec<Track>>,
+                            into: LiftedTo,
+                            cx: &mut Context<Self>| match read {
+            Ok(tracks) => this.landed(&tracks, into, drawn, cx),
 
-                Err(error) => {
-                    tracing::error!(%error, "a dragged album could not be read");
-                    toast::tell(toast::could_not(words::root::read_that_album(), &error), cx);
+            Err(error) => {
+                tracing::error!(%error, "a dragged album could not be read");
+                toast::tell(toast::could_not(words::root::read_that_album(), &error), cx);
+            }
+        };
+
+        let into = match into {
+            LiftedTo::QueueRow { row, drawn_at } if self.waits_behind_another_press(cx) => {
+                if !self.player_acted_on(cx).read(cx).is_queued_at(drawn_at) {
+                    return;
                 }
-            });
-        })
-        .detach();
+                LiftedTo::Queue(Placement::At(row))
+            }
+
+            other => other,
+        };
+
+        match into {
+            LiftedTo::Queue(_) | LiftedTo::QueueRow { .. } => {
+                self.read_in_turn(QueuePress::Adds, read, cx, move |this, read, cx| {
+                    landing(this, read, into, cx);
+                });
+            }
+
+            LiftedTo::Playlist(_) | LiftedTo::PlaylistAt(..) => {
+                let zone = self.zone_acted_on(cx);
+
+                cx.spawn(async move |this, cx| {
+                    let read = cx.background_executor().spawn(async move { read() }).await;
+                    let _ = this.update(cx, |this, cx| {
+                        this.act_on_the_zone(zone, cx, |this, cx| landing(this, read, into, cx));
+                    });
+                })
+                .detach();
+            }
+        }
     }
 
     pub(crate) fn landed(

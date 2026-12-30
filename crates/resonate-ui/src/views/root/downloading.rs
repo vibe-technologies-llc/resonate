@@ -5,8 +5,9 @@ use gpui::{
     px, rems, rgb,
 };
 use resonate_core::{TrackId, ZoneId};
+use resonate_library::Track;
 
-use super::{DOWNLOADS_PANEL_GAP, DOWNLOADS_TOGGLE_PRESS, RootView};
+use super::{DOWNLOADS_PANEL_GAP, DOWNLOADS_TOGGLE_PRESS, RootView, gathering::QueuePress};
 use crate::{
     Selection,
     downloads::{self, Download, Fetching},
@@ -434,9 +435,7 @@ impl RootView {
                         words::root::play_download_hint(),
                     ),
                     move |this, _, cx| {
-                        let zone = this.zone_acted_on(cx);
-
-                        this.play_what_was_downloaded(track, zone, cx);
+                        this.play_the_download(track, cx);
                     },
                     cx,
                 ))
@@ -508,6 +507,17 @@ impl RootView {
             .child(actions)
     }
 
+    fn play_the_download(&mut self, track: TrackId, cx: &mut Context<Self>) {
+        let catalog = self.library.read(cx).catalog();
+
+        self.read_in_turn(
+            QueuePress::Plays,
+            move || catalog.track(track),
+            cx,
+            Self::plays_the_downloaded,
+        );
+    }
+
     pub(super) fn play_what_was_downloaded(
         &mut self,
         track: TrackId,
@@ -521,22 +531,28 @@ impl RootView {
                 .background_executor()
                 .spawn(async move { catalog.track(track) })
                 .await;
-            let played = this.update(cx, |this, cx| match read {
-                Ok(Some(track)) => {
-                    this.act_on_the_zone(zone, cx, |this, cx| {
-                        this.play(slice::from_ref(&track), 0, cx)
-                    });
-                }
-
-                Ok(None) => {}
-
-                Err(error) => {
-                    tracing::warn!(%error, "a downloaded song could not be read to play");
-                    toast::tell(toast::could_not(words::root::play_that_song(), &error), cx);
-                }
+            let played = this.update(cx, |this, cx| {
+                this.land_on(zone, cx, |this, cx| this.plays_the_downloaded(read, cx));
             });
             let _ = played;
         })
         .detach();
+    }
+
+    fn plays_the_downloaded(
+        &mut self,
+        read: resonate_library::Result<Option<Track>>,
+        cx: &mut Context<Self>,
+    ) {
+        match read {
+            Ok(Some(track)) => self.play(slice::from_ref(&track), 0, cx),
+
+            Ok(None) => {}
+
+            Err(error) => {
+                tracing::warn!(%error, "a downloaded song could not be read to play");
+                toast::tell(toast::could_not(words::root::play_that_song(), &error), cx);
+            }
+        }
     }
 }

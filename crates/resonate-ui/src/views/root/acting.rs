@@ -1,11 +1,11 @@
 use std::sync::Arc;
 
-use gpui::{App, Context, SharedString, Task, Window};
-use resonate_core::{MediaLocation, Span, TrackId};
+use gpui::{App, Context, SharedString, Window};
+use resonate_core::{MediaLocation, Span, TrackId, ZoneId};
 use resonate_engine::{Command, Placement};
 use resonate_library::{Cut, SavedQuery, Track};
 
-use super::{RootView, listed, read_each, somewhere_in};
+use super::{RootView, gathering::QueuePress, listed, read_each, somewhere_in};
 use crate::{
     Notice, ResonateApp, Selection,
     served::Serves,
@@ -143,20 +143,14 @@ impl RootView {
         };
 
         if shift.plays_the_chosen_rows() && chosen.count() > 1 {
-            self.play_the_chosen(shift, &chosen, window, cx);
+            self.play_the_chosen(shift, &chosen, cx);
             return;
         }
 
-        self.play_reached_row(shift, row, window, cx);
+        self.play_reached_row(shift, row, cx);
     }
 
-    pub(super) fn play_reached_row(
-        &mut self,
-        shift: Shift,
-        row: usize,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
+    pub(super) fn play_reached_row(&mut self, shift: Shift, row: usize, cx: &mut Context<Self>) {
         match shift {
             Shift::Queue => self.send_by_position(Command::JumpTo(row), cx),
 
@@ -181,7 +175,7 @@ impl RootView {
                     return;
                 };
 
-                self.play_the_listing_from(&played, start, window, cx);
+                self.play_the_listing_from(&played, start, cx);
             }
 
             Shift::Listing(Listed::Albums) => {
@@ -251,7 +245,7 @@ impl RootView {
             }
 
             Shift::Listing(Listed::Missing) => self.open_what_is_missing_at(row, cx),
-            Shift::Listing(Listed::Top) => self.press_at_the_top(row, window, cx),
+            Shift::Listing(Listed::Top) => self.press_at_the_top(row, cx),
 
             Shift::Listing(Listed::Suggested) => {
                 let Some(tracks) = self
@@ -282,7 +276,6 @@ impl RootView {
         &mut self,
         shift: Shift,
         chosen: &Chosen,
-        window: &mut Window,
         cx: &mut Context<Self>,
     ) {
         match shift {
@@ -293,7 +286,6 @@ impl RootView {
                     albums.into_iter().map(Selection::Album).collect(),
                     Placement::Queued,
                     true,
-                    window,
                     cx,
                 );
             }
@@ -305,7 +297,6 @@ impl RootView {
                     artists.into_iter().map(Selection::Artist).collect(),
                     Placement::Queued,
                     true,
-                    window,
                     cx,
                 );
             }
@@ -401,31 +392,109 @@ impl RootView {
         cx.notify();
     }
 
-    pub(super) fn gathers(&self, reading: Task<()>, cx: &mut App) {
+    pub(crate) fn read_in_turn<T: Send + 'static>(
+        &mut self,
+        press: QueuePress,
+        read: impl FnOnce() -> T + Send + 'static,
+        cx: &mut Context<Self>,
+        land: impl FnOnce(&mut Self, T, &mut Context<Self>) + 'static,
+    ) {
+        let zone = self.zone_acted_on(cx);
+        let ticket = self.gathering.update(cx, |gathering, _| gathering.ticket());
+
+        let reading = cx.spawn(async move |this, cx| {
+            let read = cx.background_executor().spawn(async move { read() }).await;
+            let _ = this.update(cx, |this, cx| {
+                this.gathering.update(cx, |gathering, _| {
+                    gathering.has_read(
+                        zone,
+                        ticket,
+                        Box::new(move |this, cx| land(this, read, cx)),
+                    );
+                });
+                this.land_the_presses(zone, cx);
+            });
+        });
+
+        self.gathering.update(cx, |gathering, _| {
+            gathering.reads(zone, ticket, press, reading);
+        });
+    }
+
+    fn land_the_presses(&mut self, zone: ZoneId, cx: &mut Context<Self>) {
+        while let Some(landing) = self
+            .gathering
+            .update(cx, |gathering, _| gathering.next_to_land(zone))
+        {
+            self.land_on(zone, cx, landing);
+        }
+    }
+
+    pub(super) fn land_on(
+        &mut self,
+        zone: ZoneId,
+        cx: &mut Context<Self>,
+        land: impl FnOnce(&mut Self, &mut Context<Self>),
+    ) {
+        let around = self
+            .gathering
+            .update(cx, |gathering, _| gathering.lands_on(Some(zone)));
+
+        self.act_on_the_zone(zone, cx, land);
         self.gathering
-            .update(cx, |gathering, _| gathering.reads(reading));
+            .update(cx, |gathering, _| gathering.lands_on(around));
+    }
+
+    pub(crate) fn waits_behind_another_press(&self, cx: &App) -> bool {
+        let zone = self.zone_acted_on(cx);
+
+        self.gathering.read(cx).is_behind_another(zone)
+    }
+
+    pub(crate) fn takes_its_turn(
+        &mut self,
+        cx: &mut Context<Self>,
+        add: impl FnOnce(&mut Self, &mut Context<Self>) + 'static,
+    ) {
+        let zone = self.zone_acted_on(cx);
+
+        self.gathering.update(cx, |gathering, _| {
+            let ticket = gathering.ticket();
+
+            gathering.waits_behind(zone, ticket, Box::new(add));
+        });
+    }
+
+    pub(crate) fn nothing_is_playing_or_about_to(&self, cx: &App) -> bool {
+        let player = self.player_acted_on(cx);
+        let player = player.read(cx);
+
+        player.state().current.is_none()
+            && !self
+                .gathering
+                .read(cx)
+                .is_starting(self.zone_acted_on(cx), player.queued_at())
+    }
+
+    #[cfg(test)]
+    pub(crate) fn every_press_has_landed(&self, cx: &App) -> bool {
+        self.gathering.read(cx).is_waiting_on_nothing()
     }
 
     pub(crate) fn with_everything_listed(
         &mut self,
-        window: &mut Window,
         cx: &mut Context<Self>,
-        then: impl FnOnce(&mut Self, Arc<[Track]>, &mut Window, &mut Context<Self>) + 'static,
+        then: impl FnOnce(&mut Self, Arc<[Track]>, &mut Context<Self>) + 'static,
     ) {
         let (library, asked) = self.library.read(cx).listing_whole();
         let drawn = self.library.read(cx).as_drawn();
-        let zone = self.zone_acted_on(cx);
 
-        let reading = cx.spawn_in(window, async move |this, cx| {
-            let read = cx
-                .background_executor()
-                .spawn(async move { library.tracks(&asked) })
-                .await;
-
-            let outcome = this.update_in(cx, |this, window, cx| match read {
-                Ok(listing) => this.act_on_the_zone(zone, cx, |this, cx| {
-                    then(this, drawn.ordered(listing.into()), window, cx);
-                }),
+        self.read_in_turn(
+            QueuePress::Plays,
+            move || library.tracks(&asked),
+            cx,
+            move |this, read, cx| match read {
+                Ok(listing) => then(this, drawn.ordered(listing.into()), cx),
 
                 Err(error) => {
                     tracing::error!(%error, "the whole listing could not be read");
@@ -434,11 +503,8 @@ impl RootView {
                         cx,
                     );
                 }
-            });
-            let _ = outcome;
-        });
-
-        self.gathers(reading, cx);
+            },
+        );
     }
 
     pub(crate) fn play_from_the_services(
@@ -465,60 +531,69 @@ impl RootView {
             cx,
         );
 
-        let zone = self.zone_acted_on(cx);
         let sought = artist.clone();
-        let asking = cx
-            .background_executor()
-            .spawn(async move { served_of(&services, &sought) });
 
-        let reading = cx.spawn(async move |this, cx| {
-            let served = asking.await;
-            let outcome = this.update(cx, |this, cx| {
+        self.read_in_turn(
+            QueuePress::Plays,
+            move || served_of(&services, &sought),
+            cx,
+            move |this, served, cx| {
                 if served.songs.is_empty() {
                     this.report(nothing_served(&served, &artist), cx);
                     return;
                 }
 
-                this.act_on_the_zone(zone, cx, |this, cx| {
-                    let start_at = match shuffled {
-                        true => somewhere_in(served.songs.len()),
-                        false => 0,
-                    };
+                let start_at = match shuffled {
+                    true => somewhere_in(served.songs.len()),
+                    false => 0,
+                };
 
-                    this.play_served(served.songs, start_at, cx);
+                this.play_served(served.songs, start_at, cx);
 
-                    if shuffled {
-                        this.send(Command::SetShuffle(true), cx);
-                    }
-                });
-            });
-            let _ = outcome;
-        });
-
-        self.gathers(reading, cx);
+                if shuffled {
+                    this.send(Command::SetShuffle(true), cx);
+                }
+            },
+        );
     }
 
-    pub(super) fn with_the_whole_library(
+    pub(super) fn play_from_the_whole_library(
         &mut self,
-        window: &mut Window,
+        pressed: Option<TrackId>,
+        start: usize,
         cx: &mut Context<Self>,
-        then: impl FnOnce(&mut Self, Arc<[Track]>, &mut Window, &mut Context<Self>) + 'static,
     ) {
-        let (library, asked) = self.library.read(cx).whole_library();
-        let zone = self.zone_acted_on(cx);
+        let (library, everything) = self.library.read(cx).whole_library();
+        let (_, listed) = self.library.read(cx).listing_whole();
+        let drawn = self.library.read(cx).as_drawn();
 
-        let reading = cx.spawn_in(window, async move |this, cx| {
-            let read = cx
-                .background_executor()
-                .spawn(async move { library.tracks(&asked) })
-                .await;
+        self.read_in_turn(
+            QueuePress::Plays,
+            move || {
+                let tracks = library.tracks(&everything)?;
+                let found =
+                    pressed.and_then(|pressed| tracks.iter().position(|track| track.id == pressed));
 
-            let outcome = this.update_in(cx, |this, window, cx| match read {
-                Ok(tracks) => {
-                    this.act_on_the_zone(zone, cx, |this, cx| {
-                        then(this, tracks.into(), window, cx)
-                    });
-                }
+                Ok::<_, resonate_library::Error>(match found {
+                    Some(found) => (Arc::from(tracks), Some(found)),
+
+                    None => {
+                        let listing = drawn.ordered(library.tracks(&listed)?.into());
+                        let found = row_pressed(&listing, pressed, start);
+
+                        (listing, found)
+                    }
+                })
+            },
+            cx,
+            move |this, read, cx| match read {
+                Ok((tracks, Some(start))) => this.play(&tracks, start, cx),
+
+                Ok((_, None)) => tracing::warn!(
+                    ?pressed,
+                    start,
+                    "the row pressed is not in the listing read whole"
+                ),
 
                 Err(error) => {
                     tracing::error!(%error, "the whole library could not be read");
@@ -527,32 +602,21 @@ impl RootView {
                         cx,
                     );
                 }
-            });
-            let _ = outcome;
-        });
-
-        self.gathers(reading, cx);
+            },
+        );
     }
 
     pub(crate) fn play_the_listing_from(
         &mut self,
         held: &[Track],
         start: usize,
-        window: &mut Window,
         cx: &mut Context<Self>,
     ) {
         let pressed = held.get(start).map(|track| track.id);
         let shuffled = self.player.read(cx).state().shuffle;
 
         if shuffled && self.library.read(cx).is_searching_the_whole_library() {
-            self.with_the_whole_library(window, cx, move |this, library, window, cx| {
-                let found = pressed
-                    .and_then(|pressed| library.iter().position(|track| track.id == pressed));
-                match found {
-                    Some(start) => this.play(&library, start, cx),
-                    None => this.play_from_the_listing_read_whole(pressed, start, window, cx),
-                }
-            });
+            self.play_from_the_whole_library(pressed, start, cx);
             return;
         }
 
@@ -561,22 +625,8 @@ impl RootView {
             return;
         }
 
-        self.play_from_the_listing_read_whole(pressed, start, window, cx);
-    }
-
-    pub(super) fn play_from_the_listing_read_whole(
-        &mut self,
-        pressed: Option<TrackId>,
-        start: usize,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        self.with_everything_listed(window, cx, move |this, listing, _, cx| {
-            let found = match pressed {
-                Some(pressed) => listing.iter().position(|track| track.id == pressed),
-                None => (start < listing.len()).then_some(start),
-            };
-            let Some(start) = found else {
+        self.with_everything_listed(cx, move |this, listing, cx| {
+            let Some(start) = row_pressed(&listing, pressed, start) else {
                 tracing::warn!(
                     ?pressed,
                     start,
@@ -591,24 +641,19 @@ impl RootView {
 
     pub(crate) fn with_the_rows_of(
         &mut self,
+        press: QueuePress,
         query: &SavedQuery,
-        window: &mut Window,
         cx: &mut Context<Self>,
-        then: impl FnOnce(&mut Self, Arc<[Track]>, &mut Window, &mut Context<Self>) + 'static,
+        then: impl FnOnce(&mut Self, Arc<[Track]>, &mut Context<Self>) + 'static,
     ) {
         let (library, asked) = self.library.read(cx).rows_of(query);
-        let zone = self.zone_acted_on(cx);
 
-        let reading = cx.spawn_in(window, async move |this, cx| {
-            let read = cx
-                .background_executor()
-                .spawn(async move { library.tracks(&asked) })
-                .await;
-
-            let outcome = this.update_in(cx, |this, window, cx| match read {
-                Ok(rows) => {
-                    this.act_on_the_zone(zone, cx, |this, cx| then(this, rows.into(), window, cx))
-                }
+        self.read_in_turn(
+            press,
+            move || library.tracks(&asked),
+            cx,
+            move |this, read, cx| match read {
+                Ok(rows) => then(this, rows.into(), cx),
 
                 Err(error) => {
                     tracing::error!(%error, "a suggestion's rows could not be read");
@@ -617,11 +662,8 @@ impl RootView {
                         cx,
                     );
                 }
-            });
-            let _ = outcome;
-        });
-
-        self.gathers(reading, cx);
+            },
+        );
     }
 
     pub(crate) fn plays_everything_in(
@@ -629,10 +671,9 @@ impl RootView {
         scoped: Selection,
         at: Placement,
         now: bool,
-        window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        self.plays_everything_in_each(vec![scoped], at, now, window, cx);
+        self.plays_everything_in_each(vec![scoped], at, now, cx);
     }
 
     pub(crate) fn plays_everything_in_each(
@@ -640,23 +681,23 @@ impl RootView {
         scopes: Vec<Selection>,
         at: Placement,
         now: bool,
-        window: &mut Window,
         cx: &mut Context<Self>,
     ) {
         let library = self.library.read(cx).catalog();
-        let zone = self.zone_acted_on(cx);
+        let press = match now {
+            true => QueuePress::Plays,
+            false => QueuePress::Adds,
+        };
 
-        let reading = cx.spawn_in(window, async move |this, cx| {
-            let read = cx
-                .background_executor()
-                .spawn(async move { read_each(&library, scopes) })
-                .await;
-
-            let outcome = this.update(cx, |this, cx| match read {
-                Ok(listing) => this.act_on_the_zone(zone, cx, |this, cx| match now {
+        self.read_in_turn(
+            press,
+            move || read_each(&library, scopes),
+            cx,
+            move |this, read, cx| match read {
+                Ok(listing) => match now {
                     true => this.play(&listing, 0, cx),
                     false => this.queue(&listed(&listing), at, cx),
-                }),
+                },
 
                 Err(error) => {
                     tracing::error!(%error, "a scoped listing could not be read");
@@ -665,41 +706,27 @@ impl RootView {
                         cx,
                     );
                 }
-            });
-            let _ = outcome;
-        });
-
-        self.gathers(reading, cx);
+            },
+        );
     }
 
-    pub(crate) fn shuffle_everything_in(
-        &mut self,
-        scoped: Selection,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        self.shuffle_everything_in_each(vec![scoped], window, cx);
+    pub(crate) fn shuffle_everything_in(&mut self, scoped: Selection, cx: &mut Context<Self>) {
+        self.shuffle_everything_in_each(vec![scoped], cx);
     }
 
     pub(crate) fn shuffle_everything_in_each(
         &mut self,
         scopes: Vec<Selection>,
-        window: &mut Window,
         cx: &mut Context<Self>,
     ) {
         let library = self.library.read(cx).catalog();
-        let zone = self.zone_acted_on(cx);
 
-        let reading = cx.spawn_in(window, async move |this, cx| {
-            let read = cx
-                .background_executor()
-                .spawn(async move { read_each(&library, scopes) })
-                .await;
-
-            let outcome = this.update(cx, |this, cx| match read {
-                Ok(listing) => {
-                    this.act_on_the_zone(zone, cx, |this, cx| this.play_shuffled(&listing, cx))
-                }
+        self.read_in_turn(
+            QueuePress::Plays,
+            move || read_each(&library, scopes),
+            cx,
+            |this, read, cx| match read {
+                Ok(listing) => this.play_shuffled(&listing, cx),
 
                 Err(error) => {
                     tracing::error!(%error, "a scoped listing could not be read");
@@ -708,11 +735,8 @@ impl RootView {
                         cx,
                     );
                 }
-            });
-            let _ = outcome;
-        });
-
-        self.gathers(reading, cx);
+            },
+        );
     }
 
     pub(crate) fn hold_scopes_for_a_playlist(
@@ -747,6 +771,14 @@ impl RootView {
             let _ = outcome;
         });
 
-        self.gathers(reading, cx);
+        self.gathering
+            .update(cx, |gathering, _| gathering.picks(reading));
+    }
+}
+
+fn row_pressed(listing: &[Track], pressed: Option<TrackId>, start: usize) -> Option<usize> {
+    match pressed {
+        Some(pressed) => listing.iter().position(|track| track.id == pressed),
+        None => (start < listing.len()).then_some(start),
     }
 }

@@ -40,6 +40,7 @@ use std::{
 };
 
 use futures_channel::oneshot;
+pub(crate) use gathering::QueuePress;
 use gpui::{
     AnyElement, App, Context, Div, DragMoveEvent, Entity, ExternalPaths, FocusHandle, Focusable,
     KeyDownEvent, MouseButton, MouseDownEvent, NavigationDirection, ObjectFit, Pixels, Point,

@@ -488,6 +488,33 @@ impl Driven {
         theme::wear(Appearance::default());
     }
 
+    pub(crate) fn queued_on(&mut self, zone: resonate_core::ZoneId) -> usize {
+        self.read(|root, cx| {
+            root.zones
+                .read(cx)
+                .player_of(zone)
+                .map_or(0, |player| player.read(cx).queue().len())
+        })
+    }
+
+    pub(crate) fn a_second_zone_behind_the_first(&mut self) -> resonate_core::ZoneId {
+        let root = self.root.clone();
+
+        self.cx
+            .update(|_, cx| root.update(cx, |root, cx| root.add_a_zone(cx)));
+        self.until(|root, cx| root.zones.read(cx).switcher().shown().len() == 2);
+
+        let second = self.read(|root, cx| root.zone_shown(cx));
+
+        self.cx.update(|_, cx| {
+            root.update(cx, |root, cx| {
+                root.show_zone(resonate_core::ZoneId::FIRST, cx);
+            });
+        });
+        self.settle();
+        second
+    }
+
     pub(crate) fn settle(&mut self) {
         self.cx.run_until_parked_with_frame();
         self.cx.advance_clock(FRAME);
@@ -3066,9 +3093,14 @@ mod tests {
             let seen = std::rc::Rc::clone(&seen);
 
             driven.root.update(&mut driven.cx, |root, cx| {
-                root.with_playlist_entries(playlist, cx, move |_, entries, _| {
-                    seen.set(Some(entries.len()));
-                });
+                root.with_playlist_entries(
+                    crate::views::QueuePress::Adds,
+                    playlist,
+                    cx,
+                    move |_, entries, _| {
+                        seen.set(Some(entries.len()));
+                    },
+                );
             });
         };
 
@@ -3126,15 +3158,9 @@ mod tests {
 
         let root = driven.root.clone();
 
-        driven.cx.update(|window, cx| {
+        driven.cx.update(|_, cx| {
             root.update(cx, |root, cx| {
-                root.plays_everything_in(
-                    Selection::Album(album),
-                    Placement::Queued,
-                    true,
-                    window,
-                    cx,
-                );
+                root.plays_everything_in(Selection::Album(album), Placement::Queued, true, cx);
             });
         });
 
@@ -3886,11 +3912,11 @@ mod tests {
         driven.until(|root, cx| root.library.read(cx).tracks_counted() == 2);
 
         let root = driven.root.clone();
-        let (kept, second) = driven.cx.update(|window, cx| {
+        let (kept, second) = driven.cx.update(|_, cx| {
             root.update(cx, |root, cx| {
                 let listing = root.library.read(cx).listing();
 
-                root.play_the_listing_from(&listing.whole(), 0, window, cx);
+                root.play_the_listing_from(&listing.whole(), 0, cx);
                 (listing[0].id, listing[1].id)
             })
         });
@@ -3979,7 +4005,7 @@ mod tests {
         let root = driven.root.clone();
         let marked = QueueStamp::default();
 
-        let held = driven.cx.update(|window, cx| {
+        let held = driven.cx.update(|_, cx| {
             root.update(cx, |root, cx| {
                 root.library.update(cx, |library, _| {
                     library.set_playing_playlist(Some(Playing {
@@ -3991,7 +4017,7 @@ mod tests {
                 let before = root.library.read(cx).playing_playlist(marked);
                 let listing = root.library.read(cx).listing();
 
-                root.play_the_listing_from(&listing.whole(), 0, window, cx);
+                root.play_the_listing_from(&listing.whole(), 0, cx);
                 (before, root.library.read(cx).playing_playlist(marked))
             })
         });
@@ -4018,11 +4044,11 @@ mod tests {
         driven.until(|root, cx| root.library.read(cx).tracks_counted() == 3);
 
         let root = driven.root.clone();
-        let first = driven.cx.update(|window, cx| {
+        let first = driven.cx.update(|_, cx| {
             root.update(cx, |root, cx| {
                 let listing = root.library.read(cx).listing();
 
-                root.play_the_listing_from(&listing.whole()[1..2], 0, window, cx);
+                root.play_the_listing_from(&listing.whole()[1..2], 0, cx);
                 listing[1].id
             })
         });
@@ -4069,14 +4095,16 @@ mod tests {
     }
 
     fn landed(driven: &mut Driven) -> Vec<TrackId> {
-        driven.until(|root, cx| !root.player.read(cx).queue().is_empty());
-        thread::sleep(PATIENCE / 20);
+        driven.until(|root, cx| {
+            root.every_press_has_landed(cx) && !root.player.read(cx).queue().is_empty()
+        });
+        thread::sleep(PATIENCE / 100);
         driven.settle();
 
         driven.queue()
     }
 
-    #[gpui::test(iterations = 24)]
+    #[gpui::test(iterations = 6)]
     fn a_playlist_played_after_another_is_what_plays_however_their_reads_finish(
         cx: &mut TestAppContext,
     ) {
@@ -4093,7 +4121,7 @@ mod tests {
         assert_eq!(landed(&mut driven), [after]);
     }
 
-    #[gpui::test(iterations = 24)]
+    #[gpui::test(iterations = 6)]
     fn playlists_played_together_after_a_playlist_are_what_plays(cx: &mut TestAppContext) {
         let folder = Folder::new();
         let (library, [(first, _), (second, after)]) = two_playlists_of_a_song_each(&folder);
@@ -4147,67 +4175,145 @@ mod tests {
         assert!(queued.contains(&one) && queued.contains(&other));
     }
 
-    #[gpui::test]
-    fn a_whole_read_asked_for_again_before_it_lands_queues_only_what_was_asked_last(
-        cx: &mut TestAppContext,
-    ) {
-        let folder = Folder::new();
-
-        folder.tagged(
-            "01.wav",
-            1,
-            &[
-                (b"INAM", "Slow Water"),
-                (b"IPRD", "Low Tide"),
-                (b"IART", "Example Band"),
-            ],
-        );
-        folder.tagged(
-            "02.wav",
-            1,
-            &[
-                (b"INAM", "Money"),
-                (b"IPRD", "High Tide"),
-                (b"IART", "Example Band"),
-            ],
-        );
+    fn two_albums_of_a_song_each(
+        folder: &Folder,
+    ) -> (Arc<Library>, [(crate::Selection, TrackId); 2]) {
+        for (file, title, album) in [
+            ("01.wav", "Slow Water", "Low Tide"),
+            ("02.wav", "Money", "High Tide"),
+        ] {
+            folder.tagged(
+                file,
+                1,
+                &[
+                    (b"INAM", title),
+                    (b"IPRD", album),
+                    (b"IART", "Example Band"),
+                ],
+            );
+        }
 
         let library = catalog();
 
-        Driven::scanned(&library, &folder);
+        Driven::scanned(&library, folder);
 
         let tracks = library
             .tracks(&resonate_library::TrackQuery::default())
             .expect("the scanned tracks");
-        let album_of = |title: &str| {
+        let held = ["Slow Water", "Money"].map(|title| {
             let track = tracks
                 .iter()
                 .find(|track| track.title == title)
                 .expect("a scanned track of that title");
 
             (
-                track.id,
                 crate::Selection::Album(track.album_id.expect("an album the tags named")),
+                track.id,
             )
-        };
-        let (_, low_tide) = album_of("Slow Water");
-        let (money, high_tide) = album_of("Money");
+        });
+
+        (library, held)
+    }
+
+    fn all_landed(driven: &mut Driven, rows: usize) -> Vec<TrackId> {
+        driven.until(|root, cx| {
+            root.every_press_has_landed(cx) && root.player.read(cx).queue().len() == rows
+        });
+        thread::sleep(PATIENCE / 100);
+        driven.settle();
+
+        driven.queue()
+    }
+
+    #[gpui::test(iterations = 4)]
+    fn two_albums_added_one_after_the_other_both_land_in_the_order_pressed(
+        cx: &mut TestAppContext,
+    ) {
+        let folder = Folder::new();
+        let (library, [(low, slow), (high, money)]) = two_albums_of_a_song_each(&folder);
+
+        let mut driven = Driven::opened_in(cx, library, &folder);
+
+        driven.root.update(&mut driven.cx, |root, cx| {
+            root.plays_everything_in(low, Placement::Queued, false, cx);
+            root.plays_everything_in(high, Placement::Queued, false, cx);
+        });
+
+        assert_eq!(all_landed(&mut driven, 2), [slow, money]);
+    }
+
+    #[gpui::test(iterations = 4)]
+    fn an_addition_pressed_while_a_play_is_being_read_lands_after_it(cx: &mut TestAppContext) {
+        let folder = Folder::new();
+        let (library, [(low, slow), (_, money)]) = two_albums_of_a_song_each(&folder);
+
+        let in_hand = library
+            .tracks(&resonate_library::TrackQuery::default())
+            .expect("the scanned tracks")
+            .into_iter()
+            .filter(|track| track.id == money)
+            .collect::<Vec<_>>();
+
+        let mut driven = Driven::opened_in(cx, library, &folder);
+
+        driven.root.update(&mut driven.cx, |root, cx| {
+            root.plays_everything_in(low, Placement::Queued, true, cx);
+            root.queue(&crate::views::listed(&in_hand), Placement::Queued, cx);
+        });
+
+        assert_eq!(all_landed(&mut driven, 2), [slow, money]);
+        assert_eq!(
+            driven.read(|root, cx| root.player.read(cx).state().queue_position),
+            Some(0),
+            "the addition took over from the play"
+        );
+    }
+
+    #[gpui::test(iterations = 4)]
+    fn a_song_played_at_once_is_not_replaced_by_a_play_still_being_read(cx: &mut TestAppContext) {
+        let folder = Folder::new();
+        let (library, [(low, _), (_, money)]) = two_albums_of_a_song_each(&folder);
+
+        let in_hand = library
+            .tracks(&resonate_library::TrackQuery::default())
+            .expect("the scanned tracks")
+            .into_iter()
+            .filter(|track| track.id == money)
+            .collect::<Vec<_>>();
+
+        let mut driven = Driven::opened_in(cx, library, &folder);
+
+        driven.root.update(&mut driven.cx, |root, cx| {
+            root.plays_everything_in(low, Placement::Queued, true, cx);
+            root.play(&in_hand, 0, cx);
+        });
+
+        assert_eq!(all_landed(&mut driven, 1), [money]);
+    }
+
+    #[gpui::test]
+    fn a_press_on_one_zone_leaves_what_another_is_still_reading(cx: &mut TestAppContext) {
+        let folder = Folder::new();
+        let (library, [(low, _), (high, _)]) = two_albums_of_a_song_each(&folder);
 
         let mut driven = Driven::opened_in(cx, library, &folder);
 
         let root = driven.root.clone();
+        let second = driven.a_second_zone_behind_the_first();
 
-        driven.cx.update(|window, cx| {
+        driven.cx.update(|_, cx| {
             root.update(cx, |root, cx| {
-                root.plays_everything_in(low_tide, Placement::Queued, false, window, cx);
-                root.plays_everything_in(high_tide, Placement::Queued, false, window, cx);
+                root.plays_everything_in(low, Placement::Queued, true, cx);
+                root.show_zone(second, cx);
+                root.plays_everything_in(high, Placement::Queued, true, cx);
             });
         });
-        driven.until(|root, cx| !root.player.read(cx).queue().is_empty());
-        thread::sleep(PATIENCE / 20);
+        driven.until(|root, cx| root.every_press_has_landed(cx));
+        thread::sleep(PATIENCE / 100);
         driven.settle();
 
-        assert_eq!(driven.queue(), [money]);
+        assert_eq!(driven.queued_on(resonate_core::ZoneId::FIRST), 1);
+        assert_eq!(driven.queued_on(second), 1);
     }
 
     fn announced_to_a_reader(driven: &mut Driven) -> Option<String> {

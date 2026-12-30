@@ -2439,34 +2439,6 @@ mod driven {
         assert!(opus.exists() && flac.exists(), "a file went");
     }
 
-    fn queued_on(driven: &mut Driven, zone: resonate_core::ZoneId) -> usize {
-        driven.read(|root, cx| {
-            root.zones
-                .read(cx)
-                .player_of(zone)
-                .map_or(0, |player| player.read(cx).queue().len())
-        })
-    }
-
-    fn a_second_zone_behind_the_first(driven: &mut Driven) -> resonate_core::ZoneId {
-        let root = driven.root.clone();
-
-        driven
-            .cx
-            .update(|_, cx| root.update(cx, |root, cx| root.add_a_zone(cx)));
-        driven.until(|root, cx| root.zones.read(cx).switcher().shown().len() == 2);
-
-        let second = driven.read(|root, cx| root.zone_shown(cx));
-
-        driven.cx.update(|_, cx| {
-            root.update(cx, |root, cx| {
-                root.show_zone(resonate_core::ZoneId::FIRST, cx);
-            });
-        });
-        driven.settle();
-        second
-    }
-
     #[gpui::test]
     fn the_whole_library_played_on_one_zone_lands_there_though_another_is_shown_before_it_is_read(
         cx: &mut TestAppContext,
@@ -2484,13 +2456,11 @@ mod driven {
         let mut driven = Driven::opened_in(cx, library, &folder);
 
         let root = driven.root.clone();
-        let second = a_second_zone_behind_the_first(&mut driven);
+        let second = driven.a_second_zone_behind_the_first();
 
-        driven.cx.update(|window, cx| {
+        driven.cx.update(|_, cx| {
             root.update(cx, |root, cx| {
-                root.with_the_whole_library(window, cx, |this, tracks, _, cx| {
-                    this.play(&tracks, 0, cx);
-                });
+                root.play_from_the_whole_library(None, 0, cx);
                 root.show_zone(second, cx);
             });
         });
@@ -2502,9 +2472,9 @@ mod driven {
         });
 
         assert_eq!(driven.read(|root, cx| root.zone_shown(cx)), second);
-        assert_eq!(queued_on(&mut driven, resonate_core::ZoneId::FIRST), 3);
+        assert_eq!(driven.queued_on(resonate_core::ZoneId::FIRST), 3);
         assert_eq!(
-            queued_on(&mut driven, second),
+            driven.queued_on(second),
             0,
             "the zone turned to took the play"
         );
@@ -2535,7 +2505,7 @@ mod driven {
         let mut driven = Driven::opened_in(cx, library, &folder);
 
         let root = driven.root.clone();
-        let second = a_second_zone_behind_the_first(&mut driven);
+        let second = driven.a_second_zone_behind_the_first();
 
         driven.cx.update(|_, cx| {
             root.update(cx, |root, cx| {
@@ -2555,9 +2525,9 @@ mod driven {
                 .any(|player| !player.read(cx).queue().is_empty())
         });
 
-        assert_eq!(queued_on(&mut driven, resonate_core::ZoneId::FIRST), 2);
+        assert_eq!(driven.queued_on(resonate_core::ZoneId::FIRST), 2);
         assert_eq!(
-            queued_on(&mut driven, second),
+            driven.queued_on(second),
             0,
             "the zone turned to took the rows"
         );

@@ -428,8 +428,8 @@ impl RootView {
                         .map(|duration| format::clock(duration, track.spec.rate))
                         .unwrap_or_default(),
                 )))
-                .on_click(cx.listener(move |this, _: &ClickEvent, window, cx| {
-                    this.play_the_row(Plays::TheseRows, &played_rows, index, window, cx);
+                .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
+                    this.play_the_row(Plays::TheseRows, &played_rows, index, cx);
                 }));
 
             let row_el = menu::opens_a_menu(

@@ -34,7 +34,7 @@ impl RootView {
     }
 
     fn play_what_arrives(&mut self, at: MediaLocation, zone: ZoneId, cx: &mut Context<Self>) {
-        self.act_on_the_zone(zone, cx, |this, cx| {
+        self.land_on(zone, cx, |this, cx| {
             this.library
                 .update(cx, |library, _| library.set_playing_playlist(None));
             this.send(

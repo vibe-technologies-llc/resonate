@@ -371,13 +371,12 @@ impl RootView {
                         .opacity(0.0)
                         .group_hover(CELL_GROUP, |mark| mark.opacity(1.0))
                         .on_click(cx.listener(
-                            move |this, _: &ClickEvent, window, cx| {
+                            move |this, _: &ClickEvent, _, cx| {
                                 cx.stop_propagation();
                                 this.plays_everything_in(
                                     Selection::Album(id),
                                     Placement::Queued,
                                     true,
-                                    window,
                                     cx,
                                 );
                             },

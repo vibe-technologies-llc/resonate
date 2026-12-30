@@ -669,8 +669,8 @@ impl RootView {
 
     pub(crate) fn play_all(&self, cx: &mut Context<Self>) -> Stateful<Div> {
         self.play_songs_button(
-            |this, window, cx| {
-                this.with_everything_listed(window, cx, |this, listing, _, cx| {
+            |this, _, cx| {
+                this.with_everything_listed(cx, |this, listing, cx| {
                     this.plays_in_order(cx);
                     this.play(&listing, 0, cx);
                 });
@@ -681,8 +681,8 @@ impl RootView {
 
     pub(crate) fn shuffle_all(&self, cx: &mut Context<Self>) -> Stateful<Div> {
         self.shuffle_songs_button(
-            |this, window, cx| {
-                this.with_everything_listed(window, cx, |this, listing, _, cx| {
+            |this, _, cx| {
+                this.with_everything_listed(cx, |this, listing, cx| {
                     this.play_shuffled(&listing, cx);
                 });
             },

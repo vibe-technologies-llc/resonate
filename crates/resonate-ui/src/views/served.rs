@@ -20,7 +20,7 @@ use crate::{
         kit::{self, EndsInAnEllipsis as _, Reading as _, Tone},
         listing,
         menu::{self, Menu},
-        root::{RootView, framed_cover, row},
+        root::{QueuePress, RootView, framed_cover, row},
         scrollbar::Scrollbars,
         spoken::{self, Spoken as _},
     },
@@ -827,7 +827,13 @@ impl RootView {
         at: Placement,
         cx: &mut Context<Self>,
     ) {
-        let mut minting = Unclaimed::beside(self.player.read(cx).queue().iter().map(Arc::as_ref));
+        if self.waits_behind_another_press(cx) {
+            self.takes_its_turn(cx, move |this, cx| this.queue_served(locations, at, cx));
+            return;
+        }
+
+        let queued = self.player_acted_on(cx).read(cx).queue();
+        let mut minting = Unclaimed::beside(queued.iter().map(Arc::as_ref));
 
         let items: Vec<QueueItem> = locations
             .into_iter()
@@ -839,7 +845,7 @@ impl RootView {
             return;
         }
 
-        let play = self.player.read(cx).state().current.is_none();
+        let play = self.nothing_is_playing_or_about_to(cx);
 
         self.send(Command::Insert { items, at, play }, cx);
         self.report(Notice::Done(queued_words(rows, at, play)), cx);
@@ -851,7 +857,9 @@ impl RootView {
         named: MediaLocation,
         cx: &mut Context<Self>,
     ) {
-        self.with_the_songs_of(named, cx, |this, songs, cx| this.play_served(songs, 0, cx));
+        self.with_the_songs_of(QueuePress::Plays, named, cx, |this, songs, cx| {
+            this.play_served(songs, 0, cx);
+        });
     }
 
     pub(crate) fn queue_what_the_server_holds(
@@ -860,13 +868,14 @@ impl RootView {
         at: Placement,
         cx: &mut Context<Self>,
     ) {
-        self.with_the_songs_of(named, cx, move |this, songs, cx| {
+        self.with_the_songs_of(QueuePress::Adds, named, cx, move |this, songs, cx| {
             this.queue_served(songs, at, cx);
         });
     }
 
     fn with_the_songs_of(
         &mut self,
+        press: QueuePress,
         named: MediaLocation,
         cx: &mut Context<Self>,
         then: impl FnOnce(&mut Self, Vec<MediaLocation>, &mut Context<Self>) + 'static,
@@ -877,12 +886,11 @@ impl RootView {
         };
         let leaving = model.leaving();
 
-        cx.spawn(async move |this, cx| {
-            let expanded = cx
-                .background_executor()
-                .spawn(async move { serves.expand(&named, &|| leaving.is_raised()) })
-                .await;
-            let _ = this.update(cx, |this, cx| match expanded {
+        self.read_in_turn(
+            press,
+            move || serves.expand(&named, &|| leaving.is_raised()),
+            cx,
+            |this, expanded, cx| match expanded {
                 Ok(songs) => then(this, songs, cx),
 
                 Err(error) => {
@@ -892,9 +900,8 @@ impl RootView {
                         cx,
                     );
                 }
-            });
-        })
-        .detach();
+            },
+        );
     }
 }
 

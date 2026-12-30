@@ -79,34 +79,24 @@ pub(crate) fn album_menu_of(at: Point<Pixels>, album: &AlbumMenu) -> Menu {
     }
 
     let menu = Menu::at(at)
-        .does(Icon::Play, words::menu::play(), move |this, window, cx| {
-            this.plays_everything_in(Selection::Album(id), Placement::Queued, true, window, cx);
+        .does(Icon::Play, words::menu::play(), move |this, _, cx| {
+            this.plays_everything_in(Selection::Album(id), Placement::Queued, true, cx);
         })
-        .does(
-            Icon::Shuffle,
-            words::menu::shuffle(),
-            move |this, window, cx| {
-                this.shuffle_everything_in(Selection::Album(id), window, cx);
-            },
-        )
+        .does(Icon::Shuffle, words::menu::shuffle(), move |this, _, cx| {
+            this.shuffle_everything_in(Selection::Album(id), cx);
+        })
         .does(
             Icon::QueueNext,
             words::menu::play_next(),
-            move |this, window, cx| {
-                this.plays_everything_in(Selection::Album(id), Placement::Next, false, window, cx);
+            move |this, _, cx| {
+                this.plays_everything_in(Selection::Album(id), Placement::Next, false, cx);
             },
         )
         .does(
             Icon::QueueLast,
             words::menu::add_to_queue(),
-            move |this, window, cx| {
-                this.plays_everything_in(
-                    Selection::Album(id),
-                    Placement::Queued,
-                    false,
-                    window,
-                    cx,
-                );
+            move |this, _, cx| {
+                this.plays_everything_in(Selection::Album(id), Placement::Queued, false, cx);
             },
         )
         .apart()
@@ -178,34 +168,24 @@ pub(crate) fn artist_menu_of(at: Point<Pixels>, artist: &ArtistMenu) -> Menu {
     let id = artist.id;
 
     let menu = Menu::at(at)
-        .does(Icon::Play, words::menu::play(), move |this, window, cx| {
-            this.plays_everything_in(Selection::Artist(id), Placement::Queued, true, window, cx);
+        .does(Icon::Play, words::menu::play(), move |this, _, cx| {
+            this.plays_everything_in(Selection::Artist(id), Placement::Queued, true, cx);
         })
-        .does(
-            Icon::Shuffle,
-            words::menu::shuffle(),
-            move |this, window, cx| {
-                this.shuffle_everything_in(Selection::Artist(id), window, cx);
-            },
-        )
+        .does(Icon::Shuffle, words::menu::shuffle(), move |this, _, cx| {
+            this.shuffle_everything_in(Selection::Artist(id), cx);
+        })
         .does(
             Icon::QueueNext,
             words::menu::play_next(),
-            move |this, window, cx| {
-                this.plays_everything_in(Selection::Artist(id), Placement::Next, false, window, cx);
+            move |this, _, cx| {
+                this.plays_everything_in(Selection::Artist(id), Placement::Next, false, cx);
             },
         )
         .does(
             Icon::QueueLast,
             words::menu::add_to_queue(),
-            move |this, window, cx| {
-                this.plays_everything_in(
-                    Selection::Artist(id),
-                    Placement::Queued,
-                    false,
-                    window,
-                    cx,
-                );
+            move |this, _, cx| {
+                this.plays_everything_in(Selection::Artist(id), Placement::Queued, false, cx);
             },
         )
         .apart()
@@ -788,28 +768,24 @@ fn chosen_artists_menu(
     );
 
     Menu::at(at)
-        .does(Icon::Play, words::menu::play(), move |this, window, cx| {
-            this.plays_everything_in_each(play.clone(), Placement::Queued, true, window, cx);
+        .does(Icon::Play, words::menu::play(), move |this, _, cx| {
+            this.plays_everything_in_each(play.clone(), Placement::Queued, true, cx);
         })
-        .does(
-            Icon::Shuffle,
-            words::menu::shuffle(),
-            move |this, window, cx| {
-                this.shuffle_everything_in_each(shuffle.clone(), window, cx);
-            },
-        )
+        .does(Icon::Shuffle, words::menu::shuffle(), move |this, _, cx| {
+            this.shuffle_everything_in_each(shuffle.clone(), cx);
+        })
         .does(
             Icon::QueueNext,
             words::menu::play_next(),
-            move |this, window, cx| {
-                this.plays_everything_in_each(next.clone(), Placement::Next, false, window, cx);
+            move |this, _, cx| {
+                this.plays_everything_in_each(next.clone(), Placement::Next, false, cx);
             },
         )
         .does(
             Icon::QueueLast,
             words::menu::add_to_queue(),
-            move |this, window, cx| {
-                this.plays_everything_in_each(last.clone(), Placement::Queued, false, window, cx);
+            move |this, _, cx| {
+                this.plays_everything_in_each(last.clone(), Placement::Queued, false, cx);
             },
         )
         .apart()
@@ -859,28 +835,24 @@ pub(super) fn chosen_albums_menu(
     );
 
     Menu::at(at)
-        .does(Icon::Play, words::menu::play(), move |this, window, cx| {
-            this.plays_everything_in_each(play.clone(), Placement::Queued, true, window, cx);
+        .does(Icon::Play, words::menu::play(), move |this, _, cx| {
+            this.plays_everything_in_each(play.clone(), Placement::Queued, true, cx);
         })
-        .does(
-            Icon::Shuffle,
-            words::menu::shuffle(),
-            move |this, window, cx| {
-                this.shuffle_everything_in_each(shuffle.clone(), window, cx);
-            },
-        )
+        .does(Icon::Shuffle, words::menu::shuffle(), move |this, _, cx| {
+            this.shuffle_everything_in_each(shuffle.clone(), cx);
+        })
         .does(
             Icon::QueueNext,
             words::menu::play_next(),
-            move |this, window, cx| {
-                this.plays_everything_in_each(next.clone(), Placement::Next, false, window, cx);
+            move |this, _, cx| {
+                this.plays_everything_in_each(next.clone(), Placement::Next, false, cx);
             },
         )
         .does(
             Icon::QueueLast,
             words::menu::add_to_queue(),
-            move |this, window, cx| {
-                this.plays_everything_in_each(last.clone(), Placement::Queued, false, window, cx);
+            move |this, _, cx| {
+                this.plays_everything_in_each(last.clone(), Placement::Queued, false, cx);
             },
         )
         .apart()

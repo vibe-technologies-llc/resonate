@@ -29,7 +29,7 @@ use crate::{
         mosaic::{self, Mosaic},
         pointed::{self, LitUnderThePointer as _},
         reorder::{Listed, Shift},
-        root::{RootView, listed},
+        root::{QueuePress, RootView, listed},
         scrollbar::Scrollbars,
         sorting,
         spoken::{self, Spoken as _},
@@ -373,15 +373,18 @@ impl RootView {
                         .inset_at_the_end(rems(0.5))
                         .opacity(0.0)
                         .group_hover(SUGGESTION_CELL, |mark| mark.opacity(1.0))
-                        .on_click(cx.listener(
-                            move |this, _, window, cx| {
-                                cx.stop_propagation();
-                                this.with_the_rows_of(&playing, window, cx, |this, rows, _, cx| {
+                        .on_click(cx.listener(move |this, _, _, cx| {
+                            cx.stop_propagation();
+                            this.with_the_rows_of(
+                                QueuePress::Plays,
+                                &playing,
+                                cx,
+                                |this, rows, cx| {
                                     this.plays_in_order(cx);
                                     this.play(&rows, 0, cx);
-                                });
-                            },
-                        )),
+                                },
+                            );
+                        })),
                     ),
             )
             .child(
@@ -750,10 +753,10 @@ impl RootView {
                 Icon::QueueLast,
                 words::suggestions::queue_hint(),
             ),
-            move |this, window, cx| {
+            move |this, _, cx| {
                 let offers = explore_offers.clone();
 
-                this.with_the_rows_of(&queueing, window, cx, move |this, rows, _, cx| {
+                this.with_the_rows_of(QueuePress::Adds, &queueing, cx, move |this, rows, cx| {
                     if let Some(offers) = offers.filter(|offers| !offers.is_empty()) {
                         let woven = explore::weave_suggestion_tracks(&rows, offers);
 
@@ -777,9 +780,9 @@ impl RootView {
 
         self.in_the_pane_ring(
             kit::icon_button(id, Icon::QueueLast, words::suggestions::queue_hint()),
-            move |this, window, cx| {
+            move |this, _, cx| {
                 cx.stop_propagation();
-                this.with_the_rows_of(&queueing, window, cx, move |this, rows, _, cx| {
+                this.with_the_rows_of(QueuePress::Adds, &queueing, cx, move |this, rows, cx| {
                     this.queue(&listed(&rows), Placement::Queued, cx);
                 });
             },
@@ -803,10 +806,10 @@ impl RootView {
                 words::suggestions::play(),
                 words::suggestions::play_hint(),
             ),
-            move |this, window, cx| {
+            move |this, _, cx| {
                 let offers = explore_offers.clone();
 
-                this.with_the_rows_of(&playing, window, cx, move |this, rows, _, cx| {
+                this.with_the_rows_of(QueuePress::Plays, &playing, cx, move |this, rows, cx| {
                     if let Some(offers) = offers.filter(|offers| !offers.is_empty()) {
                         let woven = explore::weave_suggestion_tracks(&rows, offers);
 
@@ -836,10 +839,10 @@ impl RootView {
                 words::suggestions::shuffle(),
                 words::suggestions::shuffle_hint(),
             ),
-            move |this, window, cx| {
+            move |this, _, cx| {
                 let offers = explore_offers.clone();
 
-                this.with_the_rows_of(&shuffling, window, cx, move |this, rows, _, cx| {
+                this.with_the_rows_of(QueuePress::Plays, &shuffling, cx, move |this, rows, cx| {
                     if let Some(offers) = offers.filter(|offers| !offers.is_empty()) {
                         let woven = explore::weave_suggestion_tracks(&rows, offers);
 

@@ -1393,13 +1393,12 @@ impl RootView {
                     let id = *id;
                     Some(
                         kit::play_on_the_art("top-result-play", words::search::play_hint())
-                            .on_click(cx.listener(move |this, _: &ClickEvent, window, cx| {
+                            .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
                                 cx.stop_propagation();
                                 this.plays_everything_in(
                                     Selection::Artist(id),
                                     Placement::Queued,
                                     true,
-                                    window,
                                     cx,
                                 );
                             })),
@@ -1410,13 +1409,12 @@ impl RootView {
                     let id = *id;
                     Some(
                         kit::play_on_the_art("top-result-play", words::search::play_hint())
-                            .on_click(cx.listener(move |this, _: &ClickEvent, window, cx| {
+                            .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
                                 cx.stop_propagation();
                                 this.plays_everything_in(
                                     Selection::Album(id),
                                     Placement::Queued,
                                     true,
-                                    window,
                                     cx,
                                 );
                             })),
@@ -1546,13 +1544,13 @@ impl RootView {
                     ),
             )
             .on_click(
-                cx.listener(move |this, _: &ClickEvent, window, cx| match &clicked {
+                cx.listener(move |this, _: &ClickEvent, _, cx| match &clicked {
                     TopCardAction::Artist { id, .. } => this.opened(Selection::Artist(*id), cx),
                     TopCardAction::Album { id, .. } => this.opened(Selection::Album(*id), cx),
 
                     TopCardAction::Song(_) => {
                         if let Some((played, start)) = this.library.read(cx).played_from(0) {
-                            this.play_the_listing_from(&played, start, window, cx);
+                            this.play_the_listing_from(&played, start, cx);
                         }
                     }
 

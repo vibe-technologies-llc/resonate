@@ -769,6 +769,10 @@ impl PlayerModel {
         }
     }
 
+    pub fn queued_at(&self) -> u64 {
+        self.queued.revision
+    }
+
     pub fn is_queued_at(&self, revision: u64) -> bool {
         self.queued.revision == revision
     }

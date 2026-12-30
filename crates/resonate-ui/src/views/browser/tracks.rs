@@ -413,14 +413,14 @@ impl RootView {
                 ))
                 .debug_selector(move || format!("track-length-{index}")),
             )
-            .on_click(cx.listener(move |this, event: &ClickEvent, window, cx| {
+            .on_click(cx.listener(move |this, event: &ClickEvent, _, cx| {
                 if let Some(Chooses { shift, row }) = chooses
                     && this.reach_by_click(shift, row, event.modifiers(), cx)
                 {
                     return;
                 }
 
-                this.play_the_row(plays, &played, index, window, cx);
+                this.play_the_row(plays, &played, index, cx);
             }));
         let lifted = match chooses.filter(|chooses| chooses.row == index && !in_an_album) {
             Some(Chooses { shift, row }) => Lifted::tracks(
@@ -503,8 +503,8 @@ impl RootView {
         Menu::at(at)
             .queues(
                 move || Arc::clone(&queued),
-                move |this, window, cx| {
-                    this.play_the_row(plays, &pressed, index, window, cx);
+                move |this, _, cx| {
+                    this.play_the_row(plays, &pressed, index, cx);
                 },
             )
             .apart()

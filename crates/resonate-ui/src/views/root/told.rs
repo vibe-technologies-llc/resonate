@@ -148,6 +148,8 @@ impl RootView {
         };
         let kind = command.kind();
 
+        self.settles_what_is_waiting(zone, &command, cx);
+
         if let Err(error) = Self::zones(cx).send(zone, command) {
             tracing::warn!(%error, command = ?kind, "the engine refused a command");
 
@@ -155,6 +157,28 @@ impl RootView {
 
             toast::tell(Notice::Trouble(said), cx);
         }
+    }
+
+    fn settles_what_is_waiting(&self, zone: ZoneId, command: &Command, cx: &mut Context<Self>) {
+        let (replaces, starts) = match command {
+            Command::Load { autoplay, .. } => (true, *autoplay),
+            Command::Insert { play, .. } => (false, *play),
+            _ => return,
+        };
+        let queued_at =
+            (zone == self.zone_acted_on(cx)).then(|| self.player_acted_on(cx).read(cx).queued_at());
+
+        self.gathering.update(cx, |gathering, _| {
+            if replaces {
+                gathering.played_at_once(zone);
+            }
+
+            if let Some(queued_at) = queued_at
+                && starts
+            {
+                gathering.starts_over(zone, queued_at);
+            }
+        });
     }
 
     pub(crate) fn send_by_position(&self, command: Command, cx: &mut Context<Self>) {
