@@ -1,4 +1,10 @@
+use std::iter;
+
 const WIDTH: usize = 4;
+
+pub(crate) const LONGEST_WORKING_PLACE: usize = 64;
+
+const LONGEST_RESPREAD_PLACE: usize = 16;
 
 const STEP_AT: usize = 2;
 
@@ -102,6 +108,160 @@ impl Place {
 
         Self(bytes)
     }
+
+    fn run_between(
+        low: Option<&Self>,
+        high: Option<&Self>,
+        count: usize,
+        longest: usize,
+    ) -> Option<Vec<Self>> {
+        if let (Some(low), Some(high)) = (low, high)
+            && low >= high
+        {
+            return None;
+        }
+
+        let stepped: Option<Vec<Self>> = match (low, high) {
+            (low, None) => {
+                let first = low.map_or_else(Self::first, Self::after);
+                let onwards = iter::successors(Some(first), |place| Some(Self::after(place)));
+
+                Some(
+                    onwards
+                        .take(count)
+                        .take_while(|place| place.0.len() <= longest)
+                        .collect(),
+                )
+            }
+
+            (None, Some(high)) => {
+                let backwards =
+                    iter::successors(Some(Self::before(high)), |place| Some(Self::before(place)));
+                let mut run: Vec<Self> = backwards
+                    .take(count)
+                    .take_while(|place| place.0.len() <= longest)
+                    .collect();
+
+                run.reverse();
+                Some(run)
+            }
+
+            (Some(_), Some(_)) => None,
+        };
+
+        if let Some(run) = stepped.filter(|run| run.len() == count) {
+            return Some(run);
+        }
+
+        let mut run = Vec::with_capacity(count);
+
+        Self::halved(low, high, count, longest, &mut run).then_some(run)
+    }
+
+    fn halved(
+        low: Option<&Self>,
+        high: Option<&Self>,
+        count: usize,
+        longest: usize,
+        into: &mut Vec<Self>,
+    ) -> bool {
+        if count == 0 {
+            return true;
+        }
+
+        let middle = Self::between(low, high);
+        let below = count / 2;
+
+        if middle.0.len() > longest || !Self::halved(low, Some(&middle), below, longest, into) {
+            return false;
+        }
+
+        into.push(middle.clone());
+        Self::halved(Some(&middle), high, count - below - 1, longest, into)
+    }
+}
+
+pub(crate) fn settled(mut places: Vec<Option<Place>>) -> Vec<Place> {
+    let mut settled_to = 0;
+
+    while let Some(unplaced) = places[settled_to..].iter().position(Option::is_none) {
+        settled_to = settle_the_run_at(&mut places, settled_to + unplaced);
+    }
+
+    places.into_iter().flatten().collect()
+}
+
+fn settle_the_run_at(places: &mut [Option<Place>], start: usize) -> usize {
+    let mut from = start;
+    let mut to = unplaced_until(places, start);
+    let mut longest = LONGEST_WORKING_PLACE;
+
+    loop {
+        let (low, high) = around(places, from, to);
+
+        if let Some(run) = Place::run_between(low, high, to - from, longest) {
+            for (slot, place) in places[from..to].iter_mut().zip(run) {
+                *slot = Some(place);
+            }
+
+            return to;
+        }
+
+        let worth_trying_again = (to - from) + (to - from) / 4 + 1;
+
+        longest = LONGEST_RESPREAD_PLACE;
+
+        loop {
+            let (low, high) = around(places, from, to);
+            let leftwards = match (low, high) {
+                (Some(low), Some(high)) => low.0.len() > high.0.len(),
+                (Some(_), None) => true,
+                (None, _) => false,
+            };
+
+            if leftwards {
+                from -= 1;
+            } else {
+                to = unplaced_until(places, to + 1);
+            }
+
+            let (low, high) = around(places, from, to);
+
+            if (from == 0 && to == places.len())
+                || (to - from >= worth_trying_again && leave_room(low, high))
+            {
+                break;
+            }
+        }
+    }
+}
+
+fn unplaced_until(places: &[Option<Place>], from: usize) -> usize {
+    from + places[from..]
+        .iter()
+        .take_while(|place| place.is_none())
+        .count()
+}
+
+fn around(places: &[Option<Place>], from: usize, to: usize) -> (Option<&Place>, Option<&Place>) {
+    let low = from.checked_sub(1).and_then(|at| places[at].as_ref());
+    let high = places.get(to).and_then(Option::as_ref);
+
+    (low, high)
+}
+
+fn leave_room(low: Option<&Place>, high: Option<&Place>) -> bool {
+    match (low, high) {
+        (Some(low), Some(high)) => {
+            low < high
+                && low.0.len() <= LONGEST_RESPREAD_PLACE
+                && high.0.len() <= LONGEST_RESPREAD_PLACE
+        }
+
+        (Some(low), None) => Place::after(low).0.len() <= WIDTH,
+        (None, Some(high)) => Place::before(high).0.len() <= WIDTH,
+        (None, None) => true,
+    }
 }
 
 #[cfg(test)]
@@ -199,6 +359,160 @@ mod tests {
                 prop_assert!(last < next && next < high);
                 last = next;
             }
+        }
+    }
+
+    const INSERTIONS: usize = 3_000;
+    const A_LONG_PLACE: usize = 4_095;
+    const A_BLOCK_OF_TIES: usize = 2_000;
+
+    fn inserted(places: &[Place], at: usize) -> Vec<Place> {
+        let mut slots: Vec<Option<Place>> = places.iter().cloned().map(Some).collect();
+
+        slots.insert(at, None);
+        settled(slots)
+    }
+
+    fn rows_moved(before: &[Place], after: &[Place], at: usize) -> usize {
+        before
+            .iter()
+            .zip(after[..at].iter().chain(&after[at + 1..]))
+            .filter(|(before, after)| before != after)
+            .count()
+    }
+
+    fn assert_readable_and_in_order(places: &[Place]) {
+        for place in places {
+            assert!(place.0.len() <= LONGEST_WORKING_PLACE, "{place:?}");
+            assert_ne!(place.0.last(), Some(&0), "{place:?}");
+        }
+
+        assert!(places.windows(2).all(|pair| pair[0] < pair[1]));
+    }
+
+    #[test]
+    fn songs_added_again_and_again_at_one_spot_stay_short_and_move_few_rows() {
+        let just_after_the_first: fn(usize) -> usize = |_| 1;
+        let just_before_the_last: fn(usize) -> usize = |rows| rows - 1;
+        let in_the_middle: fn(usize) -> usize = |rows| rows / 2;
+
+        for spot in [just_after_the_first, just_before_the_last, in_the_middle] {
+            let mut places = settled(vec![None; 2]);
+            let mut moved = 0;
+
+            for _ in 0..INSERTIONS {
+                let at = spot(places.len());
+                let next = inserted(&places, at);
+
+                moved += rows_moved(&places, &next, at);
+                assert_readable_and_in_order(&next);
+                places = next;
+            }
+
+            assert!(moved > 0, "the spot never grew long enough to be re-placed");
+            assert!(moved < 2 * INSERTIONS, "{moved} rows moved");
+        }
+    }
+
+    fn assert_placed_between_its_neighbours(places: &[Place], at: usize) {
+        let place = &places[at];
+
+        assert!(place.0.len() <= LONGEST_WORKING_PLACE, "{place:?}");
+        assert_ne!(place.0.last(), Some(&0), "{place:?}");
+        assert!(at == 0 || places[at - 1] < *place);
+        assert!(places.get(at + 1).is_none_or(|next| place < next));
+    }
+
+    #[test]
+    fn a_song_put_between_rows_sharing_a_place_lands_between_them() {
+        let tied = vec![Place(vec![7]); A_BLOCK_OF_TIES];
+        let middle = A_BLOCK_OF_TIES / 2;
+
+        let places = inserted(&tied, middle);
+
+        assert_placed_between_its_neighbours(&places, middle);
+
+        assert_eq!(places[..middle], tied[..middle]);
+        assert!(places.windows(2).all(|pair| pair[0] <= pair[1]));
+    }
+
+    #[test]
+    fn rows_left_with_long_places_are_given_short_ones_when_a_song_goes_between_them() {
+        let long = |last: u8| {
+            let mut bytes = vec![9; A_LONG_PLACE];
+
+            bytes.push(last);
+            Place(bytes)
+        };
+        let held = vec![Place(vec![1]), long(1), long(2), long(3), Place(vec![200])];
+
+        let places = inserted(&held, 2);
+
+        assert_readable_and_in_order(&places);
+
+        assert_eq!(places.first(), held.first());
+        assert_eq!(places.last(), held.last());
+    }
+
+    #[test]
+    fn a_song_put_before_the_lowest_or_after_the_highest_places_there_are_stays_short() {
+        let mut lowest = vec![0; A_LONG_PLACE];
+        let mut highest = vec![255; A_LONG_PLACE];
+
+        lowest.push(1);
+        highest.push(1);
+
+        let held = vec![Place(lowest), Place(highest)];
+
+        let before = inserted(&held, 0);
+        let after = inserted(&held, held.len());
+
+        assert_placed_between_its_neighbours(&before, 0);
+        assert_placed_between_its_neighbours(&after, held.len());
+    }
+
+    fn a_held_place() -> impl Strategy<Value = Place> {
+        let spelled = prop_oneof![
+            proptest::collection::vec(any::<u8>(), 0..6),
+            proptest::collection::vec(prop_oneof![Just(0_u8), Just(255_u8)], 0..90),
+        ];
+
+        (spelled, 1_u8..).prop_map(|(mut bytes, last)| {
+            bytes.push(last);
+            Place(bytes)
+        })
+    }
+
+    proptest! {
+        #[test]
+        fn whatever_places_are_held_every_new_one_is_short_and_between_its_neighbours(
+            mut held in proptest::collection::vec(a_held_place(), 0..24),
+            unplaced in proptest::collection::vec(any::<proptest::sample::Index>(), 1..24),
+        ) {
+            held.sort();
+
+            let mut slots: Vec<Option<Place>> = held.into_iter().map(Some).collect();
+
+            for index in unplaced {
+                slots.insert(index.index(slots.len() + 1), None);
+            }
+
+            let places = settled(slots.clone());
+
+            prop_assert_eq!(places.len(), slots.len());
+
+            for (at, (slot, place)) in slots.iter().zip(&places).enumerate() {
+                if slot.as_ref() == Some(place) {
+                    continue;
+                }
+
+                prop_assert!(place.0.len() <= LONGEST_WORKING_PLACE);
+                prop_assert_ne!(place.0.last(), Some(&0));
+                prop_assert!(at == 0 || places[at - 1] < *place);
+                prop_assert!(places.get(at + 1).is_none_or(|next| place < next));
+            }
+
+            prop_assert!(places.windows(2).all(|pair| pair[0] <= pair[1]));
         }
     }
 }

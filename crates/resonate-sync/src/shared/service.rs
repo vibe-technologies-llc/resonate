@@ -42,7 +42,7 @@ use crate::{
             BUNDLE_OPS_AT_MOST, EntryId, LARGEST_BUNDLE_OPENED, MemberId, SharedList, SharedOp,
             decoded_ops, encoded_ops,
         },
-        place::Place,
+        place,
         store::{Kept, Me, Store},
     },
     wall_nanos,
@@ -351,6 +351,10 @@ impl Resolving for Doing<'_> {
     fn stamped(&mut self) -> Stamp {
         self.clock.now(self.device)
     }
+
+    fn device(&self) -> DeviceId {
+        self.device
+    }
 }
 
 pub fn web_link(to: Invited, code: &str, server: Option<&str>) -> Option<String> {
@@ -566,21 +570,19 @@ impl Running {
         });
 
         let mut written = Vec::with_capacity(local.entries.len());
-        let mut place: Option<Place> = None;
+        let places = place::settled(vec![None; local.entries.iter().flatten().count()]);
 
-        for recording in local.entries.iter().flatten() {
+        for (recording, place) in local.entries.iter().flatten().zip(places) {
             let entry = EntryId(random_bytes()?);
-            let here = place.as_ref().map_or_else(Place::first, Place::after);
 
             ops.push(SharedOp::Added {
                 entry,
                 recording: recording.clone(),
-                place: here.clone(),
+                place,
                 by: Some(me.member),
                 stamp: stamped(),
             });
             written.push(entry);
-            place = Some(here);
         }
 
         let mut list = SharedList::default();
@@ -2065,7 +2067,7 @@ mod tests {
     use std::time::Duration;
 
     use super::*;
-    use crate::{STAMP_AHEAD_OF_THE_WALL_AT_MOST_NANOS, key::DEVICE_BYTES};
+    use crate::{STAMP_AHEAD_OF_THE_WALL_AT_MOST_NANOS, key::DEVICE_BYTES, shared::place::Place};
 
     const AN_HOUR_NANOS: i64 = 60 * 60 * 1_000_000_000;
 

@@ -6,7 +6,7 @@ use crate::{
     Result, Stamp,
     error::{Error, Malformed},
     key::hex,
-    shared::place::Place,
+    shared::place::{LONGEST_WORKING_PLACE, Place},
     wire::{LONGEST_TEXT, Reader, Writer, reserved},
 };
 
@@ -19,12 +19,14 @@ pub const PEOPLE_KEPT_AT_MOST: usize = 1024;
 
 pub const BUNDLE_OPS_AT_MOST: usize = 256;
 pub const KEPT_OPS_AT_MOST: usize = ENTRIES_KEPT_AT_MOST + PEOPLE_KEPT_AT_MOST + 1;
-const LONGEST_PLACE: usize = 4096;
+pub(crate) const LONGEST_PLACE: usize = 4096;
 const HONEST_OP_AT_MOST: usize = 5 * LONGEST_TEXT + LONGEST_PLACE + 256;
 pub const LARGEST_BUNDLE_OPENED: usize = BUNDLE_OPS_AT_MOST * HONEST_OP_AT_MOST;
 
 const LARGEST_OP: usize = 256 * 1024;
 const OP_AT_LEAST: usize = 1;
+
+const _: () = assert!(LONGEST_WORKING_PLACE < LONGEST_PLACE);
 
 const ADDED: u8 = 0;
 const MOVED: u8 = 1;
@@ -91,6 +93,17 @@ impl SharedOp {
         }
     }
 
+    pub const fn place(&self) -> Option<&Place> {
+        match self {
+            Self::Added { place, .. } | Self::Moved { place, .. } => Some(place),
+
+            Self::Removed { .. }
+            | Self::Renamed { .. }
+            | Self::Member { .. }
+            | Self::Left { .. } => None,
+        }
+    }
+
     pub const fn stamp_mut(&mut self) -> &mut Stamp {
         match self {
             Self::Added { stamp, .. }
@@ -116,14 +129,14 @@ pub fn encoded_ops(ops: &[SharedOp]) -> Vec<u8> {
 }
 
 pub fn decoded_ops(bytes: &[u8]) -> Result<Vec<SharedOp>> {
-    decoded_at_most(bytes, BUNDLE_OPS_AT_MOST)
+    decoded_at_most(bytes, BUNDLE_OPS_AT_MOST, LONGEST_PLACE)
 }
 
 pub fn decoded_kept_ops(bytes: &[u8]) -> Result<Vec<SharedOp>> {
-    decoded_at_most(bytes, KEPT_OPS_AT_MOST)
+    decoded_at_most(bytes, KEPT_OPS_AT_MOST, LARGEST_OP)
 }
 
-fn decoded_at_most(bytes: &[u8], most: usize) -> Result<Vec<SharedOp>> {
+fn decoded_at_most(bytes: &[u8], most: usize, longest_place: usize) -> Result<Vec<SharedOp>> {
     let mut reader = Reader::new(bytes);
 
     let count = reader.count_of(OP_AT_LEAST)?;
@@ -135,7 +148,7 @@ fn decoded_at_most(bytes: &[u8], most: usize) -> Result<Vec<SharedOp>> {
     let mut ops = reserved(count);
 
     for _ in 0..count {
-        if let Some(op) = decoded_op(reader.bytes(LARGEST_OP)?)? {
+        if let Some(op) = decoded_op(reader.bytes(LARGEST_OP)?, longest_place)? {
             ops.push(op);
         }
     }
@@ -215,14 +228,14 @@ fn encoded_op(op: &SharedOp) -> Vec<u8> {
     writer.finish()
 }
 
-fn decoded_op(bytes: &[u8]) -> Result<Option<SharedOp>> {
+fn decoded_op(bytes: &[u8], longest_place: usize) -> Result<Option<SharedOp>> {
     let mut reader = Reader::new(bytes);
 
     let op = match reader.byte()? {
         ADDED => SharedOp::Added {
             entry: EntryId(reader.fixed()?),
             recording: reader.recording()?,
-            place: placed(reader.bytes(LONGEST_PLACE)?)?,
+            place: placed(reader.bytes(longest_place)?)?,
             by: if reader.flag()? {
                 Some(MemberId(reader.fixed()?))
             } else {
@@ -232,7 +245,7 @@ fn decoded_op(bytes: &[u8]) -> Result<Option<SharedOp>> {
         },
         MOVED => SharedOp::Moved {
             entry: EntryId(reader.fixed()?),
-            place: placed(reader.bytes(LONGEST_PLACE)?)?,
+            place: placed(reader.bytes(longest_place)?)?,
             stamp: reader.stamp()?,
         },
         REMOVED => SharedOp::Removed {
@@ -312,6 +325,7 @@ pub struct Listed {
     pub entry: EntryId,
     pub recording: Recording,
     pub place: Place,
+    pub placed: Stamp,
     pub by: Option<MemberId>,
 }
 
@@ -469,17 +483,26 @@ impl SharedList {
     }
 
     pub fn rows(&self) -> Vec<Listed> {
+        let mut rows = self.placed_rows();
+
+        rows.truncate(ROWS_AT_MOST);
+
+        rows
+    }
+
+    pub(crate) fn placed_rows(&self) -> Vec<Listed> {
         let mut rows: Vec<Listed> = self
             .rows
             .iter()
             .filter_map(|(entry, row)| {
                 let recording = row.recording.as_ref()?;
-                let (place, _) = row.placed.as_ref()?;
+                let (place, placed) = row.placed.as_ref()?;
 
                 Some(Listed {
                     entry: *entry,
                     recording: recording.clone(),
                     place: place.clone(),
+                    placed: *placed,
                     by: row.by,
                 })
             })
@@ -490,7 +513,6 @@ impl SharedList {
                 .cmp(&other.place)
                 .then_with(|| one.entry.cmp(&other.entry))
         });
-        rows.truncate(ROWS_AT_MOST);
 
         rows
     }

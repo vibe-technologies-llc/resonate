@@ -243,6 +243,13 @@ const fn nanos_too_far_ahead(nanos: i64, wall: i64) -> bool {
 }
 
 impl Stamp {
+    pub(crate) const fn just_after(self, device: DeviceId) -> Self {
+        Self {
+            nanos: self.nanos.saturating_add(1),
+            device,
+        }
+    }
+
     pub const fn too_far_ahead_of(self, wall: i64) -> bool {
         nanos_too_far_ahead(self.nanos, wall)
     }

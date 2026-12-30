@@ -117,8 +117,44 @@ people adding at one spot both keep their song, ordered by entry id. A snapshot 
 compaction needs no second format; an op of a later build is passed over. **A list shows at most
 `ROWS_AT_MOST` (10 000) rows**, the first by place and entry id after the fold, so a stranger's
 server cannot fill a catalog playlist with millions and every device cuts the same rows whatever
-order the ops arrived in; the diff, the catalog write and a look all read `rows()`, so none sees a
-row the others do not (`a_list_shows_only_so_many_rows_the_same_ones_whatever_order_they_arrived_in`).
+order the ops arrived in; the catalog write and a look read `rows()` and the diff pairs against the
+same rows, so none sees a row the others do not
+(`a_list_shows_only_so_many_rows_the_same_ones_whatever_order_they_arrived_in`).
+**No place minted here is longer than `LONGEST_WORKING_PLACE` (64 bytes)**, far under the
+`LONGEST_PLACE` (4,096) a reader takes: a place grows by a byte for about every eight songs put at
+one spot, and an op past the limit is refused wherever it is decoded, its writer's own device
+included. `settled` (`shared/place.rs`) is the one way places are minted, by a diff and by a new
+share: it is given the rows in the order wanted, those needing a place left empty, and fills each run
+between its neighbours (`Place::after` and `Place::before` at the ends, halving between two, so a
+paste of thousands costs bytes by the logarithm). Where the neighbours leave no room under the
+ceiling (crowded by songs put at one spot, sharing a place because two people added there at once,
+or long because an older build wrote them) the run takes in the rows beside it, on the side of the
+longer place, until the places either side are apart and at most `LONGEST_RESPREAD_PLACE` (16) bytes
+and nothing put between them is longer. A row moved so is a `Moved` like any other, so an older
+build follows it, and neither the wire nor the limit changes. 16 was measured: at one spot about one
+row moves for each song added, at most some 500 in one edit, once in some 480 songs, while from 24
+up a run spread out is itself too long to bound the next one and thousands of rows move
+(`songs_added_again_and_again_at_one_spot_stay_short_and_move_few_rows`,
+`thousands_of_songs_put_between_the_same_two_are_all_read_back_and_in_order`,
+`whatever_places_are_held_every_new_one_is_short_and_between_its_neighbours`). A song put after a
+row whose place others not held here share goes after them, moving nothing, and one put between
+two listed rows sharing a place moves them apart
+(`a_song_put_between_two_sharing_a_place_lands_where_it_was_put`).
+**A row moved only to make room is stamped just after the placement it replaces**
+(`Stamp::just_after`), not now, so a drag another person made of it meanwhile wins however late it
+is heard; a row the listener moved is stamped now
+(`a_song_dragged_while_another_makes_room_around_it_stays_where_it_was_dragged`). Two people making
+room at once converge row by row, equal stamps tying by device
+(`two_people_re_placing_the_same_rows_at_once_end_on_the_same_list`); a song one of them put among
+the old places may then stand some rows off within what was spread out. Room is made over every row
+placed, the ones past the 10,000 shown too, so no row is carried across them
+(`making_room_never_takes_a_row_past_the_ones_shown`).
+**A list an older build kept with a place past the limit is healed as it loads**: the kept state and
+owed ops are read taking a place as long as an op may be (`decoded_kept_ops`; the wire's
+`decoded_ops` stays at `LONGEST_PLACE`), `Kept::shortened_past_the_longest_place` gives those rows
+short places and owes the whole list again, since such an op already sent was passed over with its
+whole bundle
+(`a_list_an_older_build_kept_with_places_past_the_longest_loads_and_sends_short_ones`).
 **A record read off the wire holds at most `BUNDLE_OPS_AT_MOST` (256) ops and inflates to at most `LARGEST_BUNDLE_OPENED`** (`decoded_ops`; the kept list and the owed ops read under `decoded_kept_ops`, which allows a whole list), and `SharedList::apply` answers whether the list changed, so the service never clones the list to compare.
 **What a device owes goes up in as many `Append`s as it takes**: `append_frames` seals the bundles in
 turn into `AppendFrame`s of at most `BLOBS_A_FRAME_AT_MOST` blobs and `APPEND_BYTES_AT_MOST` (half a

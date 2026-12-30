@@ -13,9 +13,10 @@ use crate::{
         Access,
         moved::Personal,
         op::{
-            ENTRY_BYTES, EntryId, MEMBER_BYTES, MemberId, SharedList, SharedOp, decoded_kept_ops,
-            encoded_ops,
+            ENTRY_BYTES, EntryId, LONGEST_PLACE, MEMBER_BYTES, MemberId, SharedList, SharedOp,
+            decoded_kept_ops, encoded_ops,
         },
+        place::{self, Place},
     },
     wall_nanos,
     wire::Incarnation,
@@ -186,6 +187,50 @@ impl Kept {
 
         true
     }
+
+    pub fn shortened_past_the_longest_place(&mut self) -> bool {
+        let rows = self.list.placed_rows();
+        let rows_outgrown = rows.iter().any(|row| outgrown(&row.place));
+        let owed_outgrown = self
+            .owed
+            .iter()
+            .flat_map(|(_, ops)| ops)
+            .any(|op| op.place().is_some_and(outgrown));
+
+        if !rows_outgrown && !owed_outgrown {
+            return false;
+        }
+
+        let places = place::settled(
+            rows.iter()
+                .map(|row| (!outgrown(&row.place)).then(|| row.place.clone()))
+                .collect(),
+        );
+
+        for (row, place) in rows.into_iter().zip(places) {
+            if row.place != place {
+                self.list.apply(&SharedOp::Moved {
+                    entry: row.entry,
+                    place,
+                    stamp: row.placed.just_after(self.device),
+                });
+            }
+        }
+
+        if self.access.may_edit() {
+            self.owe_everything();
+        }
+
+        tracing::info!(
+            "a shared playlist's places past the longest read back were made short, so it is owed whole again"
+        );
+
+        true
+    }
+}
+
+fn outgrown(place: &Place) -> bool {
+    place.0.len() > LONGEST_PLACE
 }
 
 fn stamps_owed(owed: &mut [(i64, Vec<SharedOp>)]) -> impl Iterator<Item = &mut Stamp> {
@@ -342,7 +387,10 @@ impl Store {
         let wall = wall_nanos();
 
         for kept in &mut lists {
-            if kept.restamped_past_the_bound(wall) {
+            let restamped = kept.restamped_past_the_bound(wall);
+            let shortened = kept.shortened_past_the_longest_place();
+
+            if restamped || shortened {
                 self.keep(kept)?;
             }
         }
@@ -520,7 +568,7 @@ mod tests {
     use resonate_core::Recording;
 
     use super::*;
-    use crate::{Stamp, shared::place::Place};
+    use crate::{Stamp, shared::op::decoded_ops};
 
     fn stamp() -> Stamp {
         Stamp {
@@ -862,6 +910,61 @@ mod tests {
         assert!(kept.owed.is_empty());
         assert!(!again);
         assert!(kept.stamped().nanos > wall + 1);
+    }
+
+    #[test]
+    fn a_list_an_older_build_kept_with_places_past_the_longest_loads_and_sends_short_ones() {
+        let mut store = Store::in_memory().expect("a store");
+        let mut kept = a_list();
+        let past_the_longest = |byte| Place(vec![byte; LONGEST_PLACE + 1]);
+        let second = SharedOp::Added {
+            entry: EntryId([9; ENTRY_BYTES]),
+            recording: Recording {
+                mbid: None,
+                title: "Ebb".to_owned(),
+                artist: "Example Band".to_owned(),
+                album: "Low Tide".to_owned(),
+                length: None,
+            },
+            place: past_the_longest(0x90),
+            by: None,
+            stamp: stamp(),
+        };
+        let moved = SharedOp::Moved {
+            entry: EntryId([2; ENTRY_BYTES]),
+            place: past_the_longest(0x91),
+            stamp: at_the_wall(),
+        };
+
+        kept.list.apply(&second);
+        kept.list.apply(&moved);
+        kept.owed = vec![(1, vec![second]), (2, vec![moved])];
+        store.keep(&kept).expect("kept as an older build kept it");
+
+        let loaded = store.lists().expect("read").remove(0);
+        let read_again = store.lists().expect("read again").remove(0);
+
+        let rows: Vec<EntryId> = loaded.list.rows().iter().map(|row| row.entry).collect();
+        let mut heard = SharedList::default();
+
+        for (_, ops) in &loaded.owed {
+            for op in decoded_ops(&encoded_ops(ops)).expect("every owed op reads back") {
+                heard.apply(&op);
+            }
+        }
+
+        assert_eq!(rows, [EntryId([9; ENTRY_BYTES]), EntryId([2; ENTRY_BYTES])]);
+        assert_eq!(heard, loaded.list);
+        assert_eq!(loaded.cursor, 0);
+        assert_eq!(read_again.list, loaded.list);
+        assert_eq!(read_again.owed, loaded.owed);
+    }
+
+    fn at_the_wall() -> Stamp {
+        Stamp {
+            nanos: wall_nanos(),
+            device: DeviceId([1; DEVICE_BYTES]),
+        }
     }
 
     #[test]
