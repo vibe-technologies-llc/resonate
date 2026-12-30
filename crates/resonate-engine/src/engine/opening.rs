@@ -1,7 +1,11 @@
 use resonate_core::Frames;
 
 use super::{Engine, Opening, Track, Unwrapped};
-use crate::{Error, Event, Result, TransportState, queue::QueueItem};
+use crate::{
+    Error, Event, GainKind, ReplayGainMode, Result, TransportState,
+    albums::{AlbumPlace, RowKey},
+    queue::QueueItem,
+};
 
 impl Engine {
     pub(super) fn start(&mut self, at: Frames) -> Result<()> {
@@ -33,7 +37,7 @@ impl Engine {
     }
 
     pub(super) fn land_the_opening(&mut self) {
-        let Some(landed) = self.opening.as_ref().and_then(Opening::landed) else {
+        let Some(landed) = self.opening_to_be_heard().and_then(Opening::landed) else {
             return;
         };
         let Some(Opening { item, at, .. }) = self.opening.take() else {
@@ -87,7 +91,14 @@ impl Engine {
         unwrapped: Unwrapped,
         at: Frames,
     ) -> Result<()> {
-        let track = Track::of(item, unwrapped, &self.sources, &self.config);
+        let kind = (self.config.replay_gain == ReplayGainMode::Auto).then(|| {
+            let place = AlbumPlace::of(&unwrapped.info.tags);
+
+            self.places.note(RowKey::of(item), place.clone());
+            self.kind_of_the_row(item, place.as_ref(), None, 0)
+                .unwrap_or(GainKind::Track)
+        });
+        let track = Track::of(item, unwrapped, &self.sources, &self.config, kind);
         let at = track
             .info
             .duration
@@ -95,6 +106,7 @@ impl Engine {
             .map_or(at, |_| Frames::ZERO);
 
         self.track = Some(track);
+        self.remember_the_kind_heard();
         self.unbound = (!self.playing).then_some(at);
 
         let bound = self.rebind(Some(at), None);

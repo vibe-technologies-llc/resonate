@@ -8,6 +8,7 @@ pub enum ReplayGainMode {
     Off,
     Track,
     Album,
+    Auto,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]

@@ -17,6 +17,7 @@ pub enum GainMode {
     Off,
     Track,
     Album,
+    Auto,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, uniffi::Enum)]
@@ -217,6 +218,7 @@ impl PlaybackPreferences {
                 GainMode::Off => ReplayGainMode::Off,
                 GainMode::Track => ReplayGainMode::Track,
                 GainMode::Album => ReplayGainMode::Album,
+                GainMode::Auto => ReplayGainMode::Auto,
             }));
         }
 

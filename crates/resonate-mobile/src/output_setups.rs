@@ -98,6 +98,7 @@ const GAINS: &[(GainMode, &str)] = &[
     (GainMode::Off, "off"),
     (GainMode::Track, "track"),
     (GainMode::Album, "album"),
+    (GainMode::Auto, "auto"),
 ];
 
 const QUALITIES: &[(ResamplingQuality, &str)] = &[

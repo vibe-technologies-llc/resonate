@@ -1016,7 +1016,8 @@
 "processing.phase.minimum" = "מינימלית";
 "processing.replay-gain" = "ReplayGain";
 "processing.replay-gain.album" = "אלבום";
-"processing.replay-gain.footer" = "משתמש בתגיות ההגבר שבקבצים כדי לאזן את העוצמה.";
+"processing.replay-gain.auto" = "אוטומטי";
+"processing.replay-gain.footer" = "משתמש בתגיות ההגבר שבקבצים כדי לאזן את העוצמה. “אוטומטי” לוקח את הגברת האלבום כשאלבום מתנגן לפי הסדר ואת הגברת הרצועה בכל מקרה אחר.";
 "processing.replay-gain.track" = "רצועה";
 "processing.resampling" = "דגימה מחדש";
 "processing.resampling.balanced" = "מאוזנת";
@@ -1373,6 +1374,7 @@
 "settings.output.summary" = "בחירת התקן וכוונון החוצץ";
 "settings.output.title" = "פלט שמע";
 "settings.processing.album-gain" = "ReplayGain לפי אלבום";
+"settings.processing.auto-gain" = "ReplayGain אוטומטי";
 "settings.processing.inner.crossfeed" = "הזנה צולבת";
 "settings.processing.inner.filter-phase" = "פאזת המסנן";
 "settings.processing.inner.lossy-restoration" = "שחזור קבצים עם אובדן";

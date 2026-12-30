@@ -9,7 +9,8 @@ use super::{
     output::{Output, heard_amplitude},
 };
 use crate::{
-    Event, OutputPlan,
+    Event, GainKind, OutputPlan, ReplayGainMode,
+    albums::{AlbumPlace, RowKey},
     pipeline::{plan_output, replay_gain_as_planned},
     queue::QueueItem,
     ring::TURNS_WAITING_AT_MOST,
@@ -127,7 +128,11 @@ impl Engine {
         }
     }
 
-    fn plan_on_the_open_stream(&self, unwrapped: &Unwrapped) -> Option<OutputPlan> {
+    fn plan_on_the_open_stream(
+        &self,
+        unwrapped: &Unwrapped,
+        kind: Option<GainKind>,
+    ) -> Option<OutputPlan> {
         let output = self.output.as_ref()?;
 
         if output.plan.stream != output.status.negotiated {
@@ -135,7 +140,7 @@ impl Engine {
         }
 
         let sink = self.bound_sink()?;
-        let replay_gain = levelled(&self.config, &unwrapped.info, unwrapped.hints);
+        let replay_gain = levelled(&self.config, &unwrapped.info, unwrapped.hints, kind).gain;
 
         let wanted = plan_output(unwrapped.decoded(), &sink, &self.config, replay_gain);
         self.keeps_its_stream_for(&wanted).then_some(wanted)
@@ -146,7 +151,7 @@ impl Engine {
             return Handing::Refused;
         }
 
-        if self.is_settling() {
+        if self.is_settling() || self.owes_a_kind() {
             return self.waits_while_the_ring_holds();
         }
 
@@ -163,7 +168,7 @@ impl Engine {
             .as_ref()
             .is_none_or(|ahead| ahead.opening.item != next || ahead.lost)
         {
-            self.ahead = Some(Ahead::begin(next, &self.sources));
+            self.ahead = Some(Ahead::begin(next.clone(), &self.sources));
         }
 
         let Some(ahead) = self.ahead.as_mut() else {
@@ -178,8 +183,25 @@ impl Engine {
             };
         }
 
-        let wanted = match self.ahead.as_ref().and_then(|ahead| ahead.came.as_ref()) {
-            Some(Ok(unwrapped)) => self.plan_on_the_open_stream(unwrapped),
+        let came = self.ahead.as_ref().and_then(|ahead| ahead.came.as_ref());
+        let kind = match came {
+            Some(Ok(unwrapped)) if self.config.replay_gain == ReplayGainMode::Auto => {
+                let Some(kind) = self.kind_of_the_row(
+                    &next,
+                    AlbumPlace::of(&unwrapped.info.tags).as_ref(),
+                    self.track.as_ref(),
+                    self.boundaries.len() + 1,
+                ) else {
+                    return self.waits_while_the_ring_holds();
+                };
+                Some(kind)
+            }
+
+            Some(_) | None => None,
+        };
+
+        let wanted = match came {
+            Some(Ok(unwrapped)) => self.plan_on_the_open_stream(unwrapped, kind),
             Some(Err(_)) | None => None,
         };
         let (Some(wanted), Some(output)) = (wanted, self.output.as_ref()) else {
@@ -202,7 +224,7 @@ impl Engine {
             return Handing::Refused;
         };
 
-        self.hand_on_to(&opening.item, unwrapped, wanted, alike || carries);
+        self.hand_on_to(&opening.item, unwrapped, wanted, kind, alike || carries);
         Handing::Handed
     }
 
@@ -211,9 +233,13 @@ impl Engine {
         item: &QueueItem,
         unwrapped: Unwrapped,
         wanted: OutputPlan,
+        kind: Option<GainKind>,
         holds_the_leaving: bool,
     ) {
-        let entering = Track::of(item, unwrapped, &self.sources, &self.config);
+        let entering = Track::of(item, unwrapped, &self.sources, &self.config, kind);
+
+        self.places.note(RowKey::of(item), entering.place.clone());
+
         let Some(leaving) = self.track.replace(entering) else {
             return;
         };
@@ -510,6 +536,7 @@ impl Engine {
             self.seeks = self.seeks.stepped();
         }
 
+        self.remember_the_kind_heard();
         self.heard_at_least = None;
         self.renegotiations = 0;
         self.failures = 0;

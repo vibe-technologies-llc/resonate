@@ -8,7 +8,7 @@ use resonate_core::{Frames, Span};
 
 use super::{
     Answer, Answering, Deferred, EVENTS_OWED_AT_MOST, Engine, Following, OPENING_ANSWERED_WITHIN,
-    ReadBy, Retuning, levelled,
+    ReadBy, Retuning,
 };
 use crate::{Command, CommandKind, Error, Event, Reply, Request, Result, Sleeping, Stepping};
 
@@ -453,8 +453,7 @@ impl Engine {
                 self.config.true_peak = on;
 
                 if let Some(track) = self.track.as_mut() {
-                    track.replay_gain = levelled(&self.config, &track.info, track.hints);
-                    track.published = None;
+                    track.level(&self.config);
                     track.measure_where_wanted(&self.sources, &self.config);
                 }
                 self.rebind_where_it_stands()

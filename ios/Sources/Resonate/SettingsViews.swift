@@ -192,6 +192,7 @@ extension SettingsPlace {
             switch library.preferences?.replayGain {
             case .track: return said("settings.processing.track-gain")
             case .album: return said("settings.processing.album-gain")
+            case .auto: return said("settings.processing.auto-gain")
             default: return summary
             }
         case .output:
@@ -481,6 +482,7 @@ struct ProcessingView: View {
                         Text("common.off").tag(GainMode.off)
                         Text("processing.replay-gain.track").tag(GainMode.track)
                         Text("processing.replay-gain.album").tag(GainMode.album)
+                        Text("processing.replay-gain.auto").tag(GainMode.auto)
                     }
                     Toggle("processing.true-peak", isOn: binding(settings.truePeak) { $0.truePeak = $1 })
                 } footer: {

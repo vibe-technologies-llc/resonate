@@ -12,7 +12,7 @@ public struct OutputRoute: Equatable, Sendable {
 
 
 extension GainMode {
-    public static let every: [GainMode] = [.off, .track, .album]
+    public static let every: [GainMode] = [.off, .track, .album, .auto]
     public var name: String { "\(self)" }
     public static func named(_ name: String?) -> GainMode? { every.first { $0.name == name } }
 }

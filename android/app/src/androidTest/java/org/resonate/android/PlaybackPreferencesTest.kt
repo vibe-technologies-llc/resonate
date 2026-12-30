@@ -135,6 +135,23 @@ class PlaybackPreferencesTest {
     }
 
     @Test
+    fun theAutomaticReplayGainModeIsKeptAndAnOlderChoiceStillReads() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val name = "gain-test-${System.nanoTime()}"
+        val storage = context.getSharedPreferences(name, Context.MODE_PRIVATE)
+        val store = PlaybackPreferencesStore(storage, ResourceWords(context.resources))
+        try {
+            store.write(defaultPlaybackPreferences().copy(replayGain = GainMode.AUTO))
+            assertEquals(GainMode.AUTO, store.read().replayGain)
+
+            assertTrue(storage.edit().putString("replay-gain", "ALBUM").commit())
+            assertEquals(GainMode.ALBUM, store.read().replayGain)
+        } finally {
+            context.deleteSharedPreferences(name)
+        }
+    }
+
+    @Test
     fun aCurveBoundToAnOutputIsReadForThatOutputAndWrittenToItAlone() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val name = "route-test-${System.nanoTime()}"

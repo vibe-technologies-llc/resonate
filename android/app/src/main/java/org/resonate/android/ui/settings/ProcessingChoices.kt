@@ -42,6 +42,11 @@ fun gainChoices(words: Words): List<Choice<GainMode>> =
             words.string(R.string.processing_gain_album),
             words.string(R.string.processing_gain_album_detail),
         ),
+        Choice(
+            GainMode.AUTO,
+            words.string(R.string.processing_gain_auto),
+            words.string(R.string.processing_gain_auto_detail),
+        ),
     )
 
 val gainChoices: List<Choice<GainMode>>

@@ -20,9 +20,10 @@ use self::{
     output::{Kept, Output, Retiring},
 };
 use crate::{
-    Backend, CommandKind, EngineConfig, Error, Event, HeardClock, Loop, Opener, OutputPlan,
-    Published, ReplayGainMode, Reply, Request, Result, Seeks, Sight, Sleeping, Stepping,
-    StreamDigest, Surveyor, TransportState, Watched,
+    Backend, CommandKind, EngineConfig, Error, Event, GainKind, HeardClock, Loop, Opener,
+    OutputPlan, Published, ReplayGainMode, Reply, Request, Result, Seeks, Sight, Sleeping,
+    Stepping, StreamDigest, Surveyor, TransportState, Watched,
+    albums::{AlbumPlace, Places, RowKey},
     audition::{Audition, Contested},
     lending::{Block, Decoding, Lost, Returned},
     measure::{Measured, Measuring},
@@ -138,6 +139,9 @@ struct Track {
     layout: Option<Arc<BoxLayout>>,
     hints: TrackHints,
     replay_gain: AppliedGain,
+    gain_taken: Option<GainKind>,
+    kind: Option<GainKind>,
+    place: Option<AlbumPlace>,
     peak: Peak,
     decoded: AudioBuffer,
     decoded_at: usize,
@@ -374,6 +378,7 @@ impl Track {
         unwrapped: Unwrapped,
         sources: &Arc<Sources>,
         config: &EngineConfig,
+        kind: Option<GainKind>,
     ) -> Self {
         let Unwrapped {
             decoder,
@@ -382,7 +387,12 @@ impl Track {
             layout,
         } = unwrapped;
 
-        let replay_gain = levelled(config, &info, hints);
+        let Levelled {
+            gain: replay_gain,
+            taken: gain_taken,
+        } = levelled(config, &info, hints, kind);
+        let place = AlbumPlace::of(&info.tags);
+
         let mut track = Self {
             id: item.id,
             heard_as: heard_as(&item.location, item.span),
@@ -398,6 +408,9 @@ impl Track {
             at_a_change: false,
             info: Arc::new(info),
             replay_gain,
+            gain_taken,
+            kind,
+            place,
             decoded_at: 0,
             profiled_from: Frames::ZERO,
             sampled: None,
@@ -456,9 +469,24 @@ impl Track {
 
         self.peak = Peak::Unasked;
         self.hints.true_peak = Some(peak);
-        self.replay_gain = levelled(config, &self.info, self.hints);
-        self.published = None;
+        self.level(config);
         true
+    }
+
+    fn level(&mut self, config: &EngineConfig) {
+        let Levelled { gain, taken } = levelled(config, &self.info, self.hints, self.kind);
+
+        self.replay_gain = gain;
+        self.gain_taken = taken;
+        self.published = None;
+    }
+
+    fn row(&self) -> QueueItem {
+        QueueItem {
+            id: self.id,
+            location: self.location.clone(),
+            span: self.span,
+        }
     }
 
     fn source(&self) -> StreamSpec {
@@ -549,6 +577,7 @@ impl Track {
             layout: self.layout.clone(),
             replay_gain_mode: mode,
             replay_gain: self.replay_gain,
+            replay_gain_from: self.gain_taken,
             profiled_from: self.profiled_from,
             decoded: self.decoding.position(),
             packet: self.decoding.last_packet(),
@@ -639,6 +668,13 @@ pub struct Engine {
     stepping: Stepping,
     auditioning: Option<Auditioning>,
     kin: Option<KinAsking>,
+    places: Places,
+    heard_kind: Option<HeardKind>,
+}
+
+struct HeardKind {
+    row: QueueItem,
+    kind: GainKind,
 }
 
 struct Auditioning {
@@ -676,6 +712,7 @@ struct Heard {
     decoded: Option<Receiver<Returned>>,
     streamed: Option<Receiver<Streamed>>,
     kin: Option<Receiver<KinLanded>>,
+    places: Option<Receiver<(RowKey, Option<AlbumPlace>)>>,
 }
 
 impl Heard {
@@ -716,6 +753,10 @@ impl Heard {
             select.recv(kin);
         }
 
+        if let Some(places) = self.places.as_ref() {
+            select.recv(places);
+        }
+
         select
     }
 
@@ -731,7 +772,7 @@ impl Heard {
             )
             && is_one_channel(
                 self.opened.as_ref(),
-                engine.opening.as_ref().map(|opening| &opening.landed),
+                engine.opening_to_be_heard().map(|opening| &opening.landed),
             )
             && is_one_channel(
                 self.ahead.as_ref(),
@@ -752,6 +793,7 @@ impl Heard {
                 self.kin.as_ref(),
                 engine.kin.as_ref().map(|asking| &asking.landed),
             )
+            && is_one_channel(self.places.as_ref(), engine.places.answers())
     }
 }
 
@@ -843,6 +885,8 @@ impl Engine {
             stepping: Stepping::Alone,
             auditioning: None,
             kin: None,
+            places: Places::new(),
+            heard_kind: None,
         }
         .with_the_queue_shuffled_as_set()
     }
@@ -868,6 +912,7 @@ impl Engine {
 
                 self.land_the_kin();
                 self.ask_for_the_kin();
+                self.heed_the_album_places();
 
                 self.rediscover();
                 self.land_the_opening();
@@ -943,7 +988,9 @@ impl Engine {
                 .and_then(Surveying::awaited)
                 .cloned(),
             events: self.listening().map(|stream| stream.events().clone()),
-            opened: self.opening.as_ref().map(|opening| opening.landed.clone()),
+            opened: self
+                .opening_to_be_heard()
+                .map(|opening| opening.landed.clone()),
             ahead: self.ahead.as_ref().and_then(Ahead::awaited).cloned(),
             decoded: self
                 .track
@@ -955,6 +1002,7 @@ impl Engine {
                 .as_ref()
                 .map(|streaming| streaming.answers().clone()),
             kin: self.kin.as_ref().map(|asking| asking.landed.clone()),
+            places: self.places.answers().cloned(),
         }
     }
 
@@ -1081,6 +1129,10 @@ impl Engine {
             Some(left) => budget.min(left),
             None => budget,
         };
+        let budget = match self.places.due_in() {
+            Some(left) => budget.min(left.max(SHORTEST_TICK)),
+            None => budget,
+        };
         match self.kept_awake_for() {
             Some(left) => budget.min(left),
             None => budget,
@@ -1103,16 +1155,32 @@ fn digest_is_due(published: Option<usize>, points: usize) -> bool {
     }
 }
 
-fn levelled(config: &EngineConfig, info: &MediaInfo, hints: TrackHints) -> AppliedGain {
-    let resolved = resolve_replay_gain(
-        config.replay_gain,
-        config.levelling,
-        &tagged_or_measured(info.tags.heard_gain(), hints.measured),
-    );
-    if config.true_peak {
-        resolved.heeding(hints.true_peak)
-    } else {
-        resolved
+struct Levelled {
+    gain: AppliedGain,
+    taken: Option<GainKind>,
+}
+
+fn levelled(
+    config: &EngineConfig,
+    info: &MediaInfo,
+    hints: TrackHints,
+    kind: Option<GainKind>,
+) -> Levelled {
+    let tags = tagged_or_measured(info.tags.heard_gain(), hints.measured);
+    let mode = match config.replay_gain {
+        ReplayGainMode::Auto => kind.unwrap_or(GainKind::Track).mode(),
+        set => set,
+    };
+
+    let resolved = resolve_replay_gain(mode, config.levelling, &tags);
+
+    Levelled {
+        gain: if config.true_peak {
+            resolved.heeding(hints.true_peak)
+        } else {
+            resolved
+        },
+        taken: GainKind::taken(mode, &tags),
     }
 }
 
@@ -1375,6 +1443,7 @@ mod tests {
             decoded: None,
             streamed: None,
             kin: None,
+            places: None,
         };
         let mut parked = heard.registered(&commands);
 
@@ -1459,6 +1528,7 @@ mod tests {
             decoded: None,
             streamed: None,
             kin: None,
+            places: None,
         };
 
         let mut parked = heard.registered(&commands);

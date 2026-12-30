@@ -1722,6 +1722,8 @@
     <string name="processing_gain_track_detail">איזון העוצמה בין שיר לשיר</string>
     <string name="processing_gain_album">אלבום</string>
     <string name="processing_gain_album_detail">שמירה על הדינמיקה של האלבום בין השירים שלו</string>
+    <string name="processing_gain_auto">אוטומטי</string>
+    <string name="processing_gain_auto_detail">הגברת אלבום כשאלבום מתנגן לפי הסדר, ובכל מקרה אחר הגברת רצועה</string>
     <string name="processing_quality_low_latency">השהיה נמוכה</string>
     <string name="processing_quality_low_latency_detail">תגובה מהירה ביותר, צריכת הסוללה הגבוהה ביותר</string>
     <string name="processing_quality_balanced">מאוזן</string>

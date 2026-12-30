@@ -1,13 +1,13 @@
 use std::path::Path;
 
 use resonate_codec::{
-    BitRate, Codec, Container, CueFile, CueStart, Faststart, Percentiles, RawTag, Sources,
-    StreamProfile, StreamReport, TagValue, WINDOW, probe, probe_stream, read_cue_media,
+    BitRate, Codec, Container, CueFile, CueStart, Faststart, Percentiles, RawTag, ReplayGain,
+    Sources, StreamProfile, StreamReport, TagValue, WINDOW, probe, probe_stream, read_cue_media,
     the_file_a_cue_names,
 };
 use resonate_core::{AppliedGain, Decibels, Frames, MediaLocation, SampleRate};
 use resonate_dsp::ReplayGainMode;
-use resonate_engine::{EngineConfig, resolve_replay_gain};
+use resonate_engine::{EngineConfig, GainKind, resolve_replay_gain};
 use unicode_width::UnicodeWidthStr as _;
 
 use crate::{
@@ -201,11 +201,16 @@ fn stream(report: &StreamReport) {
     ]);
 }
 
-fn replay_gain_mode(mode: ReplayGainMode) -> &'static str {
+fn replay_gain_mode(mode: ReplayGainMode, gain: &ReplayGain) -> &'static str {
     match mode {
         ReplayGainMode::Off => words::info::replay_gain_off(),
         ReplayGainMode::Track => words::info::replay_gain_track(),
         ReplayGainMode::Album => words::info::replay_gain_album(),
+        ReplayGainMode::Auto => match GainKind::taken(mode, gain) {
+            Some(GainKind::Track) => words::info::replay_gain_auto_track(),
+            Some(GainKind::Album) => words::info::replay_gain_auto_album(),
+            None => words::info::replay_gain_auto(),
+        },
     }
 }
 
@@ -216,7 +221,7 @@ fn replay_gain(report: &StreamReport, config: &EngineConfig) {
     let rows = vec![
         (
             words::info::mode(),
-            replay_gain_mode(config.replay_gain).to_owned(),
+            replay_gain_mode(config.replay_gain, gain).to_owned(),
         ),
         (words::info::pre_amp(), config.levelling.pre_amp.to_string()),
         (

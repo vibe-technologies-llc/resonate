@@ -1,3 +1,4 @@
+mod albums;
 mod audition;
 mod catalog;
 mod command;
@@ -64,6 +65,7 @@ pub use resonate_dsp::{
 #[cfg(any(target_os = "linux", windows, target_os = "macos"))]
 pub use crate::player::desktop_backend;
 pub use crate::{
+    albums::GainKind,
     audition::{Audition, Contest, ContestLevels, Dithering, Lowered, Resampling, levels_of},
     catalog::{ArtRead, TagsRead},
     command::{Command, CommandKind, Landing, Outcome, PreviousRestarts, SkipUnderRepeat},

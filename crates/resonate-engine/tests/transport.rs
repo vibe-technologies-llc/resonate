@@ -29,17 +29,18 @@ use resonate_core::{
 use resonate_engine::{
     AudioSource, Audition, Backend, Band, BandGain, BandKind, Caught, Cause, Command, Contest,
     CoverKind, DeviceTime, DitherKind, Dithering, EngineConfig, Equalisation, Error as EngineError,
-    Event, FADED_OVER, FilterPhase, Frequency, GraphTime, HardwareVolume, HeardAt, HeardClock,
-    Held, Hinting, Impulse, Kin, KinSource, Kinship, LOOP_NUDGED_BY, LOOP_SEAM_BLENDED_OVER, Loop,
-    LoopEdit, LoopEnd, LoudnessMeter, Lowered, Media, MediaProvider, MediaStream, Moment, NodeName,
-    NoiseShaping, Opener, Opening, Opens, OutputMode, Placement, PlaybackState, Player,
-    PlayerState, Plugged, Preamp, PreviousRestarts, Profile, Q, Quality, QueueItem, QueueRows,
-    Reading, RepeatMode, ReplayGainMode, Resampling, Reshaped, Reshaper, Restoration, Result,
-    Resumable, Resumption, Seat, Seeks, Sight, SingAlongRefused, SinkChange, SinkError,
-    SinkFormats, SinkId, SinkInfo, SinkPort, SinkResult, SinkStream, SkipUnderRepeat, SmartShuffle,
-    SongShown, Sounding, SourceId, Sources, SpeedPitch, Stage, Stages, Stepping, Stirred,
-    StreamClock, StreamCommand, StreamEvent, StreamRequest, StreamState, StreamVolume, Surveyor,
-    TakenUp, Tapped, Unreshapable, Until, Watched, Words, Zone, ZoneId, ZoneName, Zones, stamp_of,
+    Event, FADED_OVER, FilterPhase, Frequency, GainKind, GraphTime, HardwareVolume, HeardAt,
+    HeardClock, Held, Hinting, Impulse, Kin, KinSource, Kinship, LOOP_NUDGED_BY,
+    LOOP_SEAM_BLENDED_OVER, Loop, LoopEdit, LoopEnd, LoudnessMeter, Lowered, Media, MediaProvider,
+    MediaStream, Moment, NodeName, NoiseShaping, Opener, Opening, Opens, OutputMode, Placement,
+    PlaybackState, Player, PlayerState, Plugged, Preamp, PreviousRestarts, Profile, Q, Quality,
+    QueueItem, QueueRows, Reading, RepeatMode, ReplayGainMode, Resampling, Reshaped, Reshaper,
+    Restoration, Result, Resumable, Resumption, Seat, Seeks, Sight, SingAlongRefused, SinkChange,
+    SinkError, SinkFormats, SinkId, SinkInfo, SinkPort, SinkResult, SinkStream, SkipUnderRepeat,
+    SmartShuffle, SongShown, Sounding, SourceId, Sources, SpeedPitch, Stage, Stages, Stepping,
+    Stirred, StreamClock, StreamCommand, StreamEvent, StreamRequest, StreamState, StreamVolume,
+    Surveyor, TakenUp, Tapped, Unreshapable, Until, Watched, Words, Zone, ZoneId, ZoneName, Zones,
+    stamp_of,
 };
 
 const REQUIRED_BY: &str = "RESONATE_ENGINE_FFMPEG_TESTS";
@@ -17236,5 +17237,396 @@ fn a_watcher_is_told_once_what_it_asked_for_stands_and_never_of_a_clock_alone() 
     );
 
     assert!(told.try_recv().is_err());
+    Ok(())
+}
+
+const SONG_BYTES: usize = FRAMES * 4;
+const A_SONG_AT_ITS_OWN_GAIN: i16 = HALF_SCALE / 2;
+const A_SONG_AT_ITS_ALBUMS_GAIN: i16 = HALF_SCALE / 4;
+const A_SONG_AT_THE_OTHER_ALBUMS_GAIN: i16 = HALF_SCALE / 8;
+const HALVED_DB: &str = "-6.0206 dB";
+const QUARTERED_DB: &str = "-12.0412 dB";
+const EIGHTHED_DB: &str = "-18.0618 dB";
+
+#[derive(Clone, Copy)]
+struct Song {
+    album: &'static str,
+    number: u32,
+    album_gain: &'static str,
+    rate: u32,
+}
+
+const fn low_tide(number: u32) -> Song {
+    Song {
+        album: "Low Tide",
+        number,
+        album_gain: QUARTERED_DB,
+        rate: RATE,
+    }
+}
+
+const fn high_water(number: u32) -> Song {
+    Song {
+        album: "High Water",
+        number,
+        album_gain: EIGHTHED_DB,
+        rate: RATE,
+    }
+}
+
+fn syncsafe(length: usize) -> [u8; 4] {
+    [21, 14, 7, 0].map(|shift| ((length >> shift) & 0x7f) as u8)
+}
+
+fn id3_frame(id: &[u8; 4], texts: &[&str]) -> Vec<u8> {
+    let mut body = vec![3];
+
+    body.extend_from_slice(texts.join("\0").as_bytes());
+
+    let mut frame = id.to_vec();
+
+    frame.extend_from_slice(&syncsafe(body.len()));
+    frame.extend_from_slice(&[0, 0]);
+    frame.extend_from_slice(&body);
+    frame
+}
+
+impl Song {
+    fn file(self) -> Vec<u8> {
+        let number = self.number.to_string();
+        let frames: Vec<u8> = [
+            id3_frame(b"TALB", &[self.album]),
+            id3_frame(b"TRCK", &[&number]),
+            id3_frame(b"TXXX", &["REPLAYGAIN_TRACK_GAIN", HALVED_DB]),
+            id3_frame(b"TXXX", &["REPLAYGAIN_ALBUM_GAIN", self.album_gain]),
+        ]
+        .concat();
+        let mut tag = b"ID3\x04\x00\x00".to_vec();
+
+        tag.extend_from_slice(&syncsafe(frames.len()));
+        tag.extend_from_slice(&frames);
+
+        let mut file = sixteen_bit_stereo_at(self.rate, steady(HALF_SCALE, FRAMES));
+
+        chunk(&mut file, b"id3 ", &tag);
+
+        let riff_length = (file.len() - 8) as u32;
+
+        file[4..8].copy_from_slice(&riff_length.to_le_bytes());
+        file
+    }
+}
+
+struct Songs {
+    _tree: Tree,
+    items: Vec<QueueItem>,
+}
+
+fn songs(listed: &[Song]) -> Songs {
+    let tree = Tree::new();
+    let items = listed
+        .iter()
+        .zip(1..)
+        .map(|(song, id)| track(&tree.write(&format!("{id}.wav"), &song.file()), id))
+        .collect();
+
+    Songs { _tree: tree, items }
+}
+
+fn levelling_by_album(replay_gain: ReplayGainMode) -> EngineConfig {
+    EngineConfig {
+        replay_gain,
+        dither: DitherKind::None,
+        ..config()
+    }
+}
+
+fn levelled_player(replay_gain: ReplayGainMode) -> Result<(Player, Arc<Mutex<Graph>>)> {
+    settled_over(
+        vec![sink(
+            &[SampleRate::HZ_44100, SampleRate::HZ_48000],
+            &[SampleFormat::S16],
+        )],
+        Arc::new(Sources::local()),
+        levelling_by_album(replay_gain),
+    )
+}
+
+fn load(player: &Player, items: Vec<QueueItem>, start_at: usize) -> Result<()> {
+    player.send(Command::Load {
+        items,
+        start_at,
+        autoplay: true,
+    })
+}
+
+fn pull_past_bytes(player: &Player, graph: &Arc<Mutex<Graph>>, bytes: usize) {
+    play_until(
+        player,
+        graph,
+        SHORT_PULL_FRAMES * frame_bytes(SampleFormat::S16),
+        |_, graph| graph.played.len() >= bytes,
+        "the graph to pull that far",
+    );
+}
+
+fn level_of_each_song(graph: &Arc<Mutex<Graph>>, songs: usize) -> Vec<Vec<i16>> {
+    let heard = words(&graph.lock().played);
+
+    (0..songs)
+        .map(|song| {
+            let from = song * SONG_BYTES / 2;
+            let mut levels: Vec<i16> = heard[from..from + SONG_BYTES / 2]
+                .iter()
+                .map(|word| {
+                    [
+                        A_SONG_AT_ITS_OWN_GAIN,
+                        A_SONG_AT_ITS_ALBUMS_GAIN,
+                        A_SONG_AT_THE_OTHER_ALBUMS_GAIN,
+                    ]
+                    .into_iter()
+                    .find(|level| (i32::from(*word) - i32::from(*level)).abs() <= 1)
+                    .unwrap_or(*word)
+                })
+                .collect();
+
+            levels.dedup();
+            levels
+        })
+        .collect()
+}
+
+fn levels_heard_of(listed: &[Song], start_at: usize) -> Result<Vec<Vec<i16>>> {
+    let songs = songs(listed);
+    let (player, graph) = levelled_player(ReplayGainMode::Auto)?;
+    let heard = listed.len() - start_at;
+
+    load(&player, songs.items.clone(), start_at)?;
+    pull_past_bytes(&player, &graph, heard * SONG_BYTES);
+    Ok(level_of_each_song(&graph, heard))
+}
+
+fn one_each(levels: &[i16]) -> Vec<Vec<i16>> {
+    levels.iter().map(|level| vec![*level]).collect()
+}
+
+const OWN: i16 = A_SONG_AT_ITS_OWN_GAIN;
+const ALBUM: i16 = A_SONG_AT_ITS_ALBUMS_GAIN;
+const OTHER_ALBUM: i16 = A_SONG_AT_THE_OTHER_ALBUMS_GAIN;
+
+#[test]
+fn an_album_played_in_order_is_levelled_as_an_album_from_its_first_song_to_its_last() -> Result<()>
+{
+    let heard = levels_heard_of(&[low_tide(1), low_tide(2), low_tide(3)], 0)?;
+
+    assert_eq!(heard, one_each(&[ALBUM, ALBUM, ALBUM]));
+    Ok(())
+}
+
+#[test]
+fn a_mixed_queue_is_levelled_song_by_song_but_where_two_songs_of_an_album_run_on() -> Result<()> {
+    let heard = levels_heard_of(&[high_water(5), low_tide(1), low_tide(2), high_water(9)], 0)?;
+
+    assert_eq!(heard, one_each(&[OWN, ALBUM, ALBUM, OWN]));
+    Ok(())
+}
+
+#[test]
+fn two_albums_back_to_back_are_each_levelled_at_their_own_album_gain() -> Result<()> {
+    let heard = levels_heard_of(&[low_tide(1), low_tide(2), high_water(1), high_water(2)], 0)?;
+
+    assert_eq!(heard, one_each(&[ALBUM, ALBUM, OTHER_ALBUM, OTHER_ALBUM]));
+    Ok(())
+}
+
+#[test]
+fn a_song_alone_in_the_queue_is_levelled_on_its_own() -> Result<()> {
+    assert_eq!(levels_heard_of(&[low_tide(4)], 0)?, one_each(&[OWN]));
+    Ok(())
+}
+
+#[test]
+fn an_album_played_backwards_or_out_of_order_is_levelled_song_by_song() -> Result<()> {
+    let heard = levels_heard_of(&[low_tide(3), low_tide(1), low_tide(4), low_tide(2)], 0)?;
+
+    assert_eq!(heard, one_each(&[OWN, OWN, OWN, OWN]));
+    Ok(())
+}
+
+#[test]
+fn a_queue_entered_in_the_middle_of_an_album_is_levelled_as_the_album() -> Result<()> {
+    let heard = levels_heard_of(&[high_water(7), low_tide(2), low_tide(3)], 1)?;
+
+    assert_eq!(heard, one_each(&[ALBUM, ALBUM]));
+    Ok(())
+}
+
+#[test]
+fn a_shuffled_album_is_levelled_as_an_album_only_where_neighbours_stayed_together() -> Result<()> {
+    let listed: Vec<Song> = (1..=6).map(low_tide).collect();
+
+    for _ in 0..3 {
+        let songs = songs(&listed);
+        let (player, graph) = levelled_player(ReplayGainMode::Auto)?;
+
+        player.send(Command::SetSmartShuffle(SmartShuffle::RANDOM))?;
+        player.send(Command::SetShuffle(true))?;
+        load(&player, songs.items.clone(), 0)?;
+        pull_past_bytes(&player, &graph, listed.len() * SONG_BYTES);
+
+        let numbers: Vec<u64> = player.queue().iter().map(|item| item.id.get()).collect();
+        let wanted: Vec<i16> = (0..numbers.len())
+            .map(|row| {
+                let follows = row > 0 && numbers[row - 1] + 1 == numbers[row];
+                let runs_on = numbers.get(row + 1) == Some(&(numbers[row] + 1));
+
+                if follows || runs_on { ALBUM } else { OWN }
+            })
+            .collect();
+
+        assert_eq!(
+            level_of_each_song(&graph, listed.len()),
+            one_each(&wanted),
+            "played in the order {numbers:?}"
+        );
+    }
+    Ok(())
+}
+
+#[test]
+fn two_songs_of_an_album_whose_formats_differ_are_both_levelled_as_the_album() -> Result<()> {
+    let second = Song {
+        rate: 48_000,
+        ..low_tide(2)
+    };
+
+    let heard = levels_heard_of(&[low_tide(1), second], 0)?;
+
+    assert_eq!(heard, one_each(&[ALBUM, ALBUM]));
+    Ok(())
+}
+
+fn levels_after_an_edit(
+    listed: &[Song],
+    loaded: usize,
+    edit: impl FnOnce(&Songs) -> Command,
+    heard: usize,
+) -> Result<Vec<Vec<i16>>> {
+    let songs = songs(listed);
+    let (player, graph) = levelled_player(ReplayGainMode::Auto)?;
+
+    load(&player, songs.items[..loaded].to_vec(), 0)?;
+    pull_past_bytes(&player, &graph, SONG_BYTES / 8);
+    player.send(edit(&songs))?;
+    pull_past_bytes(&player, &graph, heard * SONG_BYTES);
+    Ok(level_of_each_song(&graph, heard))
+}
+
+#[test]
+fn a_song_keeps_its_album_gain_when_the_rest_of_the_album_is_taken_away_under_it() -> Result<()> {
+    let heard = levels_after_an_edit(
+        &[low_tide(1), low_tide(2), high_water(9)],
+        3,
+        |_| Command::Remove(Span::between(1, 1)),
+        2,
+    )?;
+
+    assert_eq!(heard, one_each(&[ALBUM, OWN]));
+    Ok(())
+}
+
+#[test]
+fn a_song_settled_on_its_own_gain_keeps_it_and_the_next_of_its_album_queued_under_it_matches()
+-> Result<()> {
+    let heard = levels_after_an_edit(
+        &[low_tide(1), low_tide(2), low_tide(3)],
+        1,
+        |songs| Command::Insert {
+            items: songs.items[1..].to_vec(),
+            at: Placement::Queued,
+            play: false,
+        },
+        3,
+    )?;
+
+    assert_eq!(heard, one_each(&[OWN, OWN, OWN]));
+    Ok(())
+}
+
+#[test]
+fn switching_to_the_automatic_mode_under_an_album_levels_it_as_the_album() -> Result<()> {
+    let songs = songs(&[low_tide(1), low_tide(2)]);
+    let (player, graph) = levelled_player(ReplayGainMode::Track)?;
+
+    load(&player, songs.items.clone(), 0)?;
+    pull_past_bytes(&player, &graph, SONG_BYTES / 8);
+    player.send(Command::SetReplayGain(ReplayGainMode::Auto))?;
+    pull_past_bytes(&player, &graph, 2 * SONG_BYTES);
+
+    let heard = level_of_each_song(&graph, 2);
+
+    assert_eq!(heard[0].first(), Some(&OWN));
+    assert_eq!(heard[0].last(), Some(&ALBUM));
+    assert_eq!(heard[1], vec![ALBUM]);
+    Ok(())
+}
+
+#[test]
+fn what_the_automatic_mode_took_is_told_beside_the_gain() -> Result<()> {
+    for (listed, wanted) in [
+        (vec![low_tide(1), low_tide(2)], GainKind::Album),
+        (vec![low_tide(1), high_water(2)], GainKind::Track),
+    ] {
+        let songs = songs(&listed);
+        let (player, graph) = levelled_player(ReplayGainMode::Auto)?;
+
+        load(&player, songs.items.clone(), 0)?;
+        play_until(
+            &player,
+            &graph,
+            BLOCK_FRAMES * frame_bytes(SampleFormat::S16),
+            |player, _| player.digest().is_some(),
+            "the first row to be opened",
+        );
+
+        let digest = player.digest().expect("a digest of the row playing");
+
+        assert_eq!(digest.replay_gain_mode, ReplayGainMode::Auto);
+        assert_eq!(digest.replay_gain_from, Some(wanted));
+    }
+    Ok(())
+}
+
+#[test]
+fn a_neighbour_slow_to_say_what_it_is_holds_a_row_back_a_moment_and_no_longer() -> Result<()> {
+    let source = SourceId::new("gated").expect("a lowercase name");
+    let open = Arc::new(AtomicBool::new(false));
+    let songs = songs(&[low_tide(1)]);
+
+    let sources = Sources::local().and(Arc::new(Gated {
+        source: source.clone(),
+        bytes: low_tide(2).file(),
+        open: Arc::clone(&open),
+    }));
+    let (player, graph) = settled_over(
+        vec![sink(&[SampleRate::HZ_44100], &[SampleFormat::S16])],
+        Arc::new(sources),
+        levelling_by_album(ReplayGainMode::Auto),
+    )?;
+    let mut items = songs.items.clone();
+
+    items.push(item_at(MediaLocation::new(source, "second.wav"), 2));
+
+    load(&player, items, 0)?;
+    pull_past_bytes(&player, &graph, SONG_BYTES / 2);
+
+    let heard = words(&graph.lock().played[..SONG_BYTES / 2]);
+
+    open.store(true, Ordering::Release);
+
+    assert!(
+        heard.iter().all(|word| (word - OWN).abs() <= 1),
+        "the row did not play at its own gain while its neighbour was silent about itself"
+    );
     Ok(())
 }

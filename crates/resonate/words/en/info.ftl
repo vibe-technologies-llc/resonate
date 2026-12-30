@@ -75,3 +75,6 @@ faststart = faststart
 replay-gain-off = off
 replay-gain-track = track
 replay-gain-album = album
+replay-gain-auto = auto
+replay-gain-auto-track = auto (track)
+replay-gain-auto-album = auto (album)

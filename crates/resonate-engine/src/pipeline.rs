@@ -816,7 +816,7 @@ pub fn resolve_replay_gain(
 ) -> AppliedGain {
     let (gain, peak) = match mode {
         ReplayGainMode::Off => (None, None),
-        ReplayGainMode::Track => (
+        ReplayGainMode::Track | ReplayGainMode::Auto => (
             tags.track_gain.or(tags.album_gain),
             tags.track_peak.or(tags.album_peak),
         ),

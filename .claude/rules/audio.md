@@ -2166,6 +2166,27 @@ is the one correction of a running stream, a fade, `RingProducer::hold_in_step` 
   track's spacer, its `loudness` NULL beside a study row) weighing nothing, as BS.1770's gate would
   (`a_silent_track_studied_leaves_its_album_the_gain_the_others_ask_for`)), used by `engine::tagged_or_measured` only where tags carry neither
   gain (the vault strips a delivered row's tags).
+- **`ReplayGainMode::Auto` is album gain while an album plays in order, track gain otherwise,
+  settled a row at a time.** A row's `AlbumPlace` is read from its tags alone: the MusicBrainz
+  release id where two rows both carry one, else the folded album title and album artist, with the
+  disc (1 where unnamed), the track number and the total; no album or no number is no place.
+  `is_followed_by` is the next number on one disc, or the next disc opened at 1 after the last
+  track or numbered on (`the_next_number_on_one_album_follows_and_nothing_else_does`), so a song
+  missing from the run ends it there. `kind_of_the_row` answers `GainKind::Album` where the row
+  before in play order runs into this one or this one into the row after, and `Track` otherwise,
+  shuffled or not. **A row its predecessor runs into takes the predecessor's kind**, so two album
+  songs in a row never sit at different kinds whatever the queue became between them, and a row
+  handed on to itself keeps its own. The kind is held on the `Track` and no queue edit moves it
+  (`a_song_keeps_its_album_gain_when_the_rest_of_the_album_is_taken_away_under_it`). An untagged
+  kind takes the other, as the two fixed modes do; `resolve_replay_gain` alone reads `Auto` as
+  `Track`, which is what `info` and `explain` say of one file. What was taken is published as
+  `StreamDigest::replay_gain_from`.
+  - **A neighbour's header is read, never its audio**, on `resonate-album-place` threads (at most
+    `PLACES_ASKED_AT_ONCE`), only in this mode; a served song is opened for it too, and a local path
+    that is no regular file is not opened. An opening and a hand-on wait at most
+    `PLACE_AWAITED_AT_MOST` for the answer, past which the row runs into nothing
+    (`a_neighbour_slow_to_say_what_it_is_holds_a_row_back_a_moment_and_no_longer`). The mode chosen
+    under a playing song is heard once, when its neighbours have answered.
 - **The plan alone judges a gain stage; a converting plan always carries one.** `gain_config`
   answers `None` at full volume under unity gain, but `plan_for` asks for a stage anyway wherever the
   plan resamples, remixes, equalises, convolves or restores (a stage already there makes every

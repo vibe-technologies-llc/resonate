@@ -1160,6 +1160,7 @@ fn replay_gain(text: &str) -> Option<ReplayGainMode> {
         "off" => Some(ReplayGainMode::Off),
         "track" => Some(ReplayGainMode::Track),
         "album" => Some(ReplayGainMode::Album),
+        "auto" => Some(ReplayGainMode::Auto),
         _ => None,
     }
 }

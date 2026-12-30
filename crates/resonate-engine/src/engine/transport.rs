@@ -250,6 +250,7 @@ impl Engine {
         self.heard_at_least = None;
         self.lockstep = None;
         self.nudging = None;
+        self.heard_kind = None;
         self.faded_for_a_nudge = false;
         self.stepping = Stepping::Alone;
         self.transport = TransportState::Stopped;

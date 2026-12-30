@@ -1636,6 +1636,8 @@
     <string name="processing_gain_track_detail">Even out loudness from song to song</string>
     <string name="processing_gain_album">Album</string>
     <string name="processing_gain_album_detail">Keep an album\'s own dynamics between its songs</string>
+    <string name="processing_gain_auto">Auto</string>
+    <string name="processing_gain_auto_detail">Album gain while an album plays in order, track gain otherwise</string>
     <string name="processing_quality_low_latency">Low latency</string>
     <string name="processing_quality_low_latency_detail">Answers soonest, the most battery</string>
     <string name="processing_quality_balanced">Balanced</string>

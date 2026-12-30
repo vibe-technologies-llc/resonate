@@ -3,7 +3,7 @@ use std::{
     time::{SystemTime, UNIX_EPOCH},
 };
 
-use resonate_engine::{Command, Crossfeed, Quality};
+use resonate_engine::{Command, Crossfeed, Quality, ReplayGainMode};
 use rusqlite::{Connection, functions::FunctionFlags};
 
 use super::*;
@@ -128,6 +128,30 @@ fn a_setting_changed_while_a_setup_is_chosen_is_kept_in_it_and_the_standard_keep
     assert_eq!(beside.equaliser, standard.equaliser);
     assert_eq!(worn.preferences.replay_gain, GainMode::Album);
     assert_eq!(worn.room_correction, Some(true));
+}
+
+#[test]
+fn the_automatic_gain_mode_is_kept_in_a_setup_and_reaches_the_engine_when_it_is_worn() {
+    let player = player();
+    let standard = PlaybackPreferences::default();
+
+    *player.preferences.lock() = PlaybackPreferences {
+        replay_gain: GainMode::Auto,
+        ..PlaybackPreferences::default()
+    };
+    player
+        .save_output_setup(HEADPHONE_JACK.into(), "Speakers".into(), false)
+        .expect("kept");
+
+    let worn = player
+        .worn_output_setup(Some(HEADPHONE_JACK.into()), standard.clone())
+        .expect("worn");
+
+    assert_eq!(worn.preferences.replay_gain, GainMode::Auto);
+    assert_eq!(
+        worn.preferences.commands(&standard).expect("commands"),
+        [Command::SetReplayGain(ReplayGainMode::Auto)]
+    );
 }
 
 #[test]

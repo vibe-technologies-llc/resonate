@@ -10875,6 +10875,7 @@ mod tests {
             ReplayGainMode::Off,
             ReplayGainMode::Track,
             ReplayGainMode::Album,
+            ReplayGainMode::Auto,
         ]
         .into_iter()
         .enumerate()

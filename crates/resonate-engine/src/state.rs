@@ -15,9 +15,9 @@ use resonate_core::{
 
 use crate::{
     Asleep, BluetoothWake, CommandKind, Crossfeed, DitherKind, EngineConfig, Equalisation, Error,
-    FilterPhase, HeardAt, HeardClock, Levelling, Loop, NoiseShaping, OutputMode, PreviousRestarts,
-    Quality, Queued, RepeatMode, ReplayGainMode, Restoration, SingAlongRefused, SkipUnderRepeat,
-    SmartShuffle, Stages, Stepping, Tapped,
+    FilterPhase, GainKind, HeardAt, HeardClock, Levelling, Loop, NoiseShaping, OutputMode,
+    PreviousRestarts, Quality, Queued, RepeatMode, ReplayGainMode, Restoration, SingAlongRefused,
+    SkipUnderRepeat, SmartShuffle, Stages, Stepping, Tapped,
 };
 
 const RUNS_ON_AT_MOST: Duration = Duration::from_secs(2);
@@ -437,6 +437,7 @@ pub struct StreamDigest {
     pub layout: Option<Arc<BoxLayout>>,
     pub replay_gain_mode: ReplayGainMode,
     pub replay_gain: AppliedGain,
+    pub replay_gain_from: Option<GainKind>,
     pub profiled_from: Frames,
     pub decoded: Frames,
     pub packet: Option<PacketSpan>,
@@ -458,6 +459,7 @@ impl StreamDigest {
             && same_layout
             && self.replay_gain_mode == earlier.replay_gain_mode
             && self.replay_gain == earlier.replay_gain
+            && self.replay_gain_from == earlier.replay_gain_from
             && self.profiled_from == earlier.profiled_from
     }
 }

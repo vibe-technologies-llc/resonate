@@ -1636,6 +1636,8 @@
     <string name="processing_gain_track_detail">Uniformiser le loudness d’un morceau à l’autre</string>
     <string name="processing_gain_album">Album</string>
     <string name="processing_gain_album_detail">Garder la dynamique propre à un album entre ses morceaux</string>
+    <string name="processing_gain_auto">Auto</string>
+    <string name="processing_gain_auto_detail">Gain d’album quand un album est lu dans l’ordre, gain de piste sinon</string>
     <string name="processing_quality_low_latency">Faible latence</string>
     <string name="processing_quality_low_latency_detail">Réagit le plus vite, consomme le plus de batterie</string>
     <string name="processing_quality_balanced">Équilibré</string>

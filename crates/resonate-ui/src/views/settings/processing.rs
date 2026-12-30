@@ -148,13 +148,14 @@ impl Choice for Crossfeed {
 }
 
 impl Choice for ReplayGainMode {
-    const ALL: &'static [Self] = &[Self::Off, Self::Track, Self::Album];
+    const ALL: &'static [Self] = &[Self::Off, Self::Track, Self::Album, Self::Auto];
 
     fn label(self) -> &'static str {
         match self {
             Self::Off => words::settings_processing::off(),
             Self::Track => words::settings_processing::track(),
             Self::Album => words::settings_processing::album(),
+            Self::Auto => words::settings_processing::auto(),
         }
     }
 
@@ -163,6 +164,7 @@ impl Choice for ReplayGainMode {
             Self::Off => words::settings_processing::every_track_plays_at_the_level(),
             Self::Track => words::settings_processing::each_track_is_brought_to_one(),
             Self::Album => words::settings_processing::each_album_is_brought_to_one(),
+            Self::Auto => words::settings_processing::an_album_in_order_is_levelled_whole(),
         })
     }
 }

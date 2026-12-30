@@ -29,6 +29,13 @@ impl QueueItem {
     }
 }
 
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Around<'a> {
+    pub before: Option<&'a QueueItem>,
+    pub at: &'a QueueItem,
+    pub after: Option<&'a QueueItem>,
+}
+
 #[derive(Clone, Debug)]
 struct Held {
     place: usize,
@@ -1246,15 +1253,18 @@ impl Queue {
     }
 
     fn reckoned_after(&self, rows_ahead: usize) -> Option<Reckoning> {
+        if self.repeat == RepeatMode::Track {
+            return self.reckoned_on(0);
+        }
+        self.reckoned_on(rows_ahead)
+    }
+
+    fn reckoned_on(&self, rows_ahead: usize) -> Option<Reckoning> {
         let mut reckoning = Reckoning {
             seat: self.seat,
             after: self.after,
             let_go: 0,
         };
-
-        if self.repeat == RepeatMode::Track {
-            return Some(reckoning);
-        }
 
         for _ in 0..rows_ahead {
             reckoning = self.advanced_from(reckoning)?;
@@ -1334,7 +1344,10 @@ impl Queue {
             return self.current();
         }
 
-        let reckoning = self.reckoned_after(rows_ahead)?;
+        self.row_following(self.reckoned_on(rows_ahead)?)
+    }
+
+    fn row_following(&self, reckoning: Reckoning) -> Option<&QueueItem> {
         let waiting = match reckoning.seat {
             Seat::Next => self.next.get(reckoning.let_go + 1),
             Seat::Nowhere | Seat::InOrder => self.next.get(reckoning.let_go),
@@ -1347,6 +1360,54 @@ impl Queue {
                     .then(|| self.order.front())
                     .flatten()
             })?;
+        Some(held.item.as_ref())
+    }
+
+    pub(crate) fn around(&self, rows_ahead: usize) -> Option<Around<'_>> {
+        let rows_ahead = if self.repeat == RepeatMode::Track {
+            0
+        } else {
+            rows_ahead
+        };
+        let at = self.row_ahead(rows_ahead)?;
+        let before = match rows_ahead.checked_sub(1) {
+            Some(nearer) => self.row_ahead(nearer),
+            None => self.drawn_before_the_cursor(),
+        };
+
+        Some(Around {
+            before,
+            at,
+            after: self.row_ahead(rows_ahead + 1),
+        })
+    }
+
+    fn row_ahead(&self, rows_ahead: usize) -> Option<&QueueItem> {
+        let Some(passed) = rows_ahead.checked_sub(1) else {
+            return self.current();
+        };
+
+        if self.seat == Seat::Nowhere {
+            return None;
+        }
+        self.row_following(self.reckoned_on(passed)?)
+    }
+
+    fn drawn_before_the_cursor(&self) -> Option<&QueueItem> {
+        let before = match self.cursor()?.checked_sub(1) {
+            Some(before) => before,
+
+            None if self.repeat == RepeatMode::Queue && !self.shuffle => {
+                self.len().checked_sub(1)?
+            }
+
+            None => return None,
+        };
+        let held = match self.row(before)? {
+            Row::InOrder(at) => self.order.get(at),
+            Row::Next(at) => self.next.get(at),
+        }?;
+
         Some(held.item.as_ref())
     }
 

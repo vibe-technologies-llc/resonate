@@ -75,3 +75,6 @@ faststart = faststart
 replay-gain-off = כבוי
 replay-gain-track = רצועה
 replay-gain-album = אלבום
+replay-gain-auto = אוטומטי
+replay-gain-auto-track = אוטומטי (רצועה)
+replay-gain-auto-album = אוטומטי (אלבום)

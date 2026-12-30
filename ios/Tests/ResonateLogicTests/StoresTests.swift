@@ -156,6 +156,7 @@ let interactionNotAllowed: Int32 = -25308
 @Suite struct NamesTests {
     @Test func eachEnginePreferenceIsNamedByItsCaseAndFoundByThatName() {
         #expect(GainMode.named("album") == .album)
+        #expect(GainMode.named("auto") == .auto)
         #expect(ResamplingQuality.named("veryHigh") == .veryHigh)
         #expect(ResamplingQuality.named("fast") == .lowLatency)
         #expect(ResamplingPhase.named("intermediate") == .intermediate)
@@ -186,6 +187,19 @@ let interactionNotAllowed: Int32 = -25308
 
     @Test func nothingStoredReadsTheEnginesDefaults() {
         #expect(store.read(for: nil) == defaultPlaybackPreferences())
+    }
+
+    @Test func theAutomaticGainIsKeptAndAChoiceMadeBeforeItStillReads() {
+        var chosen = defaultPlaybackPreferences()
+        chosen.replayGain = .auto
+
+        store.write(chosen, for: nil)
+
+        #expect(store.read(for: nil).replayGain == .auto)
+
+        UserDefaults(suiteName: defaults.name)?.set("album", forKey: "replay-gain")
+
+        #expect(store.read(for: nil).replayGain == .album)
     }
 
     @Test func whatIsWrittenIsReadBack() {

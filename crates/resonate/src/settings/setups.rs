@@ -160,6 +160,7 @@ mod tests {
             processing: Processing {
                 crossfeed: Crossfeed::Moderate,
                 channel_fold: ChannelFold::Stereo,
+                replay_gain: ReplayGainMode::Auto,
                 ..Processing::default()
             },
             equaliser: Some(Binding::Own),

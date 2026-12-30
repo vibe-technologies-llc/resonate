@@ -6,7 +6,7 @@ use gpui::{
 };
 use resonate_core::{AppliedGain, ChannelLayout, Decibels, Feel, Frames, SampleRate};
 use resonate_engine::{
-    BitRate, BoxLayout, Codec, Container, Faststart, MediaInfo, OutputMode, OutputStatus,
+    BitRate, BoxLayout, Codec, Container, Faststart, GainKind, MediaInfo, OutputMode, OutputStatus,
     PacketSpan, Packing, PlayerState, ReplayGain, ReplayGainMode, Stage, Stages, StreamDigest,
     TagSet, TopLevelBox, WINDOW, Words,
 };
@@ -146,6 +146,7 @@ impl RootView {
             .child(sink_card(output, across))
             .child(replay_gain(
                 digest.replay_gain_mode,
+                digest.replay_gain_from,
                 digest.replay_gain,
                 &digest.info.tags.heard_gain(),
                 across,
@@ -252,7 +253,11 @@ fn signal_path(
                 remix
                     .into_iter()
                     .chain(done_to)
-                    .chain([gain, replay_gain_said(digest.replay_gain_mode).to_owned()])
+                    .chain([
+                        gain,
+                        replay_gain_said(digest.replay_gain_mode, digest.replay_gain_from)
+                            .to_owned(),
+                    ])
                     .collect(),
             ),
             stage(
@@ -597,6 +602,7 @@ fn bitrate(digest: &StreamDigest, series: &[BitRate], across: usize) -> Div {
 
 fn replay_gain(
     mode: ReplayGainMode,
+    from: Option<GainKind>,
     applied: AppliedGain,
     gain: &ReplayGain,
     across: usize,
@@ -612,7 +618,7 @@ fn replay_gain(
         vec![
             (
                 words::inspector::mode(),
-                declared.then(|| mode_text(mode).to_owned()),
+                declared.then(|| mode_text(mode, from).to_owned()),
             ),
             (
                 words::inspector::track_gain(),
@@ -1038,19 +1044,29 @@ fn instant(packet: Option<PacketSpan>, rate: SampleRate) -> String {
         .map_or_else(unknown, kbps)
 }
 
-fn mode_text(mode: ReplayGainMode) -> &'static str {
+fn mode_text(mode: ReplayGainMode, from: Option<GainKind>) -> &'static str {
     match mode {
         ReplayGainMode::Off => words::inspector::off(),
         ReplayGainMode::Track => words::inspector::track(),
         ReplayGainMode::Album => words::inspector::album(),
+        ReplayGainMode::Auto => match from {
+            Some(GainKind::Track) => words::inspector::auto_track(),
+            Some(GainKind::Album) => words::inspector::auto_album(),
+            None => words::inspector::auto(),
+        },
     }
 }
 
-fn replay_gain_said(mode: ReplayGainMode) -> &'static str {
+fn replay_gain_said(mode: ReplayGainMode, from: Option<GainKind>) -> &'static str {
     match mode {
         ReplayGainMode::Off => words::inspector::replay_gain_off(),
         ReplayGainMode::Track => words::inspector::replay_gain_track(),
         ReplayGainMode::Album => words::inspector::replay_gain_album(),
+        ReplayGainMode::Auto => match from {
+            Some(GainKind::Track) => words::inspector::replay_gain_auto_track(),
+            Some(GainKind::Album) => words::inspector::replay_gain_auto_album(),
+            None => words::inspector::replay_gain_auto(),
+        },
     }
 }
 

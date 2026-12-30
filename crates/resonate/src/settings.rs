@@ -588,6 +588,7 @@ const fn replay_gain_text(mode: ReplayGainMode) -> &'static str {
         ReplayGainMode::Off => "off",
         ReplayGainMode::Track => "track",
         ReplayGainMode::Album => "album",
+        ReplayGainMode::Auto => "auto",
     }
 }
 
@@ -738,6 +739,32 @@ mod tests {
                     .expect("the file reads back")
                     .noise_shaping,
                 Some(shaping)
+            );
+        }
+
+        let _ = fs::remove_dir_all(folder);
+    }
+
+    #[test]
+    fn every_replay_gain_mode_the_pane_writes_reads_back_as_itself() {
+        let folder = env::temp_dir().join(format!("resonate-settings-gain-{}", process::id()));
+        let path = folder.join("config.toml");
+        let file = File::at(path.clone(), Config::default());
+
+        for mode in [
+            ReplayGainMode::Off,
+            ReplayGainMode::Track,
+            ReplayGainMode::Album,
+            ReplayGainMode::Auto,
+        ] {
+            file.apply(&[SettingChange::Store(Setting::ReplayGain(mode))])
+                .expect("a writable temporary directory");
+
+            assert_eq!(
+                config::load(Some(&path))
+                    .expect("the file reads back")
+                    .replay_gain,
+                Some(mode)
             );
         }
 

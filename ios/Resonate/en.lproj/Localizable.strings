@@ -1016,7 +1016,8 @@
 "processing.phase.minimum" = "Minimum";
 "processing.replay-gain" = "ReplayGain";
 "processing.replay-gain.album" = "Album";
-"processing.replay-gain.footer" = "Uses the gain tags in your files to balance loudness.";
+"processing.replay-gain.auto" = "Auto";
+"processing.replay-gain.footer" = "Uses the gain tags in your files to balance loudness. Auto takes the album gain while an album plays in order and the track gain otherwise.";
 "processing.replay-gain.track" = "Track";
 "processing.resampling" = "Resampling";
 "processing.resampling.balanced" = "Balanced";
@@ -1373,6 +1374,7 @@
 "settings.output.summary" = "Choose a device and adjust buffering";
 "settings.output.title" = "Audio output";
 "settings.processing.album-gain" = "Album ReplayGain";
+"settings.processing.auto-gain" = "Automatic ReplayGain";
 "settings.processing.inner.crossfeed" = "Crossfeed";
 "settings.processing.inner.filter-phase" = "Filter phase";
 "settings.processing.inner.lossy-restoration" = "Lossy restoration";

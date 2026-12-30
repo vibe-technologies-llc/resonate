@@ -1016,7 +1016,8 @@
 "processing.phase.minimum" = "Minimale";
 "processing.replay-gain" = "ReplayGain";
 "processing.replay-gain.album" = "Album";
-"processing.replay-gain.footer" = "Utilise les tags de gain de vos fichiers pour équilibrer le loudness.";
+"processing.replay-gain.auto" = "Auto";
+"processing.replay-gain.footer" = "Utilise les tags de gain de vos fichiers pour équilibrer le loudness. Auto prend le gain d’album quand un album est lu dans l’ordre et le gain de piste sinon.";
 "processing.replay-gain.track" = "Piste";
 "processing.resampling" = "Rééchantillonnage";
 "processing.resampling.balanced" = "Équilibré";
@@ -1373,6 +1374,7 @@
 "settings.output.summary" = "Choisir un appareil et régler la mise en tampon";
 "settings.output.title" = "Sortie audio";
 "settings.processing.album-gain" = "ReplayGain album";
+"settings.processing.auto-gain" = "ReplayGain automatique";
 "settings.processing.inner.crossfeed" = "Crossfeed";
 "settings.processing.inner.filter-phase" = "Phase du filtre";
 "settings.processing.inner.lossy-restoration" = "Restauration des sources avec perte";
