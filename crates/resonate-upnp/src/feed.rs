@@ -451,6 +451,16 @@ mod tests {
         (client, fetch)
     }
 
+    fn kept_reading(client: &TcpStream) -> thread::JoinHandle<()> {
+        let mut client = client.try_clone().expect("the client's stream again");
+
+        thread::spawn(move || {
+            let mut buffer = vec![0; 4096];
+
+            while client.read(&mut buffer).is_ok_and(|taken| taken > 0) {}
+        })
+    }
+
     fn waited_for(mut ready: impl FnMut() -> bool) {
         let until = Instant::now() + Duration::from_secs(10);
 
@@ -505,6 +515,7 @@ mod tests {
         feed.set_active(true);
 
         let (first, first_fetch) = fetched_by_a_thread(&feed, &listener);
+        let first_read = kept_reading(&first);
 
         waited_for(|| feed.served.load(Ordering::Acquire) > 10 * A_QUANTUM_OF_BYTES);
 
@@ -532,6 +543,7 @@ mod tests {
         feed.close();
         drop(first);
         first_fetch.join().expect("the fetch ends");
+        first_read.join().expect("the reading ends");
     }
 
     #[test]
@@ -548,6 +560,7 @@ mod tests {
         feed.set_active(true);
 
         let (first, first_fetch) = fetched_by_a_thread(&feed, &listener);
+        let first_read = kept_reading(&first);
 
         waited_for(|| feed.served.load(Ordering::Acquire) > 10 * A_QUANTUM_OF_BYTES);
 
@@ -557,18 +570,24 @@ mod tests {
 
         drop(probe);
 
+        let sent_before_leaving = served.peek(&mut [0]).expect("the probe's close arrives");
+
+        assert_eq!(sent_before_leaving, 0);
+
         let _ = feed.serve(&mut served, false);
+
+        assert_eq!(feed.fetches(), 1, "the probe took the stream over");
 
         let before = feed.served.load(Ordering::Acquire);
 
         waited_for(|| feed.served.load(Ordering::Acquire) > before + 10 * A_QUANTUM_OF_BYTES);
 
         assert!(!first_fetch.is_finished());
-        assert_eq!(feed.fetches(), 1);
 
         feed.close();
         drop(first);
         first_fetch.join().expect("the fetch ends");
+        first_read.join().expect("the reading ends");
     }
 
     #[test]
