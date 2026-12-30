@@ -733,6 +733,10 @@ mod tests {
             process::id(),
             NEXT.fetch_add(1, Ordering::Relaxed)
         ));
+
+        fs::create_dir_all(&root).expect("a scratch folder");
+
+        let root = root.canonicalize().expect("a canonical scratch folder");
         let music = root.join("music");
         let vault_root = root.join("vault");
 

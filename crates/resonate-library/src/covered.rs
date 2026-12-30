@@ -189,7 +189,10 @@ mod tests {
             ));
 
             fs::create_dir_all(&root).expect("a scratch folder");
-            Self { root }
+
+            Self {
+                root: root.canonicalize().expect("a canonical scratch folder"),
+            }
         }
 
         fn write(&self, relative: &str, bytes: &[u8]) -> PathBuf {
