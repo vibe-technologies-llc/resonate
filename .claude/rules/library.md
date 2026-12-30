@@ -166,7 +166,17 @@ file's module (`keeps::…`), and a test that starts its own binary again asks i
   (the phones' pin a reader of their own, `mobile.md`). `Library::bring_in`
   lands a page a service read (`HeardElsewhere`: a moment and a `Recording`) in one write: each is
   resolved strictly as a remote listen is (`synced::resolved`), and a song held is credited as an
-  `elsewhere` listen with the service's name as `origin_device` and the unix second as `origin_id`,
+  `elsewhere` listen with the service's name as `origin_device` and the unix second as `origin_id`.
+  A second already taken is this listen's (`held_already`) where its holder is the same track, a
+  track naming the same song (`stands_for_the_same_listen`, a heard recording with no album matching
+  any), or a listen whose track has gone to `unheld_listens`, so a song that resolves to another copy
+  is not credited again. Only a holder naming another song leads to an id derived from the second and
+  the heard recording's key (FNV-1a, `origin_of_two_in_one_second`, with the sign bit set, which no
+  unix second has; the phones derive the same one), so two songs reported in one second are both
+  credited
+  (`two_songs_a_service_reports_in_the_same_second_are_both_credited_and_a_repeat_import_adds_none`,
+  `a_listen_brought_in_again_after_its_song_moved_to_another_copy_is_not_counted_again`,
+  `a_listen_brought_in_again_after_the_copy_it_was_credited_to_was_removed_is_not_counted_again`),
   so bringing the same history in again counts nothing twice and no service is told it back. **A
   listen already held at that moment is not counted** (`SAME_LISTEN_WITHIN`, 2 s, of any listen of
   the track's `began`): what this player scrobbled itself comes back from the service and is

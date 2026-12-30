@@ -683,6 +683,131 @@ fn listens_brought_in_from_a_service_land_once_on_the_songs_held_and_one_already
 }
 
 #[test]
+fn two_songs_a_service_reports_in_the_same_second_are_both_credited_and_a_repeat_import_adds_none()
+-> Result<()> {
+    let tree = Tree::new();
+    let lantern = tree.song("lantern.wav", "Lantern", "Example Band", "Tideline");
+    let marlow = tree.song("marlow.wav", "Marlow", "Example Band", "Tideline");
+    let library = Library::open_in_memory()?;
+
+    scan(&library, &tree.root)?;
+
+    let heard = [
+        heard_elsewhere(song("Lantern", "Example Band", "Tideline"), 1_000_000),
+        heard_elsewhere(song("Marlow", "Example Band", "Tideline"), 1_000_000),
+    ];
+
+    let first = library.bring_in(ListeningService::ListenBrainz, &heard)?;
+    let again = library.bring_in(ListeningService::ListenBrainz, &heard)?;
+    let reversed = library.bring_in(
+        ListeningService::ListenBrainz,
+        &[heard[1].clone(), heard[0].clone()],
+    )?;
+
+    assert_eq!(
+        (first.credited, first.held_already, first.unmatched),
+        (2, 0, 0)
+    );
+    assert_eq!(
+        (again.credited, again.held_already, again.unmatched),
+        (0, 2, 0)
+    );
+    assert_eq!(reversed.credited, 0);
+    assert_eq!(library.track_at(&lantern, None)?.expect("held").plays, 1);
+    assert_eq!(library.track_at(&marlow, None)?.expect("held").plays, 1);
+    assert_eq!(
+        library
+            .history_from(HistoryFrom::START, 10)?
+            .heard
+            .iter()
+            .filter(|heard| heard.elsewhere)
+            .count(),
+        2
+    );
+    Ok(())
+}
+
+#[test]
+fn a_listen_brought_in_again_after_its_song_moved_to_another_copy_is_not_counted_again()
+-> Result<()> {
+    let tree = Tree::new();
+    let lantern = tree.song("lantern.wav", "Lantern", "Example Band", "Tideline");
+    let library = Library::open_in_memory()?;
+
+    scan(&library, &tree.root)?;
+
+    let mut named_by_the_service = song("Lantern", "Example Band", "");
+
+    named_by_the_service.mbid = Mbid::new(SLOW_WATER).ok();
+
+    let heard = [heard_elsewhere(named_by_the_service.clone(), 1_000_000)];
+    let first = library.bring_in(ListeningService::ListenBrainz, &heard)?;
+    let identified = tree.root.join("identified.wav");
+
+    fs::write(
+        &identified,
+        declared_wav(
+            &[
+                (b"TIT2", "Lantern"),
+                (b"TPE1", "Example Band"),
+                (b"TALB", "Tideline"),
+                (UNIQUE_FILE_ID, SLOW_WATER),
+            ],
+            1,
+        ),
+    )
+    .expect("a written song");
+    scan(&library, &tree.root)?;
+
+    let resolved = library
+        .resolve_recording(&named_by_the_service)?
+        .map(|cut| cut.location);
+    let again = library.bring_in(ListeningService::ListenBrainz, &heard)?;
+
+    assert_eq!(first.credited, 1);
+    assert_eq!(resolved, Some(MediaLocation::local(&identified)));
+    assert_eq!((again.credited, again.held_already), (0, 1));
+    assert_eq!(library.track_at(&lantern, None)?.expect("held").plays, 1);
+    assert_eq!(library.track_at(&identified, None)?.expect("held").plays, 0);
+    Ok(())
+}
+
+#[test]
+fn a_listen_brought_in_again_after_the_copy_it_was_credited_to_was_removed_is_not_counted_again()
+-> Result<()> {
+    let tree = Tree::new();
+    let lantern = tree.song("lantern.wav", "Lantern", "Example Band", "Tideline");
+    let library = Library::open_in_memory()?;
+
+    scan(&library, &tree.root)?;
+
+    let heard = [heard_elsewhere(
+        song("Lantern", "Example Band", "Tideline"),
+        1_000_000,
+    )];
+    let first = library.bring_in(ListeningService::ListenBrainz, &heard)?;
+
+    fs::remove_file(&lantern).expect("the copy goes");
+    scan(&library, &tree.root)?;
+
+    let better = tree.root.join("better.wav");
+
+    fs::write(
+        &better,
+        tagged_wav_opening_on("Lantern", "Example Band", "Tideline", 1),
+    )
+    .expect("a written song");
+    scan(&library, &tree.root)?;
+
+    let again = library.bring_in(ListeningService::ListenBrainz, &heard)?;
+
+    assert_eq!(first.credited, 1);
+    assert_eq!((again.credited, again.held_already), (0, 1));
+    assert_eq!(library.track_at(&better, None)?.expect("held").plays, 0);
+    Ok(())
+}
+
+#[test]
 fn the_history_is_read_out_whole_the_songs_held_named_and_the_ones_not_held_by_where_they_were()
 -> Result<()> {
     let tree = Tree::new();

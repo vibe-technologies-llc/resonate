@@ -10,7 +10,8 @@ use crate::{
     Billed, Error, ListeningService, Result, StoreOp,
     db::Inner,
     scrobble::{RawBilled, billed_columns},
-    store, synced,
+    store,
+    synced::{self, RECORDING_COLUMNS, RECORDING_JOINS},
 };
 
 pub const SAME_LISTEN_WITHIN: Duration = Duration::from_secs(2);
@@ -44,6 +45,16 @@ const HELD_AT_THAT_MOMENT: &str = "SELECT EXISTS (
 const CREDITED: &str = "INSERT OR IGNORE INTO listens
          (track_id, at, began, heard, elsewhere, origin_device, origin_id)
      VALUES (?1, ?2, ?2, ?3, 1, ?4, ?5)";
+
+const FNV_OFFSET_BASIS: u64 = 0xcbf2_9ce4_8422_2325;
+
+const FNV_PRIME: u64 = 0x0000_0100_0000_01b3;
+
+const BEYOND_ANY_UNIX_SECOND: i64 = i64::MIN;
+
+const THE_UNHELD_HOLDING: &str = "SELECT EXISTS (
+         SELECT 1 FROM unheld_listens WHERE at = ?1 AND origin_device = ?2 AND origin_id = ?3
+     )";
 
 const COUNTED: &str =
     "UPDATE tracks SET plays = plays + 1, played = max(coalesce(played, 0), ?2) WHERE id = ?1";
@@ -256,15 +267,28 @@ fn credited(
         .map_or(0, |length| {
             i64::try_from(length.as_nanos()).unwrap_or(i64::MAX)
         });
-    let moment = listen
+    let second = listen
         .at
         .duration_since(UNIX_EPOCH)
         .map_or(0, |since| since.as_secs().cast_signed());
+    let origin = match holder_of(transaction, service, second, at, track, &listen.recording)? {
+        Holder::Nobody => second,
+        Holder::ThisListen => return Ok(Landed::HeldAlready),
+
+        Holder::AnotherSong => {
+            let derived = origin_of_two_in_one_second(second, &listen.recording);
+
+            match holder_of(transaction, service, derived, at, track, &listen.recording)? {
+                Holder::Nobody => derived,
+                Holder::ThisListen | Holder::AnotherSong => return Ok(Landed::HeldAlready),
+            }
+        }
+    };
 
     let inserted = transaction
         .execute(
             CREDITED,
-            params![track, at, heard, service.name().as_bytes(), moment],
+            params![track, at, heard, service.name().as_bytes(), origin],
         )
         .map_err(|source| Error::store(StoreOp::Insert, source))?;
 
@@ -276,6 +300,85 @@ fn credited(
         .execute(COUNTED, params![track, at])
         .map_err(|source| Error::store(StoreOp::Update, source))?;
     Ok(Landed::Credited)
+}
+
+enum Holder {
+    Nobody,
+    ThisListen,
+    AnotherSong,
+}
+
+fn holder_of(
+    transaction: &Transaction<'_>,
+    service: ListeningService,
+    origin: i64,
+    at: i64,
+    track: i64,
+    heard: &Recording,
+) -> Result<Holder> {
+    let held = transaction
+        .query_row(
+            &format!(
+                "SELECT l.track_id, {RECORDING_COLUMNS}
+                   FROM listens l
+                   LEFT JOIN tracks t ON t.id = l.track_id
+                   {RECORDING_JOINS}
+                  WHERE l.origin_device = ?1 AND l.origin_id = ?2"
+            ),
+            params![service.name().as_bytes(), origin],
+            |row| Ok((row.get::<_, i64>(0)?, synced::recording_at(row, 1)?)),
+        )
+        .optional()
+        .map_err(|source| Error::store(StoreOp::Query, source))?;
+
+    if let Some((holding, recording)) = held {
+        let this_listen = holding == track
+            || recording.is_none_or(|recording| stands_for_the_same_listen(&recording, heard));
+
+        return Ok(if this_listen {
+            Holder::ThisListen
+        } else {
+            Holder::AnotherSong
+        });
+    }
+
+    let let_go = transaction
+        .query_row(
+            THE_UNHELD_HOLDING,
+            params![at, service.name().as_bytes(), origin],
+            |row| row.get::<_, bool>(0),
+        )
+        .map_err(|source| Error::store(StoreOp::Query, source))?;
+
+    Ok(if let_go {
+        Holder::ThisListen
+    } else {
+        Holder::Nobody
+    })
+}
+
+pub fn stands_for_the_same_listen(holder: &Recording, heard: &Recording) -> bool {
+    if !heard.album.is_empty() {
+        return holder.names_the_same_song_as(heard);
+    }
+
+    Recording {
+        album: String::new(),
+        ..holder.clone()
+    }
+    .names_the_same_song_as(heard)
+}
+
+pub fn origin_of_two_in_one_second(second: i64, recording: &Recording) -> i64 {
+    let hashed = second
+        .to_le_bytes()
+        .iter()
+        .chain(recording.key().as_str().as_bytes())
+        .fold(FNV_OFFSET_BASIS, |hash, byte| {
+            (hash ^ u64::from(*byte)).wrapping_mul(FNV_PRIME)
+        });
+
+    hashed.cast_signed() | BEYOND_ANY_UNIX_SECOND
 }
 
 fn lasting(frames: Option<i64>, rate: i64) -> Option<Duration> {

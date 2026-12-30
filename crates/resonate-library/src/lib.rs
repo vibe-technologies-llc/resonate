@@ -295,7 +295,7 @@ pub use crate::{
     },
     traded::{
         BroughtIn, HeardElsewhere, HeardOnce, HeardPage, History, HistoryFrom, HistoryRead,
-        SAME_LISTEN_WITHIN,
+        SAME_LISTEN_WITHIN, origin_of_two_in_one_second, stands_for_the_same_listen,
     },
     tuning::{HeardFigures, KeyStep, Tuning},
     undo::{Edit, Maker, Undoable},
