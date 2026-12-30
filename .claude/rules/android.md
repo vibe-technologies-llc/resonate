@@ -297,8 +297,10 @@ returned. Dismissing or timing out a notice leaves the engine's wait and recover
 `LibraryRepository.place` is the position the poll last read with the time it was read at; the player's position (`PlayerViewModel.position`: scrubber, mini-player progress) runs from it every 50 ms while the transport plays, clamped to the duration, and is corrected by the next poll at a seek, a skip or a pause. That tick recomposes the scrubber's slider alone: the mini-player reads it in its indicator's `progress` lambda and its percent through `derivedStateOf`, and the expanded player's elapsed and remaining texts follow whole seconds (`ClockSeconds`). A screen collects only the part of the snapshot it reads (`snapshotPart`: the catalog revision for *Explore*, the playing song for the lyrics and the visualiser). The scrubber's draft and drag are keyed on the playing queue row and a release commits only for the song it began on.
 The poll runs at the pace `PollPace` gives: 250 ms while the transport plays or loads, an analysis, a
 download or a scan runs, or for two seconds after any `request` (so a press is answered at once);
-once a second at rest in the foreground; every two seconds in the background while a sleep timer, a
-download, analysis, a scan or another sounding zone is active; every ten seconds in the background
+once a second at rest in the foreground; every two seconds in the background while a
+download, analysis, a scan, a sync transfer, a wait or another sounding zone is active (a sleep timer
+is none of these: the engine runs it, and the boundary's `watch_player` wakes the poll while anything
+plays); every ten seconds in the background
 while the zone shown only plays (`BACKGROUND_TOLD_BY_THE_BOUNDARY_MS`), since the boundary then wakes
 the poll itself every two (`tell_while_playing`, `mobile.md`, called with `watchClosely` as the engine
 opens and as the foreground changes, which also lets the engine deepen its ring), the ten a fallback
