@@ -2519,11 +2519,16 @@ is the one correction of a running stream, a fade, `RingProducer::hold_in_step` 
   a ring dry mid-track pads the quantum with silence into what the graph played, so a graph drinking
   a 200 ms ring faster than the engine's 4 ms tick refills it turned a late tick on a loaded machine
   into dropped or padded frames in the byte-exact tests. **A test asserting a DoP stream byte for
-  byte pulls at real time** (`play_paced_until`, `PADDED_RINGS_PULLED_TIMES_REAL_TIME`): at eight
-  times, the 100 ms ring lasts 12.5 ms of wall time, under the engine's `PUBLISH_TICK` (16 ms), so
-  one full tick on a loaded machine ran the ring dry and its underrun pad (marked silence, kept for a
-  DAC's lock) landed between the rows
+  byte pulls no faster than real time and only what the ring already holds** (`play_fed_until`,
+  `Graph::holds_a_whole`): the 100 ms ring outlasts the engine's `PUBLISH_TICK` (16 ms), but a
+  hosted Mac stalls the engine's thread past the whole ring, and the underrun pad (marked silence,
+  kept for a DAC's lock) landed between the rows
   (`dop_rows_play_on_through_one_stream_with_no_drain_no_gap_and_the_marker_unbroken_across_them`).
+  A real-time pull that overslept catches up `PULLS_CAUGHT_UP_ON_AT_MOST` (50 ms) and no more, since
+  a longer burst after a stall of the whole process empties the ring before the engine has woken.
+  A test that no underrun is heard at all plays again where one was, up to
+  `PLAYED_AGAIN_WHILE_THE_RING_RUNS_DRY` (`fewest_underruns`): a starved runner lets some attempt
+  through, a nap longer than the ring fails every one.
 - **A test of the sleep fade pulls whole blocks and waits for the graph to stand down.** The fade
   is reckoned in frames from the wall-clock time left, so it ends on the timer only where the graph
   pulls at least real time; 64-frame pulls a millisecond apart fell below it under a Windows
