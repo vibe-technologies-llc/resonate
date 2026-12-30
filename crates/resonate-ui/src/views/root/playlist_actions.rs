@@ -1,4 +1,4 @@
-use gpui::{App, Context, Pixels, Point, Window};
+use gpui::{App, Context, Pixels, Point, Task, Window};
 use resonate_core::PlaylistId;
 use resonate_engine::{Command, Placement, QueueRows, stamp_of};
 use resonate_library::{
@@ -23,9 +23,29 @@ impl RootView {
         cx: &mut Context<Self>,
         then: impl FnOnce(&mut Self, Vec<PlaylistEntry>, &mut Context<Self>) + 'static,
     ) {
+        self.reading_the_entries(playlist, cx, then).detach();
+    }
+
+    fn plays_the_entries_of(
+        &mut self,
+        playlist: PlaylistId,
+        cx: &mut Context<Self>,
+        then: impl FnOnce(&mut Self, Vec<PlaylistEntry>, &mut Context<Self>) + 'static,
+    ) {
+        let reading = self.reading_the_entries(playlist, cx, then);
+
+        self.gathers(reading, cx);
+    }
+
+    fn reading_the_entries(
+        &mut self,
+        playlist: PlaylistId,
+        cx: &mut Context<Self>,
+        then: impl FnOnce(&mut Self, Vec<PlaylistEntry>, &mut Context<Self>) + 'static,
+    ) -> Task<()> {
         if let Some(held) = self.library.read(cx).held_entries_of(playlist) {
             then(self, held, cx);
-            return;
+            return Task::ready(());
         }
 
         let library = self.library.read(cx).catalog();
@@ -45,18 +65,17 @@ impl RootView {
                 }
             });
         })
-        .detach();
     }
 
     pub(crate) fn play_the_playlist(&mut self, playlist: PlaylistId, cx: &mut Context<Self>) {
-        self.with_playlist_entries(playlist, cx, move |this, entries, cx| {
+        self.plays_the_entries_of(playlist, cx, move |this, entries, cx| {
             this.plays_in_order(cx);
             this.play_playlist(playlist, &entries, 0, true, cx);
         });
     }
 
     pub(crate) fn shuffle_the_playlist(&mut self, playlist: PlaylistId, cx: &mut Context<Self>) {
-        self.with_playlist_entries(playlist, cx, move |this, entries, cx| {
+        self.plays_the_entries_of(playlist, cx, move |this, entries, cx| {
             this.play_playlist(playlist, &entries, somewhere_in(entries.len()), true, cx);
             this.send(Command::SetShuffle(true), cx);
         });
@@ -86,7 +105,7 @@ impl RootView {
         let library = self.library.read(cx).catalog();
         let zone = self.zone_acted_on(cx);
 
-        cx.spawn(async move |this, cx| {
+        let reading = cx.spawn(async move |this, cx| {
             let read = cx
                 .background_executor()
                 .spawn(async move {
@@ -116,8 +135,12 @@ impl RootView {
                     );
                 }
             });
-        })
-        .detach();
+        });
+
+        match now {
+            true => self.gathers(reading, cx),
+            false => reading.detach(),
+        }
     }
 
     pub(crate) fn play_playlist(

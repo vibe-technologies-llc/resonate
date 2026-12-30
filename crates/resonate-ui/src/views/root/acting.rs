@@ -401,7 +401,7 @@ impl RootView {
         cx.notify();
     }
 
-    fn gathers(&self, reading: Task<()>, cx: &mut App) {
+    pub(super) fn gathers(&self, reading: Task<()>, cx: &mut App) {
         self.gathering
             .update(cx, |gathering, _| gathering.reads(reading));
     }

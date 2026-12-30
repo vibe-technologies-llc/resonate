@@ -312,7 +312,13 @@ the root's list:
   than are drawn waits on (`with_everything_listed`, `with_the_whole_library`, `with_the_rows_of`,
   `plays_everything_in_each`, `shuffle_everything_in_each`, `hold_scopes_for_a_playlist`), one at a
   time, so a second gesture before the first read lands drops it
-  (`a_whole_read_asked_for_again_before_it_lands_queues_only_what_was_asked_last`). The task is
+  (`a_whole_read_asked_for_again_before_it_lands_queues_only_what_was_asked_last`). A playlist
+  played (`plays_the_entries_of`, `queue_the_playlists` with `now`) waits there too, an opened one
+  whose rows are at hand replacing a read still under way
+  (`a_playlist_played_after_another_is_what_plays_however_their_reads_finish`,
+  `an_opened_playlist_played_is_not_replaced_by_one_still_being_read`), while a playlist only added
+  to the queue is read on a task of its own, so no later press drops it
+  (`playlists_added_to_the_queue_one_after_another_are_all_added`). The task is
   spawned by the root, since what it does with the rows (play, queue, hold for the picker) is the
   root's, and stored on the entity (`RootView::gathers`), which nothing notifies.
 - `Dropping` (`views/dropping.rs`, `RootView::dropping`): files dragged in from outside (*Files
