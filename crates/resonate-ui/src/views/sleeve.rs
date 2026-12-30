@@ -569,9 +569,15 @@ mod tests {
             assert!(began.elapsed() < motion::HANDS_OVER * 20);
 
             thread::sleep(motion::HANDS_OVER / 4);
-            driven.root.update(&mut driven.cx, |_, cx| cx.notify());
-            driven.settle();
+            redrawn(driven);
         }
+
+        redrawn(driven);
+    }
+
+    fn redrawn(driven: &mut Driven) {
+        driven.root.update(&mut driven.cx, |_, cx| cx.notify());
+        driven.settle();
     }
 
     fn first_album(driven: &mut Driven) -> Selection {
