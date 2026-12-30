@@ -138,6 +138,7 @@ data class PlaylistSync(val playlist: ULong, val missing: UInt, val kept: Boolea
 private data class LyricClock(val track: ULong?, val moving: Boolean, val stillPositionMs: Long)
 
 private const val LYRIC_FRAME_EVERY_MS = 33L
+private const val ONLINE_COVERS_AT_ONCE = 3
 private const val MISSING_CHECKED_EVERY_MS = 15000L
 private const val DEVICE_NAME_SETTING = "device_name"
 private const val UNPUBLISHED_LANDINGS_KEY = "unpublished-sync-landings"
@@ -162,6 +163,7 @@ class LibraryFeatures(private val context: Context, private val library: Library
         )
     private val derivedScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     val portraitGeneration = MutableStateFlow(0)
+    private val onlineCoverRequests = Dispatchers.IO.limitedParallelism(ONLINE_COVERS_AT_ONCE)
     private val shown = MutableStateFlow(true)
     private val accounts = ProviderAccountStore(context)
     private val settings = context.getSharedPreferences("library-features", Context.MODE_PRIVATE)
@@ -1721,6 +1723,15 @@ class LibraryFeatures(private val context: Context, private val library: Library
                 android.util.Log.w("Resonate", "An artist portrait could not be read", failure)
                 null
             }
+        }
+
+    val onlineCovers =
+        OnlineCovers(
+            scope,
+            online = { online.value },
+            failed = { android.util.Log.w("Resonate", "An online cover could not be fetched", it) },
+        ) { release, group ->
+            withContext(onlineCoverRequests) { library.holding { it.onlineCover(release, group) } }
         }
 
     private val mutablePlaylistImported = MutableStateFlow<ULong?>(null)

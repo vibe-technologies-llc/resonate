@@ -535,6 +535,7 @@ private fun LazyListScope.songs(songs: List<SearchSong>, numbered: Boolean, act:
             held = song.held,
             onClick = { act(song) },
             number = if (numbered) (song.position?.toString() ?: "${index + 1}") else null,
+            covered = true,
         )
     }
 }
@@ -545,6 +546,7 @@ private fun LazyListScope.albums(albums: List<SearchAlbum>, open: (OnlineView) -
             title = album.title,
             detail = albumDetail(album),
             icon = Icons.Rounded.Album,
+            group = album.id,
             onClick = { open(OnlineView.Editions(album.id, album.title, album.artist)) },
             modifier = Modifier.testTag("online-album"),
         )
@@ -571,6 +573,7 @@ private fun LazyListScope.releases(releases: List<SearchRelease>, open: (OnlineV
             title = release.title,
             detail = detail,
             icon = Icons.Rounded.Album,
+            release = release.id,
             onClick = { open(OnlineView.Release(release.id, release.title, detail)) },
             modifier = Modifier.testTag("online-release"),
         )

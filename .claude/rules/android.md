@@ -777,6 +777,13 @@ again.
 catalog read through `rememberPicture`, so scrolling a list asks no service for anything; the
 portraits are read again when the enrichment reports another count (`portraitGeneration`).
 
+**Online search results wear their covers** (`online_cover`): a song by its release and group, an
+album by its group, an edition by its release, the row's icon standing as the placeholder and where
+there is none or the request fails (`CoverTile`); a release's numbered track list keeps its numbers.
+`OnlineCovers` keeps at most 8 MiB of the thumbnails, shares one request between rows asking at once,
+remembers a release with no cover, asks again after a failure and asks nothing with online off
+(`OnlineCoversTest`).
+
 **Collection pages** (album, artist, playlist, mix, favourites) are led by their sleeve (above) with the song
 count and length and *Play* and *Shuffle*. A mix's or suggested list's *Include suggestions* (`ExploreMixToggle`, while Explore is on) is one row in the header under Play and Shuffle (`CollectionHeader`'s `below`), as wide as they are: the Explore mark, the words with the feed's state as their second line (offline, finding, failed with *Retry*, no service, nothing found) and a switch, with no card, toggled as one `Role.Switch` target; never a chip centred over empty sides or a note on a line of its own. Albums keep disc and track order (`album_tracks`); an artist
 page lists their albums and songs, its profile read by its own `ArtistViewModel` (never the shared

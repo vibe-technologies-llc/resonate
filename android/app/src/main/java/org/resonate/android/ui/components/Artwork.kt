@@ -45,6 +45,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.resonate.android.ArtistPortraits
 import org.resonate.android.ArtworkSizes
+import org.resonate.android.OnlineCovers
 import org.resonate.android.decoded
 import org.resonate.android.nativecore.Track
 import org.resonate.android.served
@@ -188,6 +189,16 @@ fun rememberArtistPortrait(song: ULong?, edgePx: Int): Bitmap? {
                 resonate.features.artistPortrait(named)
             }
         }
+    }
+}
+
+@Composable
+fun rememberOnlineCover(release: String, group: String, edgePx: Int): Bitmap? {
+    if (LocalHeldCovers.current != null) return null
+    val features = LocalResonate.current.features
+    val online by features.online.collectAsStateWithLifecycle()
+    return key(release, group, online) {
+        rememberPicture(OnlineCovers.keyOf(release, group), edgePx) { features.onlineCovers.cover(release, group) }
     }
 }
 

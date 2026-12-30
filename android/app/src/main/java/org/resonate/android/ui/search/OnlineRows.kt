@@ -36,6 +36,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -46,11 +47,13 @@ import org.resonate.android.nativecore.SearchSong
 import org.resonate.android.ui.clock
 import org.resonate.android.ui.components.CollectionRow
 import org.resonate.android.ui.components.IconTile
+import org.resonate.android.ui.components.Picture
 import org.resonate.android.ui.components.SheetRow
 import org.resonate.android.ui.components.Sizes
 import org.resonate.android.ui.components.SleeveType
 import org.resonate.android.ui.components.SuppliedText
 import org.resonate.android.ui.components.UnboxedRow
+import org.resonate.android.ui.components.rememberOnlineCover
 import org.resonate.android.ui.components.rememberTitleMaxLines
 
 class SongAction(val icon: ImageVector, @StringRes val label: Int, val run: () -> Unit)
@@ -98,6 +101,14 @@ fun SongTile(held: Boolean, saved: Boolean = false) {
 }
 
 @Composable
+fun CoverTile(release: String, group: String, placeholder: @Composable () -> Unit) {
+    val edge = with(LocalDensity.current) { Sizes.rowArt.roundToPx() }
+    val cover = rememberOnlineCover(release, group, edge)
+    if (cover == null) placeholder()
+    else Picture(cover, Modifier.size(Sizes.rowArt), MaterialTheme.shapes.small, Icons.Rounded.MusicNote)
+}
+
+@Composable
 fun HeldLabel() {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Icon(
@@ -124,6 +135,7 @@ fun OnlineSongRow(
     modifier: Modifier = Modifier,
     number: String? = null,
     saved: Boolean = false,
+    covered: Boolean = false,
 ) {
     val scheme = MaterialTheme.colorScheme
     val lines = rememberTitleMaxLines()
@@ -136,6 +148,8 @@ fun OnlineSongRow(
                 Box(Modifier.width(Sizes.numberColumn), contentAlignment = Alignment.Center) {
                     Text(number, style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant)
                 }
+            } else if (covered) {
+                CoverTile(song.release, song.releaseGroup) { SongTile(held, saved) }
             } else {
                 SongTile(held, saved)
             }
@@ -180,6 +194,8 @@ fun OnlineCollectionRow(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     round: Boolean = false,
+    release: String = "",
+    group: String = "",
 ) {
     val scheme = MaterialTheme.colorScheme
     CollectionRow(
@@ -198,7 +214,7 @@ fun OnlineCollectionRow(
                     Box(contentAlignment = Alignment.Center) { Icon(icon, contentDescription = null) }
                 }
             } else {
-                IconTile(icon, container = scheme.surfaceContainerHighest)
+                CoverTile(release, group) { IconTile(icon, container = scheme.surfaceContainerHighest) }
             }
         },
     )
