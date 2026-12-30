@@ -57,7 +57,10 @@ pub use crate::{
         Consulting, Dates, ExportDeclined, ExportFetched, ExportHeld, ExportPart, KeptAnswer,
         OfferedExport, ReadsExport,
     },
-    error::{CodeRefused, DeflateOp, Error, FileOp, Malformed, Result, StoreOp, StreamOp, TlsOp},
+    error::{
+        CodeRefused, DeflateOp, Error, FileOp, Listing, Malformed, PastCeiling, Result, StoreOp,
+        StreamOp, TlsOp,
+    },
     key::{DEVICE_BYTES, Derived, DeviceId, PAIRING_LINK, SpaceId, SyncKey, Token},
     ledger::{Applied, Follow, Ledger, Looked, Me, Welcomed},
     quic::{read_frame, send_frame, server_transport},

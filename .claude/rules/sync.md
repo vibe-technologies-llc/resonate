@@ -198,6 +198,17 @@ and `the_seeds_of_a_print_asked_and_given_decode` holds them to the wire. **What
   `a_song_fetched_from_a_device_arrives_with_the_tags_that_device_declares_for_it`). A `Beacon` is
   a device, its QUIC port, whether it answers another and the addresses it may be dialled at; a
   `SentBeacon` is the wall second it was sent at, then a `Beacon`.
+- **A listing gathered whole has a ceiling**, so a paired device cannot grow another's memory without
+  end: past one, the listing is `Error::ListingPastCeiling`. `Holdings` takes at most 2 000 000 songs
+  and 1 GiB of frames (`peer::HOLDINGS_CEILING`), well over a real library of long names
+  (`a_library_of_two_million_long_named_songs_is_under_both_ceilings`). A page of `Kept` answers
+  takes at most `KEPT_ASKED_AT_MOST` (512) answers, which is what it was asked for, and
+  `KEPT_PAGE_BYTES_AT_MOST` (256 MiB) of keys and answers; the answering device cuts a page at the
+  same bytes, marking no further than what it sent, and the asker asks on from a page that ends near
+  them (`a_listing_of_songs_past_either_ceiling_is_refused_and_one_at_them_is_taken`,
+  `a_page_of_kept_answers_past_either_ceiling_is_refused`,
+  `a_page_is_cut_at_its_bytes_and_marked_no_further_than_what_it_holds`). Covers, lyricsfiles and
+  prints are landed one frame at a time and gather nothing.
 
 ## The ledger
 

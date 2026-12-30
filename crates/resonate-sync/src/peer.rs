@@ -24,11 +24,11 @@ use tokio::{
 };
 
 use crate::{
-    Bound, Catalog, Change, DeviceId, Error, FileOp, Held, Ledger, ReadSeek, Result, Revised,
-    Revision, SongTags, StreamOp,
+    Bound, Catalog, Change, DeviceId, Error, FileOp, Held, Ledger, Listing, PastCeiling, ReadSeek,
+    Result, Revised, Revision, SongTags, StreamOp,
     consulted::{
         CONSULT_ANSWERED_WITHIN, Consultable, Consulting, Dates, ExportFetched, ExportHeld,
-        ExportPart, ExportReceiving, KEPT_PAGES_A_MEETING,
+        ExportPart, ExportReceiving, KEPT_PAGES_A_MEETING, KeptAnswer,
     },
     quic::{FrameReader, PEER_NAME, read_frame, send_frame},
     remote::{
@@ -52,6 +52,19 @@ const A_LISTING_GOES_QUIET_AFTER: Duration = Duration::from_secs(30);
 const MIRROR_PAUSED_LOOKED_AT_EVERY: Duration = Duration::from_secs(1);
 const MIRROR_POLLED_EVERY: Duration = MIRROR_LOOKED_AT_EVERY.saturating_mul(4);
 pub const LARGEST_SONG_FETCHED: u64 = 4 * 1024 * 1024 * 1024;
+const KEPT_PAGE_BYTES_AT_MOST: usize = 256 * 1024 * 1024;
+const LARGEST_KEPT_HEARD: usize = LARGEST_KEPT_KEY + LARGEST_KEPT_ANSWER;
+
+#[derive(Clone, Copy)]
+struct ListingCeiling {
+    items: usize,
+    bytes: usize,
+}
+
+const HOLDINGS_CEILING: ListingCeiling = ListingCeiling {
+    items: 2_000_000,
+    bytes: 1024 * 1024 * 1024,
+};
 
 pub async fn dialled(
     endpoint: &Endpoint,
@@ -330,6 +343,28 @@ async fn consulted_here(answering: &Answering, asked: Vec<u8>, dates: Dates) -> 
     }
 }
 
+fn a_page_of(kept: Vec<KeptAnswer>, after: u64, bytes_at_most: usize) -> (Vec<KeptAnswer>, u64) {
+    let mut page = Vec::new();
+    let mut mark = after;
+    let mut bytes = 0_usize;
+
+    for answer in kept {
+        if answer.key.len() <= LARGEST_KEPT_KEY && answer.packed.len() <= LARGEST_KEPT_ANSWER {
+            bytes = bytes.saturating_add(answer.key.len() + answer.packed.len());
+
+            if bytes > bytes_at_most {
+                break;
+            }
+
+            mark = mark.max(answer.seq);
+            page.push(answer);
+        } else {
+            mark = mark.max(answer.seq);
+        }
+    }
+    (page, mark)
+}
+
 async fn send_kept(
     send: &mut SendStream,
     answering: &Answering,
@@ -347,14 +382,10 @@ async fn send_kept(
 
         None => Vec::new(),
     };
-    let mut mark = after;
+    let (page, mark) = a_page_of(kept, after, KEPT_PAGE_BYTES_AT_MOST);
 
-    for answer in kept {
-        mark = mark.max(answer.seq);
-
-        if answer.key.len() <= LARGEST_KEPT_KEY && answer.packed.len() <= LARGEST_KEPT_ANSWER {
-            send_frame(send, &FromPeer::KeptAnswer(answer).encoded()).await?;
-        }
+    for answer in page {
+        send_frame(send, &FromPeer::KeptAnswer(answer).encoded()).await?;
     }
     send_frame(send, &FromPeer::KeptEnd { mark }.encoded()).await
 }
@@ -419,6 +450,23 @@ pub async fn kept_from(
     device: DeviceId,
     consulted: Arc<dyn Consultable>,
 ) -> Result<usize> {
+    kept_within(
+        connection,
+        asker,
+        device,
+        consulted,
+        KEPT_PAGE_BYTES_AT_MOST,
+    )
+    .await
+}
+
+async fn kept_within(
+    connection: &Connection,
+    asker: DeviceId,
+    device: DeviceId,
+    consulted: Arc<dyn Consultable>,
+    page_bytes_at_most: usize,
+) -> Result<usize> {
     let mut taken = 0;
 
     for _ in 0..KEPT_PAGES_A_MEETING {
@@ -437,11 +485,29 @@ pub async fn kept_from(
         send.finish().map_err(|_| Error::StreamClosed)?;
 
         let mut answers = Vec::new();
+        let mut heard = 0;
         let mut mark = None;
 
         while let Some(frame) = quietly_short(read_frame(&mut recv)).await? {
             match FromPeer::decoded(&frame)? {
-                FromPeer::KeptAnswer(answer) => answers.push(answer),
+                FromPeer::KeptAnswer(answer) => {
+                    heard += answer.key.len() + answer.packed.len();
+
+                    let past = if answers.len() >= KEPT_ASKED_AT_MOST {
+                        Some(PastCeiling::Count)
+                    } else {
+                        (heard > page_bytes_at_most).then_some(PastCeiling::Bytes)
+                    };
+
+                    if let Some(past) = past {
+                        return Err(Error::ListingPastCeiling {
+                            listing: Listing::KeptAnswers,
+                            past,
+                        });
+                    }
+
+                    answers.push(answer);
+                }
 
                 FromPeer::KeptEnd { mark: told } => {
                     mark = Some(told);
@@ -465,7 +531,9 @@ pub async fn kept_from(
         .await?;
         taken += told;
 
-        if told < KEPT_ASKED_AT_MOST || mark <= after {
+        let cut_short = heard.saturating_add(LARGEST_KEPT_HEARD) > page_bytes_at_most;
+
+        if (told < KEPT_ASKED_AT_MOST && !cut_short) || mark <= after {
             break;
         }
     }
@@ -1097,10 +1165,14 @@ async fn streamed_from<R: Read + Seek + Send + 'static>(
 }
 
 pub async fn holdings_of(connection: &Connection) -> Result<Vec<Held>> {
-    holdings_within(connection, A_LISTING_GOES_QUIET_AFTER).await
+    holdings_within(connection, A_LISTING_GOES_QUIET_AFTER, HOLDINGS_CEILING).await
 }
 
-async fn holdings_within(connection: &Connection, quiet_after: Duration) -> Result<Vec<Held>> {
+async fn holdings_within(
+    connection: &Connection,
+    quiet_after: Duration,
+    ceiling: ListingCeiling,
+) -> Result<Vec<Held>> {
     let (mut send, mut recv) = connection
         .open_bi()
         .await
@@ -1110,10 +1182,28 @@ async fn holdings_within(connection: &Connection, quiet_after: Duration) -> Resu
     send.finish().map_err(|_| Error::StreamClosed)?;
 
     let mut holdings = Vec::new();
+    let mut heard = 0_usize;
+    let past_ceiling = |past| Error::ListingPastCeiling {
+        listing: Listing::Holdings,
+        past,
+    };
 
     while let Some(frame) = quiet_within(quiet_after, read_frame(&mut recv)).await? {
+        heard = heard.saturating_add(frame.len());
+
+        if heard > ceiling.bytes {
+            return Err(past_ceiling(PastCeiling::Bytes));
+        }
+
         match FromPeer::decoded(&frame)? {
-            FromPeer::Held { items } => holdings.extend(items),
+            FromPeer::Held { items } => {
+                if holdings.len() + items.len() > ceiling.items {
+                    return Err(past_ceiling(PastCeiling::Count));
+                }
+
+                holdings.extend(items);
+            }
+
             FromPeer::HeldEnd => break,
             FromPeer::Sending { .. }
             | FromPeer::Missing
@@ -1784,6 +1874,7 @@ mod tests {
     use super::*;
     use crate::{
         LocalListen, LocalPlaylist, LocalPlaylistId, Opened, Refused, RemoteListen, Resumed,
+        consulted::ConsultedAnswer,
     };
 
     const SONG_BYTES: usize = 4 * 1024 * 1024;
@@ -2253,7 +2344,7 @@ mod tests {
 
         let stalled = timeout(
             Duration::from_secs(10),
-            holdings_within(&connection, quiet_after),
+            holdings_within(&connection, quiet_after, HOLDINGS_CEILING),
         )
         .await
         .expect("the listing was given up on");
@@ -2268,7 +2359,7 @@ mod tests {
 
         let again = timeout(
             Duration::from_secs(10),
-            holdings_within(&connection, quiet_after),
+            holdings_within(&connection, quiet_after, HOLDINGS_CEILING),
         )
         .await
         .expect("the second listing ended")
@@ -2627,5 +2718,163 @@ mod tests {
             *stage.told.lock(),
             vec![RemoteCommand::Play, RemoteCommand::Pause]
         );
+    }
+
+    async fn listing_of(frames: Vec<FromPeer>) -> (Endpoint, Endpoint, Connection) {
+        met_answering(move |_| {
+            Some(
+                frames
+                    .iter()
+                    .flat_map(|frame| framed(&frame.encoded()))
+                    .collect(),
+            )
+        })
+        .await
+    }
+
+    fn held_as(title: &str) -> Held {
+        Held {
+            recording: Recording {
+                title: title.to_owned(),
+                ..slow_water()
+            },
+            size: 40_000_000,
+            extension: "flac".into(),
+        }
+    }
+
+    fn past(listing: Listing, past: PastCeiling, refused: &Error) -> bool {
+        matches!(
+            refused,
+            Error::ListingPastCeiling {
+                listing: told,
+                past: by,
+            } if *told == listing && *by == past
+        )
+    }
+
+    #[tokio::test]
+    async fn a_listing_of_songs_past_either_ceiling_is_refused_and_one_at_them_is_taken() {
+        let frame = FromPeer::Held {
+            items: vec![held_as("One"), held_as("Two")],
+        };
+        let bytes = frame.encoded().len() * 2 + FromPeer::HeldEnd.encoded().len();
+        let (_answering, _asking, connection) =
+            listing_of(vec![frame.clone(), frame, FromPeer::HeldEnd]).await;
+        let listed = |items, bytes| {
+            holdings_within(
+                &connection,
+                A_LISTING_GOES_QUIET_AFTER,
+                ListingCeiling { items, bytes },
+            )
+        };
+
+        let too_many = listed(3, bytes).await.expect_err("past the count");
+        let too_long = listed(4, bytes - 1).await.expect_err("past the bytes");
+        let taken = listed(4, bytes).await.expect("at both");
+
+        assert!(past(Listing::Holdings, PastCeiling::Count, &too_many));
+        assert!(past(Listing::Holdings, PastCeiling::Bytes, &too_long));
+        assert_eq!(taken.len(), 4);
+    }
+
+    #[test]
+    fn a_library_of_two_million_long_named_songs_is_under_both_ceilings() {
+        let long = "A movement of a long work, with its number and key".repeat(2);
+        let item = FromPeer::Held {
+            items: vec![Held {
+                recording: Recording {
+                    title: long.clone(),
+                    artist: long.clone(),
+                    album: long,
+                    ..slow_water()
+                },
+                size: u64::from(u32::MAX),
+                extension: "flac".into(),
+            }],
+        }
+        .encoded()
+        .len();
+
+        assert!(HOLDINGS_CEILING.items >= 2_000_000);
+        assert!(item * 2_000_000 <= HOLDINGS_CEILING.bytes, "{item}");
+    }
+
+    struct Keeping {
+        taken: Mutex<Vec<KeptAnswer>>,
+    }
+
+    impl Consultable for Keeping {
+        fn consult(&self, _: &[u8]) -> Option<ConsultedAnswer> {
+            None
+        }
+
+        fn kept_after(&self, _: u64, _: usize, _: DeviceId) -> Vec<KeptAnswer> {
+            Vec::new()
+        }
+
+        fn kept_mark(&self, _: DeviceId) -> u64 {
+            0
+        }
+
+        fn take_kept(&self, _: DeviceId, answers: Vec<KeptAnswer>, _: u64) {
+            self.taken.lock().extend(answers);
+        }
+    }
+
+    fn an_answer(seq: u64, bytes: usize) -> KeptAnswer {
+        KeptAnswer {
+            seq,
+            at: 1,
+            key: vec![1; 4],
+            packed: vec![2; bytes],
+        }
+    }
+
+    async fn kept_told(answers: usize, page_bytes_at_most: usize) -> Result<usize> {
+        let mut frames: Vec<FromPeer> = (1..=answers as u64)
+            .map(|seq| FromPeer::KeptAnswer(an_answer(seq, 12)))
+            .collect();
+
+        frames.push(FromPeer::KeptEnd { mark: 0 });
+
+        let (_answering, _asking, connection) = listing_of(frames).await;
+        let keeping = Arc::new(Keeping {
+            taken: Mutex::new(Vec::new()),
+        });
+
+        kept_within(
+            &connection,
+            DeviceId([1; 16]),
+            DeviceId([2; 16]),
+            keeping,
+            page_bytes_at_most,
+        )
+        .await
+    }
+
+    #[tokio::test]
+    async fn a_page_of_kept_answers_past_either_ceiling_is_refused() {
+        let too_many = kept_told(KEPT_ASKED_AT_MOST + 1, KEPT_PAGE_BYTES_AT_MOST)
+            .await
+            .expect_err("more than asked for");
+        let too_long = kept_told(3, 47).await.expect_err("past the bytes");
+
+        assert!(past(Listing::KeptAnswers, PastCeiling::Count, &too_many));
+        assert!(past(Listing::KeptAnswers, PastCeiling::Bytes, &too_long));
+        assert_eq!(kept_told(3, 48).await.expect("at the ceiling"), 3);
+    }
+
+    #[test]
+    fn a_page_is_cut_at_its_bytes_and_marked_no_further_than_what_it_holds() {
+        let kept = vec![an_answer(5, 12), an_answer(6, 12), an_answer(7, 12)];
+
+        let (page, mark) = a_page_of(kept, 4, 40);
+
+        assert_eq!(
+            page.iter().map(|answer| answer.seq).collect::<Vec<_>>(),
+            [5, 6]
+        );
+        assert_eq!(mark, 6);
     }
 }

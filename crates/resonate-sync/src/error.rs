@@ -42,6 +42,18 @@ pub enum FileOp {
 }
 
 #[derive(Clone, Copy, Debug, Hash, PartialEq, Eq)]
+pub enum Listing {
+    Holdings,
+    KeptAnswers,
+}
+
+#[derive(Clone, Copy, Debug, Hash, PartialEq, Eq)]
+pub enum PastCeiling {
+    Count,
+    Bytes,
+}
+
+#[derive(Clone, Copy, Debug, Hash, PartialEq, Eq)]
 pub enum CodeRefused {
     Length { found: usize },
     Symbol { at: usize },
@@ -222,6 +234,9 @@ pub enum Error {
         #[source]
         source: io::Error,
     },
+
+    #[error("a device's {listing:?} listing ran past the most taken, by {past:?}")]
+    ListingPastCeiling { listing: Listing, past: PastCeiling },
 
     #[error("device {0:?} could not be reached")]
     Unreachable(DeviceId),
