@@ -124,7 +124,7 @@ CREATE TABLE tracks (
          replace(path, rtrim(path, replace(path, '/', '')), '')
      ) VIRTUAL,
     track_total          INTEGER,
-    walked               TEXT, explicit INTEGER CHECK (explicit IN (0, 1)), album_filed TEXT,
+    walked               TEXT, explicit INTEGER CHECK (explicit IN (0, 1)), album_filed TEXT, composer TEXT,
     UNIQUE (path, span_start)
 ) STRICT;
 
@@ -1399,6 +1399,8 @@ CREATE TRIGGER albums_print_their_cover_when_let_go AFTER DELETE ON album_covers
      BEGIN
          UPDATE albums SET cover_print = NULL WHERE id = old.album_id;
      END;
+
+CREATE INDEX tracks_by_composer ON tracks(composer) WHERE composer IS NOT NULL;
 
 INSERT INTO sqlite_sequence VALUES ('unheld_listens', 0);
 

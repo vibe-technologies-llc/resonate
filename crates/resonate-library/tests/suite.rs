@@ -19,6 +19,7 @@ fn this_test() -> String {
 }
 
 mod arriving;
+mod credited;
 mod cues;
 mod deletions;
 mod discography;

@@ -764,6 +764,7 @@ const THE_FILE_AS_IT_ARRIVED: &str = "UPDATE tracks SET
          lyrics = arrived.lyrics,
          walked = arrived.walked,
          explicit = arrived.explicit,
+         composer = arrived.composer,
          probe_again = 0
        FROM tracks arrived
       WHERE tracks.id = ?1 AND arrived.id = ?2";

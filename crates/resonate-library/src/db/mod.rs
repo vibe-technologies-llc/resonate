@@ -857,16 +857,17 @@ CREATE TEMP TRIGGER track_named AFTER INSERT ON main.tracks
 BEGIN UPDATE temp.names_moved SET times = times + 1; END;
 CREATE TEMP TRIGGER track_unnamed AFTER DELETE ON main.tracks
 BEGIN UPDATE temp.names_moved SET times = times + 1; END;
-CREATE TEMP TRIGGER track_renamed AFTER UPDATE OF title, artist, genre ON main.tracks
+CREATE TEMP TRIGGER track_renamed AFTER UPDATE OF title, artist, genre, composer ON main.tracks
 WHEN OLD.title IS NOT NEW.title OR OLD.artist IS NOT NEW.artist OR OLD.genre IS NOT NEW.genre
+  OR OLD.composer IS NOT NEW.composer
 BEGIN UPDATE temp.names_moved SET times = times + 1; END;
 
 CREATE TEMP TRIGGER album_named AFTER INSERT ON main.albums
 BEGIN UPDATE temp.names_moved SET times = times + 1; END;
 CREATE TEMP TRIGGER album_unnamed AFTER DELETE ON main.albums
 BEGIN UPDATE temp.names_moved SET times = times + 1; END;
-CREATE TEMP TRIGGER album_renamed AFTER UPDATE OF title ON main.albums
-WHEN OLD.title IS NOT NEW.title
+CREATE TEMP TRIGGER album_renamed AFTER UPDATE OF title, label ON main.albums
+WHEN OLD.title IS NOT NEW.title OR OLD.label IS NOT NEW.label
 BEGIN UPDATE temp.names_moved SET times = times + 1; END;
 
 CREATE TEMP TRIGGER artist_named AFTER INSERT ON main.artists

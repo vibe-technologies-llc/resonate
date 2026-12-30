@@ -7,7 +7,7 @@ const UNSTAMPED: u32 = 0;
 
 const FRESH: &str = include_str!("schema_fresh.sql");
 
-const FRESH_FOR_FINGERPRINT: SchemaFingerprint = SchemaFingerprint(0x0c2a_33aa);
+const FRESH_FOR_FINGERPRINT: SchemaFingerprint = SchemaFingerprint(0xd2d4_1c86);
 
 const REFOLDED_KEY: &str = "refolded_key";
 
@@ -86,6 +86,14 @@ CREATE INDEX albums_by_answered ON albums(answered)
     WHERE mbid IS NOT NULL AND release_title IS NOT NULL AND pressing_fit IS NULL;
 ";
 
+const TRACKS_KEEP_THEIR_COMPOSER: &str = "
+ALTER TABLE tracks ADD COLUMN composer TEXT;
+UPDATE tracks SET composer = (SELECT value FROM kept_tags
+ WHERE kept_tags.track_id = tracks.id AND kept_tags.field = 'composer');
+CREATE INDEX tracks_by_composer ON tracks(composer) WHERE composer IS NOT NULL;
+UPDATE tracks SET probe_again = 1;
+";
+
 const MIGRATIONS: &[&str] = &[
     LISTENS_NAME_THEIR_ORIGIN,
     SONGS_RECEIVED_NAME_THEIR_RECORDING,
@@ -148,6 +156,7 @@ const MIGRATIONS: &[&str] = &[
     A_KEPT_SONG_NAMES_EACH_ARTIST_APART,
     A_PICTURE_IS_KEPT_APART_FROM_THE_ROW_IT_PICTURES,
     A_QUEUE_KEEPS_ITS_REPEAT,
+    TRACKS_KEEP_THEIR_COMPOSER,
 ];
 
 const A_QUEUE_KEEPS_ITS_REPEAT: &str = "
@@ -1869,6 +1878,19 @@ pub fn configure(connection: &Connection, role: Role) -> Result<()> {
                 let list: Option<String> = context.get(0)?;
                 let words: String = context.get(1)?;
                 Ok(list.map(|list| store::lists_words(&list, &words)))
+            },
+        )
+        .map_err(|source| Error::store(StoreOp::Open, source))?;
+    connection
+        .create_scalar_function(
+            store::HOLDS_WORDS,
+            3,
+            FunctionFlags::SQLITE_UTF8 | FunctionFlags::SQLITE_DETERMINISTIC,
+            |context| {
+                let text: Option<String> = context.get(0)?;
+                let pieces: String = context.get(1)?;
+                let phrased: bool = context.get(2)?;
+                Ok(text.map(|text| store::holds_words(&text, &pieces, phrased)))
             },
         )
         .map_err(|source| Error::store(StoreOp::Open, source))?;

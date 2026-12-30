@@ -999,27 +999,36 @@ enum Field {
     Lyrics = 0,
     Genre = 1,
     Album = 2,
-    Artist = 3,
-    Title = 4,
+    AlbumArtist = 3,
+    Artist = 4,
+    Title = 5,
 }
 
 impl Field {
-    const fn of(column: Column) -> Self {
+    fn reached_by(self, column: Option<Column>) -> bool {
+        let Some(column) = column else {
+            return self != Self::Lyrics;
+        };
+
         match column {
-            Column::Title => Self::Title,
-            Column::Artist => Self::Artist,
-            Column::Album => Self::Album,
-            Column::Genre => Self::Genre,
-            Column::Lyrics => Self::Lyrics,
+            Column::Title => self == Self::Title,
+            Column::Artist => matches!(self, Self::Artist | Self::AlbumArtist),
+            Column::Album => self == Self::Album,
+            Column::Genre => self == Self::Genre,
+            Column::Lyrics => self == Self::Lyrics,
+            Column::AlbumArtist => self == Self::AlbumArtist,
+            Column::Composer | Column::Label | Column::Catalogue => false,
         }
     }
 
-    fn reached_by(self, column: Option<Column>) -> bool {
-        column.map_or(self != Self::Lyrics, |column| Self::of(column) == self)
-    }
-
     const fn weight(self) -> u32 {
-        self as u32
+        match self {
+            Self::Lyrics => 0,
+            Self::Genre => 1,
+            Self::Album => 2,
+            Self::AlbumArtist | Self::Artist => 3,
+            Self::Title => 4,
+        }
     }
 }
 
@@ -1457,7 +1466,7 @@ pub(crate) struct Row {
     pub(crate) track: Track,
     title: Name,
     artist: Name,
-    album_artist: Name,
+    owner: Name,
     album: Name,
     genre: Name,
     pub(crate) filed_title: String,
@@ -1482,10 +1491,17 @@ impl Row {
             added,
         } = stored;
 
+        let owner = match (track.album_artist.trim(), track.album.trim()) {
+            ("", "") => "",
+            ("", _) => &track.artist,
+            (album_artist, _) => album_artist,
+        };
+        let owner = Name::of(owner);
+
         Self {
             title: Name::of(&track.title),
             artist: Name::of(&track.artist),
-            album_artist: Name::of(&track.album_artist),
+            owner,
             album: Name::of(&track.album),
             genre: Name::of(&track.genre),
             filed_title: folded_letters(track.title.trim()),
@@ -1508,7 +1524,7 @@ impl Row {
         [
             (Field::Title, &self.title),
             (Field::Artist, &self.artist),
-            (Field::Artist, &self.album_artist),
+            (Field::AlbumArtist, &self.owner),
             (Field::Album, &self.album),
             (Field::Genre, &self.genre),
             (Field::Lyrics, sung),
@@ -1630,10 +1646,11 @@ impl AlbumGroup {
         self.rows.iter().any(|at| rows[*at].track.art_revision > 0)
     }
 
-    fn names(&self) -> [(Field, &Name); 2] {
+    fn names(&self) -> [(Field, &Name); 3] {
         [
             (Field::Album, &self.title_name),
             (Field::Artist, &self.artist_name),
+            (Field::AlbumArtist, &self.artist_name),
         ]
     }
 
@@ -3294,6 +3311,59 @@ mod tests {
             ),
             None
         );
+    }
+
+    #[test]
+    fn an_album_artist_is_asked_apart_from_the_songs_artist_and_credits_the_phone_lacks_hold_nothing()
+     {
+        let catalog = catalog();
+
+        for tagged in [
+            Tagged {
+                title: "Guested",
+                artist: "Solo Voice",
+                album: "Coastlines",
+                album_artist: "The Lantern Players",
+                ..UNTAGGED
+            },
+            Tagged {
+                title: "Own",
+                artist: "Solo Voice",
+                album: "Inland",
+                ..UNTAGGED
+            },
+            Tagged {
+                title: "Single",
+                artist: "Solo Voice",
+                ..UNTAGGED
+            },
+        ] {
+            song(&catalog, tagged);
+        }
+
+        let asked = |query: &str| {
+            let mut titles: Vec<String> = searched(&catalog, query)
+                .tracks
+                .into_iter()
+                .map(|track| track.title)
+                .collect();
+
+            titles.sort_unstable();
+            titles
+        };
+
+        assert_eq!(asked("albumartist:lantern"), ["Guested"]);
+        assert_eq!(asked("album-artist:=\"The Lantern Players\""), ["Guested"]);
+        assert_eq!(asked("albumartist:=lantern"), Vec::<String>::new());
+        assert_eq!(asked("albumartist:solo"), ["Own"]);
+        assert_eq!(asked("-albumartist:solo"), ["Guested", "Single"]);
+        assert_eq!(asked("artist:lantern"), ["Guested"]);
+        assert_eq!(searched(&catalog, "albumartist:lantern").albums.len(), 1);
+
+        for key in ["composer", "label", "catalogue", "catno"] {
+            assert_eq!(asked(&format!("{key}:solo")), Vec::<String>::new(), "{key}");
+            assert_eq!(asked(&format!("-{key}:solo")).len(), 3, "{key}");
+        }
     }
 
     #[test]

@@ -48,7 +48,14 @@ impl Leading {
 
     const fn weight(self, column: Column) -> f64 {
         match (self, column) {
-            (_, Column::Lyrics) => 0.0,
+            (
+                _,
+                Column::Lyrics
+                | Column::AlbumArtist
+                | Column::Composer
+                | Column::Label
+                | Column::Catalogue,
+            ) => 0.0,
             (_, Column::Genre) => 1.0,
             (Self::Track, Column::Title)
             | (Self::Album, Column::Album)

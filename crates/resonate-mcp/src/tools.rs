@@ -47,7 +47,8 @@ const ZONE_ACTED_ON: &str = "The zone to act on, by the number or name list_zone
                              the running player.";
 
 const GRAMMAR: &str = "Words match the title, artist and album. `artist:`, `album:`, `title:`, \
-                       `genre:` and `lyrics:` scope the words after them; `year:1970-1979`, \
+                       `genre:`, `lyrics:`, `composer:`, `label:`, `catalogue:` and `albumartist:` \
+                       scope the words after them; `year:1970-1979`, \
                        `added:<30d`, `plays:0`, `plays:>20@30d`, `played:>1y`, `length:>10:00`, \
                        `rate:>48000`, `depth:24`, `codec:flac`, `is:hires`, `is:lossless`, \
                        `is:lossy` and `is:favourite` narrow. What a study measured narrows too: \

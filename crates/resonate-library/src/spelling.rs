@@ -33,6 +33,8 @@ pub struct Spellings {
     artists: Vocabulary,
     albums: Vocabulary,
     genres: Vocabulary,
+    composers: Vocabulary,
+    labels: Vocabulary,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -300,20 +302,24 @@ impl Spellings {
     const fn of(&mut self, column: Column) -> Option<&mut Vocabulary> {
         match column {
             Column::Title => Some(&mut self.titles),
-            Column::Artist => Some(&mut self.artists),
+            Column::Artist | Column::AlbumArtist => Some(&mut self.artists),
             Column::Album => Some(&mut self.albums),
             Column::Genre => Some(&mut self.genres),
-            Column::Lyrics => None,
+            Column::Composer => Some(&mut self.composers),
+            Column::Label => Some(&mut self.labels),
+            Column::Lyrics | Column::Catalogue => None,
         }
     }
 
     fn reading(&self, column: Option<Column>) -> Vec<&Vocabulary> {
         match column {
             Some(Column::Title) => vec![&self.titles],
-            Some(Column::Artist) => vec![&self.artists],
+            Some(Column::Artist | Column::AlbumArtist) => vec![&self.artists],
             Some(Column::Album) => vec![&self.albums],
             Some(Column::Genre) => vec![&self.genres],
-            Some(Column::Lyrics) => Vec::new(),
+            Some(Column::Composer) => vec![&self.composers],
+            Some(Column::Label) => vec![&self.labels],
+            Some(Column::Lyrics | Column::Catalogue) => Vec::new(),
             None => vec![&self.titles, &self.artists, &self.albums, &self.genres],
         }
     }

@@ -4,7 +4,7 @@ use rusqlite::Connection;
 
 use super::{
     MIGRATIONS, RECEIVED_SONGS_KEEP_THEIR_SPELLING, Role, SONGS_LEARNT_UNTIMED_ARE_LEARNT_AGAIN,
-    STAMPS, V1, as_signed, configure, lay_out, refolding_on,
+    STAMPS, TRACKS_KEEP_THEIR_COMPOSER, V1, as_signed, configure, lay_out, refolding_on,
 };
 use crate::{Error, Library, StoreOp};
 
@@ -294,6 +294,42 @@ fn count_of(connection: &Connection, table: &str) -> u32 {
             row.get(0)
         })
         .expect("the rows")
+}
+
+#[test]
+fn a_catalog_from_before_composers_takes_the_ones_it_kept_and_reads_its_files_again() {
+    let before = MIGRATIONS
+        .iter()
+        .position(|step| *step == TRACKS_KEEP_THEIR_COMPOSER)
+        .expect("the step keeping composers");
+    let connection = laid_at(before);
+
+    connection
+        .execute_batch(
+            "INSERT INTO tracks (id, path, title, sample_rate, channels, sample_format, codec,
+                                 file_size, modified, added, seen)
+             VALUES (1, '/music/kept.flac', 'Kept', 44100, 2, 1, 1, 1, 1, 1, 1),
+                    (2, '/music/bare.flac', 'Bare', 44100, 2, 1, 1, 1, 1, 1, 1);
+             INSERT INTO kept_tags (track_id, field, value) VALUES (1, 'composer', 'Ambrose Kell');",
+        )
+        .expect("two songs before the step, one with a composer kept for its vault copy");
+
+    lay_out(&connection).expect("the step runs");
+
+    let held: Vec<(Option<String>, bool)> = connection
+        .prepare("SELECT composer, probe_again FROM tracks ORDER BY id")
+        .and_then(|mut query| {
+            query
+                .query_map([], |row| Ok((row.get(0)?, row.get(1)?)))
+                .and_then(Iterator::collect)
+        })
+        .expect("the songs");
+
+    assert_eq!(
+        held,
+        [(Some("Ambrose Kell".to_owned()), true), (None, true)]
+    );
+    assert_eq!(stamp_of(&connection), STAMPS[MIGRATIONS.len()].0);
 }
 
 fn laid_at(steps: usize) -> Connection {

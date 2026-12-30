@@ -930,7 +930,12 @@ pub(super) fn matching(texts: &[Option<&str>]) -> Option<Matching> {
 
     for clause in asking.iter().flat_map(|search| &search.clauses) {
         match clause.lone_word() {
-            Some(word) if word.reach != search::Reach::Whole => ranked.push(word),
+            Some(word)
+                if word.reach != search::Reach::Whole && word.is_looked_up_in_the_index() =>
+            {
+                ranked.push(word);
+            }
+
             _ => narrowing.extend(any_of(clause)),
         }
     }
@@ -1038,7 +1043,12 @@ fn all_of(asked: &Asked) -> Option<Narrowing> {
 
 pub(super) fn narrowed(condition: &Condition) -> Option<Narrowing> {
     match condition {
-        Condition::Word(word) if word.reach == search::Reach::Whole => named(word),
+        Condition::Word(word)
+            if word.reach == search::Reach::Whole || !word.is_looked_up_in_the_index() =>
+        {
+            named(word)
+        }
+
         Condition::Word(word) => Some(Narrowing {
             sql: INDEX_LOOKUP.to_owned(),
             binds: vec![Value::Text(indexed(&[word])?)],
@@ -1075,9 +1085,86 @@ pub(super) fn named(word: &Word) -> Option<Narrowing> {
             vec![words.clone(), words],
         ),
         Some(Column::Lyrics) | None => (INDEX_LOOKUP.to_owned(), vec![looked_up]),
+        Some(Column::Composer) => composed_by(&Asking::of(word)),
+        Some(Column::Label) => released_with("label", &Asking::of(word)),
+        Some(Column::Catalogue) => released_with("catalog_number", &Asking::of(word)),
+        Some(Column::AlbumArtist) => owned_by(&Asking::of(word)),
     };
 
     Some(Narrowing { sql, binds })
+}
+
+enum Asking {
+    Whole(String),
+    Run { pieces: String, phrased: bool },
+}
+
+impl Asking {
+    fn of(word: &Word) -> Self {
+        match word.reach {
+            search::Reach::Whole => Self::Whole(store::words_of(&word.text)),
+            reach => Self::Run {
+                pieces: search::pieces_of(word).join(" "),
+                phrased: reach.is_phrased(),
+            },
+        }
+    }
+
+    fn of_a_listed_name(&self, column: &str, binds: &mut Vec<Value>) -> String {
+        match self {
+            Self::Whole(words) => {
+                binds.push(Value::Text(words.clone()));
+                format!("{}({column}, ?)", store::LISTS_WORDS)
+            }
+
+            Self::Run { pieces, phrased } => {
+                binds.push(Value::Text(pieces.clone()));
+                binds.push(Value::Integer(i64::from(*phrased)));
+                format!("{}({column}, ?, ?)", store::HOLDS_WORDS)
+            }
+        }
+    }
+}
+
+fn composed_by(asking: &Asking) -> (String, Vec<Value>) {
+    let mut binds = Vec::new();
+
+    let held = asking.of_a_listed_name("composer", &mut binds);
+
+    (
+        format!(
+            "tracks.composer IN (SELECT composer FROM tracks INDEXED BY tracks_by_composer
+              WHERE composer IS NOT NULL GROUP BY composer HAVING {held})"
+        ),
+        binds,
+    )
+}
+
+fn released_with(column: &str, asking: &Asking) -> (String, Vec<Value>) {
+    let mut binds = Vec::new();
+
+    let held = asking.of_a_listed_name(column, &mut binds);
+
+    (
+        format!("tracks.album_id IN (SELECT id FROM albums WHERE {column} IS NOT NULL AND {held})"),
+        binds,
+    )
+}
+
+fn owned_by(asking: &Asking) -> (String, Vec<Value>) {
+    let mut binds = Vec::new();
+
+    let owner = asking.of_a_listed_name("r.name", &mut binds);
+    let credited = asking.of_a_listed_name("c.name", &mut binds);
+
+    (
+        format!(
+            "tracks.album_id IN (SELECT a.id FROM albums a JOIN artists r ON r.id = a.artist_id
+              WHERE {owner}
+              UNION ALL SELECT c.album_id FROM release_credits c WHERE {credited})"
+        ),
+        binds,
+    )
 }
 
 pub(super) const TITLED_AS_A_WHOLE: &str = "tracks.title_words = ?";

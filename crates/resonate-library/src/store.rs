@@ -1520,7 +1520,7 @@ pub fn spellings(connection: &Connection) -> Result<Spellings> {
     let mut spellings = Spellings::default();
 
     let mut rows = connection
-        .prepare("SELECT title, artist, genre FROM tracks")
+        .prepare("SELECT title, artist, genre, composer FROM tracks")
         .map_err(|source| Error::store(StoreOp::Prepare, source))?;
 
     let mut read = rows
@@ -1541,7 +1541,17 @@ pub fn spellings(connection: &Connection) -> Result<Spellings> {
             .get(2)
             .map_err(|source| Error::store(StoreOp::Query, source))?;
 
+        let composer: Option<String> = row
+            .get(3)
+            .map_err(|source| Error::store(StoreOp::Query, source))?;
+
         spellings.taking(Column::Title, &title);
+
+        if let Some(composer) = composer {
+            for composer in composer.split(LISTED_APART_BY) {
+                spellings.taking(Column::Composer, composer);
+            }
+        }
 
         if let Some(artist) = artist {
             spellings.taking(Column::Artist, &artist);
@@ -1556,6 +1566,10 @@ pub fn spellings(connection: &Connection) -> Result<Spellings> {
         (Column::Artist, "SELECT name FROM artists"),
         (Column::Album, "SELECT title FROM albums"),
         (Column::Genre, "SELECT name FROM artist_genres"),
+        (
+            Column::Label,
+            "SELECT label FROM albums WHERE label IS NOT NULL",
+        ),
     ] {
         let mut statement = connection
             .prepare(named)
@@ -1578,6 +1592,8 @@ pub(crate) const WORDS_OF: &str = "words_of";
 
 pub(crate) const LISTS_WORDS: &str = "lists_words";
 
+pub(crate) const HOLDS_WORDS: &str = "holds_words";
+
 pub(crate) const SPREAD_OF: &str = "spread_of";
 
 const FIBONACCI_MULTIPLIER: u64 = 0x9E37_79B9_7F4A_7C15;
@@ -1598,6 +1614,22 @@ pub(crate) fn words_of(text: &str) -> String {
 pub(crate) fn lists_words(list: &str, words: &str) -> bool {
     list.split(LISTED_APART_BY)
         .any(|listed| words_of(listed) == words)
+}
+
+pub(crate) fn holds_words(text: &str, pieces: &str, phrased: bool) -> bool {
+    let folded = folded_letters(text);
+    let held: Vec<&str> = folded
+        .split(|letter: char| !is_lettered(letter))
+        .filter(|token| !token.is_empty())
+        .collect();
+    let asked: Vec<&str> = pieces.split(' ').collect();
+
+    match phrased {
+        true => held.windows(asked.len()).any(|run| run == asked.as_slice()),
+        false => asked
+            .iter()
+            .all(|piece| held.iter().any(|token| token.starts_with(piece))),
+    }
 }
 
 pub(crate) fn marks_in(name: &str) -> usize {
@@ -2296,11 +2328,13 @@ static UPSERT_TRACK: LazyLock<String> = LazyLock::new(|| {
              file_size, modified, sheet_modified, added, seen, span_start, span_frames,
              mbid, artist_mbid, release_track_mbid, isrc, tagged_title, tagged_artist,
              genre, lyrics, release_title, asked, answered, named_by_its_stem, packets,
-             title_sort, artist_sort, numbered_by_its_stem, track_total, walked, explicit
+             title_sort, artist_sort, numbered_by_its_stem, track_total, walked, explicit,
+             composer
          ) VALUES (
              ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13,
              ?14, ?15, ?16, ?17, ?18, ?19, ?20, ?21, ?22, ?23, ?24, ?25, ?26,
-             ?27, ?28, ?29, ?30, ?31, ?32, NULL, NULL, NULL, ?33, ?34, ?35, ?36, ?37, ?38, ?39, ?40
+             ?27, ?28, ?29, ?30, ?31, ?32, NULL, NULL, NULL, ?33, ?34, ?35, ?36, ?37, ?38, ?39, ?40,
+             ?41
          )
          ON CONFLICT(path, span_start) DO UPDATE SET
              root_id            = excluded.root_id,
@@ -2370,6 +2404,7 @@ static UPSERT_TRACK: LazyLock<String> = LazyLock::new(|| {
              track_total        = excluded.track_total,
              genre              = excluded.genre,
              explicit           = excluded.explicit,
+             composer           = excluded.composer,
              lyrics             = excluded.lyrics,
              probe_again        = 0,
              vault_key          = CASE
@@ -2464,6 +2499,7 @@ fn track(
             record.tags.track_total.map(i64::from),
             record.walked.as_ref().map(Walked::written),
             record.tags.explicit,
+            named(record.tags.credits.composer.as_deref()),
         ],
         |row| {
             Ok(Stored {

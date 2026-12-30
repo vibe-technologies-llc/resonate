@@ -287,17 +287,30 @@ pub enum Column {
     Album,
     Genre,
     Lyrics,
+    AlbumArtist,
+    Composer,
+    Label,
+    Catalogue,
 }
 
-const LYRICS_ALIAS: &str = "lyric";
+const COLUMN_ALIASES: [(&str, Column); 4] = [
+    ("lyric", Column::Lyrics),
+    ("album-artist", Column::AlbumArtist),
+    ("catalog", Column::Catalogue),
+    ("catno", Column::Catalogue),
+];
 
 impl Column {
-    pub const ALL: [Self; 5] = [
+    pub const ALL: [Self; 9] = [
         Self::Title,
         Self::Artist,
         Self::Album,
         Self::Genre,
         Self::Lyrics,
+        Self::AlbumArtist,
+        Self::Composer,
+        Self::Label,
+        Self::Catalogue,
     ];
 
     pub const NAMES: [Self; 4] = [Self::Title, Self::Artist, Self::Album, Self::Genre];
@@ -309,17 +322,34 @@ impl Column {
             Self::Album => "album",
             Self::Genre => "genre",
             Self::Lyrics => "lyrics",
+            Self::AlbumArtist => "albumartist",
+            Self::Composer => "composer",
+            Self::Label => "label",
+            Self::Catalogue => "catalogue",
         }
     }
 
     fn of(key: &str) -> Option<Self> {
-        if key.eq_ignore_ascii_case(LYRICS_ALIAS) {
-            return Some(Self::Lyrics);
-        }
-
-        Self::ALL
+        COLUMN_ALIASES
             .into_iter()
-            .find(|column| key.eq_ignore_ascii_case(column.name()))
+            .find(|(alias, _)| key.eq_ignore_ascii_case(alias))
+            .map(|(_, column)| column)
+            .or_else(|| {
+                Self::ALL
+                    .into_iter()
+                    .find(|column| key.eq_ignore_ascii_case(column.name()))
+            })
+    }
+
+    pub const fn is_indexed(self) -> bool {
+        match self {
+            Self::Title | Self::Artist | Self::Album | Self::Genre | Self::Lyrics => true,
+            Self::AlbumArtist | Self::Composer | Self::Label | Self::Catalogue => false,
+        }
+    }
+
+    fn lights(self, column: Self) -> bool {
+        self == column || (self == Self::AlbumArtist && column == Self::Artist)
     }
 
     pub const fn takes_a_whole_name(self) -> bool {
@@ -602,6 +632,12 @@ pub struct Word {
     pub reach: Reach,
 }
 
+impl Word {
+    pub(crate) fn is_looked_up_in_the_index(&self) -> bool {
+        self.column.is_none_or(Column::is_indexed)
+    }
+}
+
 impl fmt::Display for Word {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         if let Some(column) = self.column {
@@ -756,7 +792,7 @@ impl Search {
                 Condition::Word(word) => Some(word),
                 Condition::Term(_) => None,
             })
-            .filter(move |word| word.column.is_none_or(|scoped| scoped == column))
+            .filter(move |word| word.column.is_none_or(|scoped| scoped.lights(column)))
     }
 
     pub fn as_sung(&self) -> Option<Self> {
@@ -1495,7 +1531,43 @@ mod tests {
     }
 
     #[test]
-    fn every_column_the_index_holds_is_scoped_by_its_own_name_and_written_back_as_it_was_typed() {
+    fn a_key_over_a_stored_fact_is_read_under_its_aliases_and_written_under_one_name() {
+        let written = [
+            ("catalog:104", "catalogue:104"),
+            ("CatNo:104", "catalogue:104"),
+            ("catno:=\"NFR 104\"", "catalogue:=\"NFR 104\""),
+            ("album-artist:lantern", "albumartist:lantern"),
+            ("-albumartist:=Lantern", "-albumartist:=\"Lantern\""),
+            ("composer:\"Ambrose Kell\"", "composer:\"Ambrose Kell\""),
+            ("LABEL:north", "label:north"),
+        ];
+
+        for (typed, canonical) in written {
+            assert_eq!(Search::read(typed).to_string(), canonical, "{typed}");
+        }
+    }
+
+    #[test]
+    fn an_album_artist_word_lights_the_artist_it_names_and_no_title() {
+        let search = Search::read("albumartist:lantern");
+
+        let lit: Vec<&str> = search
+            .lit("The Lantern Players", Column::Artist)
+            .into_iter()
+            .filter_map(|run| "The Lantern Players".get(run))
+            .collect();
+
+        assert_eq!(lit, ["Lantern"]);
+        assert!(search.lit("Lantern", Column::Title).is_empty());
+        assert!(
+            Search::read("composer:lantern")
+                .lit("Lantern", Column::Artist)
+                .is_empty()
+        );
+    }
+
+    #[test]
+    fn every_column_is_scoped_by_its_own_name_and_written_back_as_it_was_typed() {
         for column in Column::ALL {
             let typed = format!("{}:rock", column.name());
 

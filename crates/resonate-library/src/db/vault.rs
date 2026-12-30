@@ -493,10 +493,10 @@ impl Library {
                          disc_number, duration, sample_rate, channels, sample_format, codec,
                          file_size, modified, added, seen, mbid, release_track_mbid, isrc,
                          vault_key, vault_path, genre, lyrics, rg_track_gain, rg_track_peak,
-                         rg_album_gain, rg_album_peak, vault_bits
+                         rg_album_gain, rg_album_peak, vault_bits, composer
                      ) VALUES (
                          NULL, ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14,
-                         ?15, 0, ?16, ?17, ?18, ?19, ?20, ?21, ?22, ?23, ?24, ?25, ?26, ?27
+                         ?15, 0, ?16, ?17, ?18, ?19, ?20, ?21, ?22, ?23, ?24, ?25, ?26, ?27, ?28
                      )
                      ON CONFLICT(path, span_start) DO NOTHING
                      RETURNING id",
@@ -528,6 +528,7 @@ impl Library {
                         gain.album_gain.map(|gain| f64::from(gain.get())),
                         gain.album_peak.map(f64::from),
                         i64::from(kept.bits),
+                        declared.credits.composer,
                     ],
                     |row| row.get(0),
                 )
