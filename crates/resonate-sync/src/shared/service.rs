@@ -818,8 +818,6 @@ impl Running {
             self.poll_due = Instant::now();
         }
 
-        self.revision = Some(self.catalog.shared_revision());
-
         Ok(any_moved)
     }
 

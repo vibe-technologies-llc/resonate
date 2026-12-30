@@ -50,6 +50,7 @@ struct Held {
     lists: Vec<Row>,
     holds_nothing_named: Vec<String>,
     edited_under_the_next_write: Option<Vec<Option<Recording>>>,
+    edited_after_the_next_read: Option<Vec<Option<Recording>>>,
 }
 
 struct Row {
@@ -115,6 +116,11 @@ impl Shelf {
             Some(titles.iter().map(|title| Some(song(title))).collect());
     }
 
+    fn edited_after_the_next_read(&self, titles: &[&str]) {
+        self.held.lock().edited_after_the_next_read =
+            Some(titles.iter().map(|title| Some(song(title))).collect());
+    }
+
     fn was_edited_under_a_write(&self) -> bool {
         self.held.lock().edited_under_the_next_write.is_none()
     }
@@ -170,17 +176,25 @@ impl Shelf {
 
 impl SharedCatalog for Shelf {
     fn shared_read(&self, at: LocalPlaylistId) -> Result<Option<LocalShared>, Refused> {
-        Ok(self
-            .held
-            .lock()
-            .lists
-            .iter()
-            .find(|row| row.at == at)
-            .map(|row| LocalShared {
-                at,
-                name: row.name.clone(),
-                entries: row.entries.clone(),
-            }))
+        let mut held = self.held.lock();
+
+        let edited = held.edited_after_the_next_read.take();
+
+        let Some(row) = held.lists.iter_mut().find(|row| row.at == at) else {
+            return Ok(None);
+        };
+        let read = LocalShared {
+            at,
+            name: row.name.clone(),
+            entries: row.entries.clone(),
+        };
+
+        if let Some(edited) = edited {
+            row.entries = edited;
+            self.revision.fetch_add(1, Ordering::Relaxed);
+        }
+
+        Ok(Some(read))
     }
 
     fn shared_write(
@@ -972,6 +986,34 @@ fn names_on(person: &Person) -> Vec<String> {
 }
 
 #[test]
+fn an_edit_made_while_the_catalog_is_being_looked_at_is_heard_at_the_next_look() {
+    let hosted = hosted("edited-under-a-look");
+    let ada = hosted.person("Ada", Shelf::default());
+    let list = ada.shelf.made("Mix", &["One"]);
+
+    let invites = ada.shared.share(list).expect("shared");
+    let edit = invites.edit.expect("an edit link");
+
+    let ben = joined_by_edit_link(&hosted, "Ben", &edit);
+    let bens = local_of(&ben);
+
+    eventually("Ada's song reaching Ben", &ben, || {
+        ben.shelf.titles_of(bens) == Some(vec!["One".to_owned()])
+    });
+    eventually("Ada seeing Ben", &ada, || {
+        shown_on(&ada)[0].people.len() == 2
+    });
+
+    ada.shelf.edited_after_the_next_read(&["One", "Two"]);
+    ada.shelf.edit(list, &["One"]);
+
+    eventually("the edit made during the look reaching Ben", &ben, || {
+        ada.shared.force();
+        ben.shelf.titles_of(bens) == Some(vec!["One".to_owned(), "Two".to_owned()])
+    });
+}
+
+#[test]
 fn a_reset_seats_someone_who_joined_since_this_device_last_read_the_list() {
     let hosted = hosted("reset-joined-since");
     let ada = hosted.person("Ada", Shelf::default());
@@ -982,6 +1024,10 @@ fn a_reset_seats_someone_who_joined_since_this_device_last_read_the_list() {
 
     let ben = joined_by_edit_link(&hosted, "Ben", &edit);
     let bens = local_of(&ben);
+
+    eventually("Ada's song reaching Ben", &ben, || {
+        ben.shelf.titles_of(bens) == Some(vec!["One".to_owned()])
+    });
 
     ben.shelf.edit(bens, &["One", "Two"]);
 
