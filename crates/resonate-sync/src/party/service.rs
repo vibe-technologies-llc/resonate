@@ -55,6 +55,8 @@ const HOST_NAME_FOR_NO_NAME: &str = "";
 
 const WANTS_KEPT_AT_MOST: usize = 32;
 
+const WANTS_KEPT_FROM_ONE_GUEST_AT_MOST: usize = 16;
+
 const SAID_WHILE_AWAY_AT_MOST: usize = 16;
 
 const PEOPLE_TOLD_AT_MOST_EVERY: Duration = Duration::from_secs(3);
@@ -311,6 +313,15 @@ pub struct Party {
     claimed: Mutex<Vec<PartyWantingASong>>,
     streaming: Arc<Streaming>,
     thread: Option<JoinHandle<()>>,
+}
+
+fn may_wait(asked_for: &[PartyWantingASong], from: DeviceId) -> bool {
+    let waiting_from_them = asked_for
+        .iter()
+        .filter(|waiting| waiting.from == from)
+        .count();
+
+    asked_for.len() < WANTS_KEPT_AT_MOST && waiting_from_them < WANTS_KEPT_FROM_ONE_GUEST_AT_MOST
 }
 
 fn taking_ask(shown: &RwLock<PartyShown>, request: &PartyWantingASong) {
@@ -1803,6 +1814,14 @@ impl Running {
         Ended::TakingOver
     }
 
+    fn kept_ask(&self, request: PartyWantingASong) {
+        let mut shown = self.shown.write();
+
+        if may_wait(&shown.asked_for, request.from) {
+            shown.asked_for.push(request);
+        }
+    }
+
     async fn said_to_me(
         &mut self,
         from: DeviceId,
@@ -1853,13 +1872,7 @@ impl Running {
                 self.shown.write().now = Some(now);
             }
 
-            PartySaid::Ask(song) if hosting => {
-                let mut shown = self.shown.write();
-
-                if shown.asked_for.len() < WANTS_KEPT_AT_MOST {
-                    shown.asked_for.push(PartyWantingASong { from, song });
-                }
-            }
+            PartySaid::Ask(song) if hosting => self.kept_ask(PartyWantingASong { from, song }),
 
             PartySaid::Chat(chat) if hosting => {
                 if self.pacing.may_say(from, Instant::now()) {
@@ -2074,6 +2087,26 @@ mod tests {
             name: "Ada".to_owned(),
             chat: PartyChat::Words("hi".to_owned()),
         }
+    }
+
+    #[test]
+    fn one_guest_holds_only_its_share_of_the_songs_asked_for() {
+        let guest = DeviceId([1; 16]);
+        let other = DeviceId([2; 16]);
+        let mut waiting: Vec<PartyWantingASong> = (0..WANTS_KEPT_FROM_ONE_GUEST_AT_MOST)
+            .map(|row| asked(1, row as u64, "Song"))
+            .collect();
+
+        let past_its_share = may_wait(&waiting, guest);
+        let another_guest = may_wait(&waiting, other);
+
+        waiting.extend((waiting.len()..WANTS_KEPT_AT_MOST).map(|row| asked(3, row as u64, "Song")));
+
+        let a_full_list = may_wait(&waiting, other);
+
+        assert!(!past_its_share);
+        assert!(another_guest);
+        assert!(!a_full_list);
     }
 
     #[test]

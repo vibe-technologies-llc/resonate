@@ -1262,6 +1262,44 @@ async fn a_guest_saying_more_than_its_share_is_heard_only_as_far_as_its_share() 
     .await;
 }
 
+#[tokio::test(flavor = "multi_thread")]
+async fn a_guest_asking_for_more_than_its_share_of_songs_crowds_nobody_else_out() {
+    let server = hosted(Limits::default()).await;
+    let host = a_party_in_the_room(server).await;
+
+    let guest =
+        Party::join(party_settings(server, "Guest"), &host.shown().code).expect("the guest joins");
+    let other =
+        Party::join(party_settings(server, "Other"), &host.shown().code).expect("another joins");
+
+    until("the guests to arrive", || {
+        guest.shown().reach == PartyReach::Here
+            && other.shown().reach == PartyReach::Here
+            && host.shown().people.len() == 3
+    })
+    .await;
+
+    for row in 0..20 {
+        guest.ask_for(a_song(row));
+    }
+
+    guest.say(PartyChat::Words("asked".to_owned()));
+    until("every ask to have reached the host", || {
+        !host.shown().chat.is_empty()
+    })
+    .await;
+
+    let kept = host.shown().asked_for.len();
+
+    other.ask_for(a_song(21));
+    until("another guest's ask to be kept", || {
+        host.shown().asked_for.len() == kept + 1
+    })
+    .await;
+
+    assert_eq!(kept, 16);
+}
+
 async fn a_door_held_shut_until(server: SocketAddr, open: Arc<AtomicBool>) -> SocketAddr {
     let listener = TcpListener::bind(SocketAddr::from((Ipv4Addr::LOCALHOST, 0)))
         .await

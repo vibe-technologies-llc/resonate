@@ -717,6 +717,13 @@ read `ListeningParty.chat` (`PartyChatLine`, `PartySaying`) and say through `par
 
 **A song a guest adds during a party is removed from the queue by the identity it was queued under** (`remove_by_identity`, a `TrackId`, never the row it stood at when the queue was read) **and only once it can be told to the host**: one `song_of` cannot name stays queued (`a_song_added_in_a_party_that_cannot_be_told_stays_in_the_queue`, `a_song_is_removed_by_the_identity_it_was_queued_under_and_never_by_a_row_that_moved`). `party start` reads its settings (`settings_wanted`) before it builds a player, so a device with no server plays nothing (`a_party_started_with_no_server_asks_for_none_of_the_player_and_plays_nothing`).
 
+**The list of songs asked for is shared fairly**: the host keeps at most `WANTS_KEPT_AT_MOST` (32)
+waiting and at most `WANTS_KEPT_FROM_ONE_GUEST_AT_MOST` (16) from one guest, so one guest cannot fill
+the list alone and an album asked for at once still comes whole. Asks are not paced as chat is: an
+album arrives as a burst, and the share already bounds what waits. What is over is
+dropped without a word (`one_guest_holds_only_its_share_of_the_songs_asked_for`,
+`a_guest_asking_for_more_than_its_share_of_songs_crowds_nobody_else_out`).
+
 ## The lock
 
 **The room's lock is never held across a search, a thread join or a command**: a front end reads the
