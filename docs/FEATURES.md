@@ -13,8 +13,8 @@ reach. Format and ordering are in [ROADMAP.md](ROADMAP.md).
 
 ## Library
 
-- [M · 0.27.0] Organise names a file from eight fields only (`Field`, `organise.rs`): no genre,
-  composer, label or codec, and nothing for a part to appear only where its field is held
+- [S · 0.28.0] The phones answer `composer:`, `label:` and `catalogue:` in search with nothing: their
+  catalog keeps a song's composer and label for filing alone, and no catalogue number
 
 ## Later: Sources and providers
 
