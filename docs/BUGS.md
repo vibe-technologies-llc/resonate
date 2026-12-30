@@ -3,13 +3,6 @@
 Defects: shipped behaviour that is wrong, lossy, unsafe or slower than it claims. Format and
 ordering are in [ROADMAP.md](ROADMAP.md).
 
-## Playback
-
-- [S · 0.27.1] An unchained Ogg file whose timestamps start above zero counts that offset toward its
-  length, and an Opus one plays as many frames too many at its end (24 in the file measured)
-- [S · 0.27.1] A seek into a 48 kHz link of a chained Ogg file that opens at 44.1 kHz lands 1 or 2
-  frames off, positions being counted on the first link's rate
-
 ## Phones
 
 - [S · 0.27.1] Android's word that the queue has changed too much for an undo is hidden while the
