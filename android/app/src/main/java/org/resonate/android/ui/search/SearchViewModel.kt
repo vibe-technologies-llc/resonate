@@ -112,7 +112,7 @@ class SearchViewModel(private val resonate: Resonate) : ViewModel() {
     private val mutableScope = MutableStateFlow(LibraryScope.TOP)
     private val answer = MutableStateFlow<LibraryAnswer?>(null)
     private val asking = MutableStateFlow(false)
-    private val failedQuery = MutableStateFlow<String?>(null)
+    private val failure = LibraryFailure()
     private val mutableTrail = MutableStateFlow(OnlineTrail())
     private val fetched = MutableStateFlow<Map<OnlineRequest, Fetched>>(emptyMap())
     private val mutableMore = MutableStateFlow(false)
@@ -133,7 +133,7 @@ class SearchViewModel(private val resonate: Resonate) : ViewModel() {
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     val libraryShown: StateFlow<LibraryShown> =
-        combine(query, answer, asking, failedQuery) { text, found, busy, failed ->
+        combine(query, answer, asking, failure.query) { text, found, busy, failed ->
                 when {
                     text.isEmpty() -> LibraryShown.Idle
                     failed == text -> LibraryShown.Failed(text)
@@ -201,6 +201,7 @@ class SearchViewModel(private val resonate: Resonate) : ViewModel() {
     private fun typedText(text: String) {
         if (text == query.value) return
         query.value = text
+        failure.forget()
         if (text.isEmpty()) {
             answer.value = null
             asking.value = false
@@ -227,10 +228,10 @@ class SearchViewModel(private val resonate: Resonate) : ViewModel() {
                             completed(text, result),
                         )
                     }
-                failedQuery.value = null
+                failure.forget()
                 answer.value = shown
             }
-            .onFailure { failedQuery.value = text }
+            .onFailure { failure.failed(text, typed = query.value) }
         asking.value = false
     }
 
@@ -284,7 +285,7 @@ class SearchViewModel(private val resonate: Resonate) : ViewModel() {
         }
 
     fun retryLibrary() {
-        failedQuery.value = null
+        failure.forget()
         viewModelScope.launch { answerLibrary(query.value) }
     }
 
