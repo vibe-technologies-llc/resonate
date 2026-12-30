@@ -3,11 +3,6 @@
 Gaps: what is not built, a limit by design, an unsupported format or a behaviour the listener cannot
 reach. Format and ordering are in [ROADMAP.md](ROADMAP.md).
 
-## Playback and sound
-
-- [S · 0.28.0] A Cast receiver or UPnP renderer is shown only the cover a song's own file carries:
-  art the library fetched, a picture in the album's folder and the vault's covers never reach it
-
 ## Library
 
 - [S · 0.28.0] The phones answer `composer:`, `label:` and `catalogue:` in search with nothing: their
