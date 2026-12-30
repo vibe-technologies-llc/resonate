@@ -5,7 +5,7 @@ use resonate_core::SampleRate;
 
 use crate::{Coding, Levels, Spectrum, Steps, Tell, spectrum::BAND_HZ, words};
 
-pub const JUDGED_UNDER: u32 = 9;
+pub const JUDGED_UNDER: u32 = 10;
 
 const WALL_DB: f32 = 30.0;
 const WALL_FLOOR_SLACK_DB: f32 = 15.0;

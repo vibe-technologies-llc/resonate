@@ -31,13 +31,20 @@ const AAC_HOP: usize = 1_024;
 const AAC_FROM_HZ: f32 = 4_000.0;
 const AAC_TO_HZ: f32 = 16_000.0;
 const HIGHEST_AAC_RATE: u32 = 96_000;
+const LOWEST_DUAL_RATE_AAC: u32 = 32_000;
+const HIGHEST_DUAL_RATE_AAC: u32 = 48_000;
+const HALF_AAC_FROM_HZ: f32 = 2_000.0;
+const HALF_AAC_TO_HZ: f32 = 10_000.0;
+const HALFBAND_FLAT_TO: f32 = 0.85;
+const HALFBAND_PAIRS: usize = 20;
+const HALFBAND_RADIUS: usize = 2 * HALFBAND_PAIRS - 1;
+const HALFBAND_BETA: f64 = 9.5;
 const KAISER_BESSEL_ALPHA: f64 = 4.0;
 const SHORT_KAISER_BESSEL_ALPHA: f64 = 6.0;
 const AAC_SHORT_HOP: usize = 128;
 const AAC_SHORTS: usize = 8;
 const AAC_SHORTS_START: usize = 448;
 const AAC_FLAT_END: usize = 1_472;
-const SCALE_FACTOR_BANDS_KNOWN_AT: [u32; 2] = [44_100, 48_000];
 const LONG_SCALE_FACTOR_BANDS: [usize; 50] = [
     0, 4, 8, 12, 16, 20, 24, 28, 32, 36, 40, 48, 56, 64, 72, 80, 88, 96, 108, 120, 132, 144, 160,
     176, 196, 216, 240, 264, 292, 320, 352, 384, 416, 448, 480, 512, 544, 576, 608, 640, 672, 704,
@@ -45,6 +52,22 @@ const LONG_SCALE_FACTOR_BANDS: [usize; 50] = [
 ];
 const SHORT_SCALE_FACTOR_BANDS: [usize; 15] =
     [0, 4, 8, 12, 16, 20, 28, 36, 44, 56, 68, 80, 96, 112, 128];
+const HALF_LONG_SCALE_FACTOR_BANDS: [usize; 48] = [
+    0, 4, 8, 12, 16, 20, 24, 28, 32, 36, 40, 44, 52, 60, 68, 76, 84, 92, 100, 108, 116, 124, 136,
+    148, 160, 172, 188, 204, 220, 240, 260, 284, 308, 336, 364, 396, 432, 468, 508, 552, 600, 652,
+    704, 768, 832, 896, 960, 1_024,
+];
+const HALF_SHORT_SCALE_FACTOR_BANDS: [usize; 16] = [
+    0, 4, 8, 12, 16, 20, 24, 28, 36, 44, 52, 64, 76, 92, 108, 128,
+];
+const SIXTEEN_LONG_SCALE_FACTOR_BANDS: [usize; 44] = [
+    0, 8, 16, 24, 32, 40, 48, 56, 64, 72, 80, 88, 100, 112, 124, 136, 148, 160, 172, 184, 196, 212,
+    228, 244, 260, 280, 300, 320, 344, 368, 396, 424, 456, 492, 532, 572, 616, 664, 716, 772, 832,
+    896, 960, 1_024,
+];
+const SIXTEEN_SHORT_SCALE_FACTOR_BANDS: [usize; 16] = [
+    0, 4, 8, 12, 16, 20, 24, 28, 32, 40, 48, 60, 72, 88, 108, 128,
+];
 const SCALE_FACTOR_BAND_WEIGHT: f32 = 4.0;
 
 const VORBIS_LONG_HOP: usize = 1_024;
@@ -1264,10 +1287,25 @@ pub(crate) struct Aac {
 }
 
 impl Aac {
-    fn groups(rate: u32, band: &Band, short_band: &Band) -> (Vec<Range<usize>>, Vec<Range<usize>>) {
-        if !SCALE_FACTOR_BANDS_KNOWN_AT.contains(&rate) {
-            return (Vec::new(), Vec::new());
+    fn scale_factor_bands(rate: u32) -> Option<(&'static [usize], &'static [usize])> {
+        match rate {
+            44_100 | 48_000 => Some((&LONG_SCALE_FACTOR_BANDS, &SHORT_SCALE_FACTOR_BANDS)),
+            22_050 | 24_000 => Some((
+                &HALF_LONG_SCALE_FACTOR_BANDS,
+                &HALF_SHORT_SCALE_FACTOR_BANDS,
+            )),
+            16_000 => Some((
+                &SIXTEEN_LONG_SCALE_FACTOR_BANDS,
+                &SIXTEEN_SHORT_SCALE_FACTOR_BANDS,
+            )),
+            _ => None,
         }
+    }
+
+    fn groups(rate: u32, band: &Band, short_band: &Band) -> (Vec<Range<usize>>, Vec<Range<usize>>) {
+        let Some((long_edges, short_edges)) = Self::scale_factor_bands(rate) else {
+            return (Vec::new(), Vec::new());
+        };
 
         let within = |edges: &[usize], band: &Band| {
             edges
@@ -1277,7 +1315,7 @@ impl Aac {
                 .collect::<Vec<_>>()
         };
         let long = within(
-            &LONG_SCALE_FACTOR_BANDS,
+            long_edges,
             &Band {
                 first: 0,
                 past: band.past,
@@ -1287,7 +1325,7 @@ impl Aac {
         .filter(|group| group.start >= band.first)
         .collect();
         let width = short_band.width();
-        let short = within(&SHORT_SCALE_FACTOR_BANDS, short_band);
+        let short = within(short_edges, short_band);
 
         let shorts = (0..AAC_SHORTS)
             .flat_map(|window| {
@@ -1297,6 +1335,22 @@ impl Aac {
             })
             .collect();
         (long, shorts)
+    }
+
+    fn within(rate: u32, band: &Band, from_hz: f32, to_hz: f32) -> Self {
+        let (longs, shorts) = Self::windows();
+        let short_band = Band::of(rate, AAC_SHORT_HOP, from_hz, to_hz);
+        let (long_groups, short_groups) = Self::groups(rate, band, &short_band);
+        Self {
+            long: Mdct::new(AAC_HOP, longs),
+            short: Mdct::new(AAC_SHORT_HOP, shorts),
+            short_band,
+            shorts: vec![0.0; AAC_SHORT_HOP],
+            phases: Phases::new(QUARTER_OCTAVE_STEPS, STEPS_RAMP),
+            long_groups,
+            short_groups,
+            eight: false,
+        }
     }
 
     fn normed(&self, left: &[f32], right: Option<&[f32]>) -> Tally {
@@ -1386,19 +1440,7 @@ impl Grid for Aac {
     }
 
     fn new(rate: u32, band: &Band) -> Self {
-        let (longs, shorts) = Self::windows();
-        let short_band = Band::of(rate, AAC_SHORT_HOP, AAC_FROM_HZ, AAC_TO_HZ);
-        let (long_groups, short_groups) = Self::groups(rate, band, &short_band);
-        Self {
-            long: Mdct::new(AAC_HOP, longs),
-            short: Mdct::new(AAC_SHORT_HOP, shorts),
-            short_band,
-            shorts: vec![0.0; AAC_SHORT_HOP],
-            phases: Phases::new(QUARTER_OCTAVE_STEPS, STEPS_RAMP),
-            long_groups,
-            short_groups,
-            eight: false,
-        }
+        Self::within(rate, band, AAC_FROM_HZ, AAC_TO_HZ)
     }
 
     fn tally(&self, lines: Range<usize>, left: &[f32], right: Option<&[f32]>) -> Tally {
@@ -1459,6 +1501,200 @@ impl Grid for Aac {
                 0..AAC_SHORTS * width
             }
         }
+    }
+}
+
+#[derive(Clone)]
+pub(crate) struct HalfRateAac {
+    aac: Aac,
+    core: Vec<f32>,
+}
+
+impl HalfRateAac {
+    fn limits(rate: u32) -> (u32, f32, f32) {
+        let core_rate = rate / 2;
+        let core_nyquist = core_rate as f32 / 2.0;
+        let to_hz = HALF_AAC_TO_HZ.min(core_nyquist * HALFBAND_FLAT_TO);
+        (core_rate, HALF_AAC_FROM_HZ, to_hz)
+    }
+}
+
+impl Grid for HalfRateAac {
+    const CODING: Coding = Coding::Aac;
+    const HOP: usize = 2 * AAC_HOP;
+    const RESIDUES: usize = 2 * AAC_HOP;
+    const SPAN: usize = 4 * AAC_HOP;
+    const LINES: usize = AAC_HOP;
+    const SHAPES: usize = 2;
+    const KINDS: usize = AAC_BLOCKS.len();
+    const CONTROL_SHIFT: usize = 2 * Aac::CONTROL_SHIFT;
+    const FRAMES_A_SEARCH: usize = 4;
+    const CONFIRMED_FRAMES: usize = 200;
+    const MID_AND_SIDE: bool = true;
+
+    fn band(rate: u32) -> Option<Band> {
+        (LOWEST_DUAL_RATE_AAC..=HIGHEST_DUAL_RATE_AAC)
+            .contains(&rate)
+            .then(|| {
+                let (core_rate, from_hz, to_hz) = Self::limits(rate);
+                Band::of(core_rate, AAC_HOP, from_hz, to_hz)
+            })
+    }
+
+    fn new(rate: u32, band: &Band) -> Self {
+        let (core_rate, from_hz, to_hz) = Self::limits(rate);
+        Self {
+            aac: Aac::within(core_rate, band, from_hz, to_hz),
+            core: vec![0.0; 2 * AAC_HOP],
+        }
+    }
+
+    fn searched(kind: usize) -> bool {
+        matches!(AAC_BLOCKS[kind], AacBlock::Long | AacBlock::Eight)
+    }
+
+    fn tally(&self, lines: Range<usize>, left: &[f32], right: Option<&[f32]>) -> Tally {
+        self.aac.tally(lines, left, right)
+    }
+
+    fn coefficients(
+        &mut self,
+        lane: usize,
+        samples: &[f32],
+        at: u64,
+        shape: usize,
+        into: &mut [f32],
+    ) {
+        for (slot, sample) in self.core.iter_mut().zip(samples.iter().step_by(2)) {
+            *slot = *sample;
+        }
+
+        self.aac.coefficients(lane, &self.core, at, shape, into);
+    }
+
+    fn frame(
+        &mut self,
+        taking: Taking,
+        samples: &[f32],
+        band: &Band,
+        into: &mut [f32],
+    ) -> Range<usize> {
+        for (slot, sample) in self.core.iter_mut().zip(samples.iter().step_by(2)) {
+            *slot = *sample;
+        }
+
+        self.aac.frame(taking, &self.core, band, into)
+    }
+}
+
+fn halfband_taps() -> [f32; HALFBAND_PAIRS] {
+    let denominator = bessel_i0(HALFBAND_BETA);
+    let mut raw = [0.0_f64; HALFBAND_PAIRS];
+
+    for (pair, slot) in raw.iter_mut().enumerate() {
+        let offset = (2 * pair + 1) as f64;
+        let sign = if pair % 2 == 0 { 1.0 } else { -1.0 };
+
+        let ideal = sign / (PI * offset);
+        let reach = offset / (HALFBAND_RADIUS + 1) as f64;
+        let window = bessel_i0(HALFBAND_BETA * (1.0 - reach * reach).max(0.0).sqrt()) / denominator;
+
+        *slot = ideal * window;
+    }
+
+    let sum: f64 = raw.iter().sum();
+    let scale = 0.25 / sum;
+    std::array::from_fn(|pair| (raw[pair] * scale) as f32)
+}
+
+pub(crate) struct Halved {
+    channels: usize,
+    lanes: usize,
+    taps: [f32; HALFBAND_PAIRS],
+    history: [Vec<f32>; 2],
+    filtered: Vec<f32>,
+    stepping: Stepping<HalfRateAac>,
+}
+
+impl Halved {
+    pub(crate) fn searching(rate: u32, channels: usize, searches: usize) -> Self {
+        let lanes = channels.min(2);
+        Self {
+            channels,
+            lanes,
+            taps: halfband_taps(),
+            history: [Vec::new(), Vec::new()],
+            filtered: Vec::new(),
+            stepping: Stepping::searching(rate, lanes, searches),
+        }
+    }
+
+    pub(crate) fn unweighed() -> Self {
+        Self::searching(0, 0, 0)
+    }
+
+    pub(crate) fn is_done(&self) -> bool {
+        self.stepping.is_done()
+    }
+
+    pub(crate) fn note(&mut self, interleaved: &[f32]) {
+        if self.stepping.is_done() || self.channels == 0 {
+            if !self.history[0].is_empty() {
+                self.history = [Vec::new(), Vec::new()];
+                self.filtered = Vec::new();
+            }
+
+            return;
+        }
+
+        for frame in interleaved.chunks_exact(self.channels) {
+            self.history[0].push(frame[0]);
+
+            if self.lanes > 1 {
+                self.history[1].push(frame[1]);
+            }
+        }
+
+        let len = self.history[0].len();
+        let ready = len.saturating_sub(2 * HALFBAND_RADIUS);
+
+        if ready == 0 {
+            return;
+        }
+
+        self.filtered.clear();
+        self.filtered.reserve(ready * self.lanes);
+
+        for at in HALFBAND_RADIUS..HALFBAND_RADIUS + ready {
+            for lane in 0..self.lanes {
+                let held = &self.history[lane];
+                let mut sum = 0.5 * held[at];
+
+                for (pair, tap) in self.taps.iter().enumerate() {
+                    let step = 2 * pair + 1;
+
+                    sum += tap * (held[at - step] + held[at + step]);
+                }
+
+                self.filtered.push(sum);
+            }
+        }
+
+        for lane in 0..self.lanes {
+            self.history[lane].drain(..ready);
+        }
+
+        self.stepping.note(&self.filtered);
+    }
+
+    pub(crate) fn finished(self) -> Option<Steps> {
+        self.stepping.finished()
+    }
+}
+
+impl Noting for Halved {
+    fn note(&mut self, interleaved: &[f32]) {
+        Self::note(self, interleaved);
     }
 }
 
@@ -1786,6 +2022,25 @@ pub(crate) mod tests {
         [alone.finished(), crewed.finished()]
     }
 
+    fn halved_alone_and_on_a_crew(rate: u32, interleaved: &[f32]) -> [Option<Steps>; 2] {
+        let mut alone = Halved::searching(rate, 2, 2);
+
+        for block in interleaved.chunks(4_096 * 2) {
+            alone.note(block);
+        }
+
+        let mut crewed = Halved::searching(rate, 2, 2);
+
+        Crew::AsTheMachineAllows
+            .fanned(rate as usize * 2, vec![&mut crewed], &|| false, |feed| {
+                for block in interleaved.chunks(4_096 * 2) {
+                    let _ = feed(block);
+                }
+            })
+            .expect("a pass");
+        [alone.finished(), crewed.finished()]
+    }
+
     #[test]
     fn every_grid_reads_the_same_alone_as_on_a_crew() {
         let mut wandering = Wandering(11);
@@ -1796,8 +2051,9 @@ pub(crate) mod tests {
 
         type StepsCheck = fn(&[f32]) -> [Option<Steps>; 2];
 
-        let checks: [StepsCheck; 6] = [
+        let checks: [StepsCheck; 7] = [
             |noise| taken_alone_and_on_a_crew::<Aac>(RATE, noise),
+            |noise| halved_alone_and_on_a_crew(RATE, noise),
             |noise| taken_alone_and_on_a_crew::<Vorbis>(RATE, noise),
             |noise| taken_alone_and_on_a_crew::<Mp3>(RATE, noise),
             |noise| taken_alone_and_on_a_crew::<Mp2>(RATE, noise),
@@ -2036,5 +2292,122 @@ pub(crate) mod tests {
         let stepping = Stepping::<Aac>::new(192_000, 2);
 
         assert!(stepping.finished().is_none());
+    }
+
+    fn upsampled_with_high_band(core: &[f32], noise_seed: u64) -> Vec<f32> {
+        let taps = halfband_taps();
+        let doubled = core.len() * 2;
+        let mut stuffed = vec![0.0_f32; doubled];
+
+        for (nth, sample) in core.iter().enumerate() {
+            stuffed[2 * nth] = *sample;
+        }
+
+        let mut wandering = Wandering(noise_seed);
+
+        let white: Vec<f32> = (0..doubled)
+            .map(|_| (wandering.next() as f32 - 0.5) * 0.4)
+            .collect();
+
+        let filter = |input: &[f32], at: usize| -> f32 {
+            let mut sum = 0.5 * input[at];
+
+            for (pair, tap) in taps.iter().enumerate() {
+                let step = 2 * pair + 1;
+
+                sum += tap * (input[at - step] + input[at + step]);
+            }
+            sum
+        };
+
+        (HALFBAND_RADIUS..doubled - HALFBAND_RADIUS)
+            .map(|at| {
+                let low = 2.0 * filter(&stuffed, at);
+                let high = white[at] - filter(&white, at);
+
+                let sample = (low + high).clamp(-1.0, 1.0);
+                (sample * SIXTEEN_BIT_STEPS).round() / SIXTEEN_BIT_STEPS
+            })
+            .collect()
+    }
+
+    fn halved_stepped(rate: u32, left: &[f32], right: &[f32], skipped: usize) -> Option<Steps> {
+        let interleaved: Vec<f32> = left[skipped..]
+            .iter()
+            .zip(&right[skipped..])
+            .flat_map(|(left, right)| [*left, *right])
+            .collect();
+
+        let mut halved = Halved::searching(rate, 2, 2);
+
+        for block in interleaved.chunks(4_096 * 2) {
+            halved.note(block);
+        }
+        halved.finished()
+    }
+
+    #[test]
+    fn dual_rate_aac_core_is_found_at_even_and_odd_offsets_through_high_band_noise_and_free_ones_are_not()
+     {
+        (0..HalfRateAac::SHAPES).into_par_iter().for_each(|shape| {
+            let core_left = synthesised_blocks(quantised(11), shape);
+            let core_right = synthesised_blocks(quantised(23), shape);
+            let left = upsampled_with_high_band(&core_left, 101);
+            let right = upsampled_with_high_band(&core_right, 202);
+
+            let free_core_left = synthesised_blocks(unquantised(11), shape);
+            let free_core_right = synthesised_blocks(unquantised(23), shape);
+            let free_left = upsampled_with_high_band(&free_core_left, 303);
+            let free_right = upsampled_with_high_band(&free_core_right, 404);
+
+            [0, 1, 300, 301, usize::MAX]
+                .into_par_iter()
+                .for_each(|skipped| {
+                    if skipped == usize::MAX {
+                        let steps =
+                            halved_stepped(RATE, &free_left, &free_right, 0).expect("weighed");
+
+                        assert!(steps.lattice < 0.01, "{shape} {steps:?}");
+                    } else {
+                        let steps = halved_stepped(RATE, &left, &right, skipped).expect("weighed");
+
+                        assert!(steps.lattice > 0.15, "{shape} {skipped} {steps:?}");
+                        assert!(steps.control < steps.lattice / 10.0, "{steps:?}");
+                        assert!(steps.coefficients > 100_000, "{steps:?}");
+                        assert_eq!(steps.coding, Coding::Aac);
+                        assert_eq!(steps.rate, RATE);
+                    }
+                });
+        });
+    }
+
+    #[test]
+    fn dual_rate_aac_weighs_only_sbr_rates_and_free_signals_stay_below_the_floor() {
+        for rate in [16_000, 22_050, 24_000, 88_200, 96_000, 192_000] {
+            let halved = Halved::searching(rate, 2, 2);
+
+            assert!(halved.is_done(), "{rate}");
+            assert!(halved.finished().is_none(), "{rate}");
+        }
+
+        [32_000_u32, 44_100, 48_000]
+            .into_par_iter()
+            .for_each(|rate| {
+                let mut wandering = Wandering(u64::from(rate) ^ 0x5eed_cafe);
+                let frames = 16 * rate as usize;
+
+                let left: Vec<f32> = (0..frames)
+                    .map(|_| (wandering.next() as f32 - 0.5) * 0.6)
+                    .collect();
+                let right: Vec<f32> = (0..frames)
+                    .map(|_| (wandering.next() as f32 - 0.5) * 0.6)
+                    .collect();
+
+                let steps = halved_stepped(rate, &left, &right, 0).expect("weighed");
+
+                assert_eq!(steps.coding, Coding::Aac);
+                assert_eq!(steps.rate, rate);
+                assert!(steps.lattice < 0.01, "{rate} {steps:?}");
+            });
     }
 }

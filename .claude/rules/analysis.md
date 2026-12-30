@@ -502,8 +502,10 @@ could change (stored studies and kept analyses are weighed against it).
   - `Aac`: 1 024-line MDCT, sine and Kaiser-Bessel (α 4) windows, every 1 024 residues, 4..16 kHz
     in L, R, mid and side (a band may be coded either way), 4 frames a search, 400 confirmed,
     control 576 off, rates up to 96 kHz. **Scale-factor band norms are read beside the lines** at
-    44.1 and 48 kHz, the rates whose band layout `LONG_SCALE_FACTOR_BANDS` (49 bands) and
-    `SHORT_SCALE_FACTOR_BANDS` (14 a window) hold: perceptual noise substitution fills a band with
+    44.1 and 48 kHz (`LONG_SCALE_FACTOR_BANDS`, 49 bands; `SHORT_SCALE_FACTOR_BANDS`, 14 a window),
+    at 22.05 and 24 kHz (`HALF_LONG_SCALE_FACTOR_BANDS`, 47 bands; `HALF_SHORT_SCALE_FACTOR_BANDS`,
+    15) and at 16 kHz (`SIXTEEN_LONG_SCALE_FACTOR_BANDS`, 43; `SIXTEEN_SHORT_SCALE_FACTOR_BANDS`,
+    15): perceptual noise substitution fills a band with
     noise scaled to a norm of exactly its scale factor, `2^(k/4)` on the lines' own lattice, so the
     noise lines are free but the band's norm is on the steps (one faac `-q 100` master: its lines read
     0.034 over 412 000 effective, the norms of its bands 0.34 over 26 000, the genuine source 0.007).
@@ -515,6 +517,26 @@ could change (stored studies and kept analyses are weighed against it).
     one resultant, ffmpeg's AAC at 128 and 256 kbps lost a master whose norms and lines point apart
     (0.46 read 0.037); norms of dense bands alone (nine of ten lines heard) found 33 faac `-q 100`
     masters, all of them 36.
+  - **Dual-rate HE-AAC v1 (`HalfRateAac`, behind `Halved`)**: HE-AAC v1 (including faac 2.2's
+    default `auto` profile up to 32 kbps/ch at 44.1 and 48 kHz and 12 kbps/ch at 32 kHz, or `-q` up
+    to 75) codes an AAC-LC core at half the output rate and synthesises the upper half with SBR in
+    a 64-band QMF bank, so a full-rate 1 024-line MDCT misses the 2 048-sample core hop completely
+    (faac 2.2 at 64 kbps read 0.0027 on `Aac`). At 32 to 48 kHz
+    (`LOWEST_DUAL_RATE_AAC..=HIGHEST_DUAL_RATE_AAC`), `Halved` runs a streaming linear-phase
+    halfband lowpass (`halfband_taps`, `HALFBAND_PAIRS` 20, `HALFBAND_BETA` 9.5, 79 taps, flat to
+    `HALFBAND_FLAT_TO` 0.85 of a quarter of the sample rate with 90 dB stopband against SBR
+    aliasing) once per stream and feeds `Stepping<HalfRateAac>` at full rate: hop and residues
+    `2 * AAC_HOP` (2 048, so both even and odd decimation parities after QMF delay or arbitrary
+    cuts are searched; a 2:1 decimation on one parity alone drops an odd-trimmed decode from 0.200
+    to 0.002), span `4 * AAC_HOP` (every second sample handed to `Aac::within` at `rate / 2`),
+    `HALF_AAC_FROM_HZ` (2 kHz) to `HALF_AAC_TO_HZ` (10 kHz) capped at `HALFBAND_FLAT_TO` of the
+    core Nyquist, both window shapes, `AacBlock::Long` and `AacBlock::Eight` during
+    `SEARCHES_HALF_RATE` (2) searches and all four block kinds over 200 confirmed core frames
+    (~9.3 s at 44.1 kHz), control `2 * Aac::CONTROL_SHIFT` (1 152) off, reporting the stream's
+    native rate (`resampled_from` is `None`). Rates above 48 kHz are left out so an 88.2 or 96 kHz
+    stream upsampled from 44.1 or 48 kHz AAC-LC is still reported as resampled by `BROUGHT_BACK_TO`
+    rather than native (`dual_rate_aac_core_is_found_at_even_and_odd_offsets_through_high_band_noise_and_free_ones_are_not`,
+    `dual_rate_aac_weighs_only_sbr_rates_and_free_signals_stay_below_the_floor`).
   - `Mp3` (`granules.rs`): the hybrid filterbank of ISO 11172-3 run forward: the polyphase
     analysis with the standard's window (`SYNTHESIS_WINDOW`, Table B.3's integers over 65 536,
     divided by 32; the 64-row matrixing folded to 32 terms), the 18-line MDCT of 36 subband samples
@@ -687,7 +709,7 @@ could change (stored studies and kept analyses are weighed against it).
   and the kept analysis (`WRITTEN_AS` 8, the feel after the peaks; 7: each `Steps`' `Tell` named after its coding; 6: the peaks without what came together; 5: the peaks over moments after the print; 4: one moment; 3: a count, then coding name,
   rate, lattice, control and coefficients each, the last now the effective count); `track_studies`
   stores only the verdict (no basis column), so the change moved `JUDGED_UNDER` to 4 and every
-  study is weighed again; MP2, Opus and the low rates brought back moved it to 5, the post-filter undone and the band norms to 6, the intensity-stereo coupling to 7, its clipped samples taken out, its spreads and its 1 000 frames to 8, and a lone wall answered `Suspect` and padding judged only where enough was heard to 9 (`a_lone_wall_kept_as_fake_under_the_last_heuristic_is_studied_again_and_reads_as_suspect`). Cost: about 3 s of one core a 44.1 kHz FLAC (a study less `band_figures`, pinned to one core), fixed
+  study is weighed again; MP2, Opus and the low rates brought back moved it to 5, the post-filter undone and the band norms to 6, the intensity-stereo coupling to 7, its clipped samples taken out, its spreads and its 1 000 frames to 8, a lone wall answered `Suspect` and padding judged only where enough was heard to 9 (`a_lone_wall_kept_as_fake_under_the_last_heuristic_is_studied_again_and_reads_as_suspect`), and dual-rate HE-AAC and the half-rate scale-factor band norms to 10. Cost: about 3 s of one core a 44.1 kHz FLAC (a study less `band_figures`, pinned to one core), fixed
   whatever its length, since every grid is done within its first 20 s and the coupling within its first 30 (`coefficients_on_the_quantiser_steps_are_found_at_any_frame_offset_and_free_ones_are_not`,
   `lines_on_the_quantiser_steps_are_found_through_the_hybrid_filterbank_at_any_offset`,
   `residues_on_vorbis_floor_are_found_on_any_short_block_grid_and_free_ones_are_not`, and in
@@ -756,7 +778,14 @@ could change (stored studies and kept analyses are weighed against it).
   the energies against a lattice of their own found nothing, as the prediction carries every
   frame's energy off any fixed grid. The whole library (462 tracks, their first 45 s) calls the
   same 9 tracks as before, all on AAC's or MP3's steps; MP2 reads a significance of 0.64 at most
-  and Opus 3.8 at most (on a track already called from AAC).
+  and Opus 3.8 at most (on a track already called from AAC). **HE-AAC v1 (`HalfRateAac`)**:
+  measured against faac 2.2 on synthetic wideband and pink-spectrum harmonic material across 32, 44.1
+  and 48 kHz (24, 32, 48 and 64 kbps stereo, 32 kbps mono, `-q 50`, `-q 75`, triangular and Shibata
+  dither, even and odd trim offsets 0, 1, 2, 3, 1 000 and 1 001): every HE-AAC encode was found
+  (lattice 0.118 at `-q 50` to 0.396 on near-mono 64 kbps, 0.332 on wideband 64 kbps at both even
+  and odd trims vs control 0.0012, significance 70.5 to 187.1), while AAC-LC encodes (`faac` 1.50
+  and 2.2 at 64 LC, 96 and 160 kbps) stayed at 0.0031 to 0.0043 on `HalfRateAac` and 11 generated
+  lossless controls across 32, 44.1 and 48 kHz read 0.0017 to 0.0061 (significance 1.1 to 3.3).
 
 ## Studies in the catalog
 

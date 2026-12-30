@@ -5,7 +5,7 @@ use crate::{
     celt::{Coupling, Opus},
     crew::Noting,
     granules::Mp3,
-    steps::{Aac, Stepping, Steps, Vorbis},
+    steps::{Aac, Halved, Stepping, Steps, Vorbis},
     subbands::Mp2,
 };
 
@@ -24,9 +24,11 @@ const BROUGHT_BACK_TO: [(u32, &[SampleRate]); 10] = [
 const FRAMES_AT_A_TIME: usize = 4_096;
 const LANES_WEIGHED_AT_MOST: usize = 2;
 const SEARCHES_RESAMPLED: usize = 2;
+const SEARCHES_HALF_RATE: usize = 2;
 
 struct Coded {
     aac: Stepping<Aac>,
+    half_aac: Halved,
     mp3: Stepping<Mp3>,
     mp2: Stepping<Mp2>,
     vorbis: Stepping<Vorbis>,
@@ -38,6 +40,7 @@ impl Coded {
     fn new(rate: u32, channels: usize) -> Self {
         Self {
             aac: Stepping::new(rate, channels),
+            half_aac: Halved::searching(rate, channels, SEARCHES_HALF_RATE),
             mp3: Stepping::new(rate, channels),
             mp2: Stepping::new(rate, channels),
             vorbis: Stepping::new(rate, channels),
@@ -49,6 +52,7 @@ impl Coded {
     fn unweighed() -> Self {
         Self {
             aac: Stepping::unweighed(),
+            half_aac: Halved::unweighed(),
             mp3: Stepping::unweighed(),
             mp2: Stepping::unweighed(),
             vorbis: Stepping::unweighed(),
@@ -59,6 +63,7 @@ impl Coded {
 
     fn is_done(&self) -> bool {
         self.aac.is_done()
+            && self.half_aac.is_done()
             && self.mp3.is_done()
             && self.mp2.is_done()
             && self.vorbis.is_done()
@@ -68,6 +73,7 @@ impl Coded {
 
     fn note(&mut self, interleaved: &[f32]) {
         self.aac.note(interleaved);
+        self.half_aac.note(interleaved);
         self.mp3.note(interleaved);
         self.mp2.note(interleaved);
         self.vorbis.note(interleaved);
@@ -75,9 +81,10 @@ impl Coded {
         self.coupling.note(interleaved);
     }
 
-    fn stages(&mut self) -> [&mut dyn Noting; 6] {
+    fn stages(&mut self) -> [&mut dyn Noting; 7] {
         [
             &mut self.aac,
+            &mut self.half_aac,
             &mut self.mp3,
             &mut self.mp2,
             &mut self.vorbis,
@@ -88,6 +95,7 @@ impl Coded {
 
     fn finished(self, into: &mut Vec<Steps>) {
         into.extend(self.aac.finished());
+        into.extend(self.half_aac.finished());
         into.extend(self.mp3.finished());
         into.extend(self.mp2.finished());
         into.extend(self.vorbis.finished());
@@ -132,6 +140,7 @@ impl Resampled {
             narrowed: Vec::new(),
             coded: Coded {
                 aac: Stepping::searching(to.hz(), lanes, SEARCHES_RESAMPLED),
+                half_aac: Halved::unweighed(),
                 mp3: Stepping::searching(to.hz(), lanes, SEARCHES_RESAMPLED),
                 mp2: Stepping::searching(to.hz(), lanes, SEARCHES_RESAMPLED),
                 vorbis: Stepping::unweighed(),
