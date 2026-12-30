@@ -719,9 +719,11 @@ catalog on the network*, *Name on the network*, *Media server*, *UPnP* and *DLNA
 **The queue sheet** lists the devices that handed off (one row), History, the playing row and Up
 next, the window the repository read (`QueueView.first`, `total`; the header counts the whole queue
 and a jump or move adds `first`), each end a row counting the rest (`queue_earlier`, `queue_more`)
-that widens it; a handle drags a row (`Reorder`, its rows counted from Up next's first row as it stood when the
-drag began, so a song ending mid-drag moves the row dragged; a drop over a list that changed meanwhile
-shows the engine's order), sent as `queueLanding(from, to)` since the engine's
+that widens it; a handle drags a row (`Reorder`; rows that leave the list mid-drag leave the dragged one's way, and
+the drop is named against the list and anchor as they stand, beside the neighbour it was dropped next
+to (`namedMove`, `ReorderTest`), so a song ending mid-drag moves the row dragged; a dragged row that
+itself begins playing or is removed ends the drag with no move; a drop over a list that changed
+meanwhile shows the engine's order), sent as `queueLanding(from, to)` since the engine's
 `move_in_queue` counts the landing row before the move, so a downward drag adds one and the end is
 the queue's length. *Save queue as playlist* and *Clear* sit in its header; *Clear* asks first (history and up next go, the playing song stays), and a swipe the engine refuses puts its row back after `UNREMOVED_AFTER_MS`, as a playlist row does.
 

@@ -39,6 +39,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import kotlinx.coroutines.flow.collectLatest
 import org.resonate.android.R
+import org.resonate.android.RowMove
 import org.resonate.android.Words
 
 @Stable
@@ -56,22 +57,29 @@ class Reorder<T>(
     var offset by mutableFloatStateOf(0f)
         private set
 
-    private var startedAt = -1
-    private var anchoredAt = 0
+    private var orderAtStart = emptyList<Any>()
     private var latest = emptyList<T>()
     private var followedAtStart = emptyList<T>()
 
     fun follow(items: List<T>) {
         latest = items
-        if (dragged != null) return
+        val key = dragged
+        if (key != null) {
+            val standing = items.mapTo(HashSet()) { keyOf(it) }
+            if (key in standing) {
+                shown.removeAll { keyOf(it) !in standing }
+                return
+            }
+            dragged = null
+            offset = 0f
+        }
         shown.clear()
         shown.addAll(items)
     }
 
     fun start(key: Any) {
-        startedAt = shown.indexOfFirst { keyOf(it) == key }
-        if (startedAt < 0) return
-        anchoredAt = anchor()
+        if (shown.none { keyOf(it) == key }) return
+        orderAtStart = shown.map(keyOf)
         followedAtStart = latest
         dragged = key
         offset = 0f
@@ -123,13 +131,47 @@ class Reorder<T>(
 
     fun end() {
         val key = dragged ?: return
-        val finalAt = shown.indexOfFirst { keyOf(it) == key }
-        val moved = startedAt >= 0 && finalAt >= 0 && finalAt != startedAt
+        val move = namedMove(key, orderAtStart, shown.map(keyOf), latest.map(keyOf))
         dragged = null
         offset = 0f
-        if (moved) onMove(anchoredAt + startedAt, anchoredAt + finalAt)
-        if (!moved || latest !== followedAtStart) follow(latest)
-        startedAt = -1
+        if (move != null) {
+            val anchored = anchor()
+            onMove(anchored + move.from, anchored + move.to)
+        }
+        if (move == null || latest !== followedAtStart) follow(latest)
+    }
+}
+
+fun namedMove(dragged: Any, atStart: List<Any>, dropped: List<Any>, latest: List<Any>): RowMove? {
+    val before = numbered(atStart)
+    val shown = numbered(dropped)
+    val now = numbered(latest)
+    val row = Occurrence(dragged, 0)
+    val from = now.indexOf(row)
+    if (from < 0) return null
+    val standing = now.toHashSet()
+    val kept = shown.filter { it in standing }
+    val present = kept.toHashSet()
+    if (before.filter { it in present } == kept) return null
+    val at = kept.indexOf(row)
+    if (at < 0) return null
+    val rest = now - row
+    val to =
+        when {
+            at > 0 -> rest.indexOf(kept[at - 1]) + 1
+            kept.size > 1 -> rest.indexOf(kept[1])
+            else -> return null
+        }
+    return if (to == from) null else RowMove(from, to)
+}
+
+private data class Occurrence(val key: Any, val nth: Int)
+
+private fun numbered(keys: List<Any>): List<Occurrence> {
+    val seen = HashMap<Any, Int>()
+    return keys.map { key ->
+        val nth = seen.merge(key, 1, Int::plus) ?: 1
+        Occurrence(key, nth - 1)
     }
 }
 
