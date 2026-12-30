@@ -21,6 +21,7 @@ class ArtworkEnrichment(
     private val scope: CoroutineScope,
     private val recognitionKey: () -> String,
     private val artworkChanged: (List<ULong>) -> Unit,
+    private val portraitsArrived: () -> Unit,
 ) {
     val automatic = MutableStateFlow(settings.getBoolean("enrich-automatically", true))
     val unmeteredOnly = MutableStateFlow(settings.getBoolean("enrich-unmetered", false))
@@ -161,6 +162,7 @@ class ArtworkEnrichment(
         val previous = status.value
         val read = native.enrichmentStatus()
         status.value = read
+        if (previous != null && previous.portraits != read.portraits) portraitsArrived()
         val changed = native.artChangedSince(artRevision ?: 0uL)
         val hadRevision = artRevision != null
         artRevision = changed.revision

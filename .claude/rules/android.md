@@ -771,6 +771,12 @@ song's cover) is decoded at the bucket drawn into a 16 MiB `LruCache` (`remember
 bytes' hash or by the release group, so a sleeve scrolled back into view is neither fetched nor decoded
 again.
 
+**An artist is drawn by the fetched portrait** in every list and shelf of artists and in the search
+(`ArtistPortrait`, over `rememberArtistPortrait`), the song's cover where none is kept
+(`ArtistPortraits.drawn`), as on iOS. The portrait is `artist_portrait` of the song's `artist_mbid`, a
+catalog read through `rememberPicture`, so scrolling a list asks no service for anything; the
+portraits are read again when the enrichment reports another count (`portraitGeneration`).
+
 **Collection pages** (album, artist, playlist, mix, favourites) are led by their sleeve (above) with the song
 count and length and *Play* and *Shuffle*. A mix's or suggested list's *Include suggestions* (`ExploreMixToggle`, while Explore is on) is one row in the header under Play and Shuffle (`CollectionHeader`'s `below`), as wide as they are: the Explore mark, the words with the feed's state as their second line (offline, finding, failed with *Retry*, no service, nothing found) and a switch, with no card, toggled as one `Role.Switch` target; never a chip centred over empty sides or a note on a line of its own. Albums keep disc and track order (`album_tracks`); an artist
 page lists their albums and songs, its profile read by its own `ArtistViewModel` (never the shared

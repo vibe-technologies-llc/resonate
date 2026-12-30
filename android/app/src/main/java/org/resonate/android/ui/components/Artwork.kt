@@ -20,6 +20,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.produceState
@@ -39,8 +40,10 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import org.resonate.android.ArtistPortraits
 import org.resonate.android.ArtworkSizes
 import org.resonate.android.decoded
 import org.resonate.android.nativecore.Track
@@ -170,6 +173,22 @@ fun rememberPicture(key: String?, edgePx: Int, bytes: suspend () -> ByteArray?):
                 }
         }
     return bitmap
+}
+
+@Composable
+fun rememberArtistPortrait(song: ULong?, edgePx: Int): Bitmap? {
+    if (LocalHeldCovers.current != null) return null
+    val resonate = LocalResonate.current
+    val tracks by resonate.library.allTracks.collectAsStateWithLifecycle()
+    val generation by resonate.features.portraitGeneration.collectAsStateWithLifecycle()
+    val mbid = remember(tracks, song) { ArtistPortraits.mbidOf(song?.let(resonate.library::findTrack)) }
+    return mbid?.let { named ->
+        key(named) {
+            rememberPicture(ArtistPortraits.keyOf(named, generation), edgePx) {
+                resonate.features.artistPortrait(named)
+            }
+        }
+    }
 }
 
 @Composable

@@ -43,6 +43,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.pluralStringResource
@@ -63,6 +64,7 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import org.resonate.android.ArtistPortraits
 import org.resonate.android.Bidi
 import org.resonate.android.R
 import org.resonate.android.nativecore.HandedOff
@@ -389,7 +391,10 @@ fun Modifier.bleeding(by: Dp): Modifier = layout { measurable, constraints ->
 
 @Composable
 fun ArtistPortrait(song: ULong?, size: androidx.compose.ui.unit.Dp, modifier: Modifier = Modifier) {
-    SongArtwork(song, size, modifier, shape = CircleShape, placeholder = Icons.Rounded.Person)
+    val edge = with(LocalDensity.current) { size.roundToPx() }
+    val portrait = rememberArtistPortrait(song, edge)
+    val cover = rememberArtwork(song, 0u, edge)
+    Picture(ArtistPortraits.drawn(portrait, cover), modifier.size(size), CircleShape, Icons.Rounded.Person)
 }
 
 @Composable

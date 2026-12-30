@@ -161,6 +161,7 @@ class LibraryFeatures(private val context: Context, private val library: Library
                 }
         )
     private val derivedScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    val portraitGeneration = MutableStateFlow(0)
     private val shown = MutableStateFlow(true)
     private val accounts = ProviderAccountStore(context)
     private val settings = context.getSharedPreferences("library-features", Context.MODE_PRIVATE)
@@ -326,7 +327,7 @@ class LibraryFeatures(private val context: Context, private val library: Library
     private val mutableArtChanges = MutableSharedFlow<List<ULong>>(extraBufferCapacity = 16)
     val artChanges: SharedFlow<List<ULong>> = mutableArtChanges.asSharedFlow()
     val enrichment =
-        ArtworkEnrichment(library, settings, scope, { recognitionKey.value }, ::artworkChangedFor)
+        ArtworkEnrichment(library, settings, scope, { recognitionKey.value }, ::artworkChangedFor, ::portraitsArrived)
     val room = RoomCorrectionState(context, library, scope, context.contentResolver)
     private val lyricRequest = AtomicLong()
     private val lyricNudges = Mutex()
@@ -1703,7 +1704,24 @@ class LibraryFeatures(private val context: Context, private val library: Library
     fun refreshArtwork() {
         seenPictures.clear()
         artworkGeneration.value++
+        portraitsArrived()
     }
+
+    fun portraitsArrived() {
+        portraitGeneration.value++
+    }
+
+    suspend fun artistPortrait(mbid: String): ByteArray? =
+        withContext(Dispatchers.IO) {
+            try {
+                library.holding { it.artistPortrait(mbid) }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (failure: Exception) {
+                android.util.Log.w("Resonate", "An artist portrait could not be read", failure)
+                null
+            }
+        }
 
     private val mutablePlaylistImported = MutableStateFlow<ULong?>(null)
     val playlistImported: StateFlow<ULong?> = mutablePlaylistImported.asStateFlow()
