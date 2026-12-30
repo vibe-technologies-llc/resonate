@@ -184,17 +184,22 @@ fn bin_for(file: &Path, device: u64, data_home: Option<&Path>) -> Result<Bin> {
         .or_else(environment_data_home)
     {
         let trash = home.join(TRASH_FOLDER);
-        let bin = made(&trash)?;
-        let on_the_same_disc = fs::metadata(&bin.files).is_ok_and(|held| held.dev() == device);
 
-        if on_the_same_disc {
-            return Ok(bin);
+        if would_lie_on(&trash, device) {
+            return made(&trash);
         }
     }
 
     let top = mount_point_of(file, device).ok_or_else(no_trash)?;
     let trash = top.join(format!(".Trash-{}", getuid().as_raw()));
     kept_alone(&trash, top)
+}
+
+fn would_lie_on(trash: &Path, device: u64) -> bool {
+    trash
+        .ancestors()
+        .find_map(|folder| fs::metadata(folder).ok())
+        .is_some_and(|held| held.dev() == device)
 }
 
 fn made(trash: &Path) -> Result<Bin> {
@@ -333,6 +338,49 @@ mod tests {
             Err(Error::Trash { op: TrashOp::KeepAlone, source, .. })
                 if source.kind() == io::ErrorKind::PermissionDenied
         )
+    }
+
+    fn a_home_that_cannot_hold_a_trash(scratch: &Scratch) -> PathBuf {
+        let blocked = scratch.0.join("blocked");
+
+        fs::write(&blocked, b"a file where a folder would stand").expect("a file");
+        blocked
+    }
+
+    fn a_song_in(scratch: &Scratch) -> (PathBuf, u64) {
+        let file = scratch.0.join("song.flac");
+
+        fs::write(&file, b"sound").expect("a song");
+
+        let device = fs::metadata(&file).expect("a song held").dev();
+        (file, device)
+    }
+
+    #[test]
+    fn a_file_on_another_disc_reaches_its_own_discs_trash_when_the_home_trash_cannot_be_made() {
+        let scratch = Scratch::new("other-disc");
+        let home = a_home_that_cannot_hold_a_trash(&scratch);
+        let (file, device) = a_song_in(&scratch);
+
+        let bin = bin_for(&file, device + 1, Some(&home)).expect("the disc's own trash");
+
+        assert_eq!(bin.files, scratch.volume_trash().join(FILES_FOLDER));
+        assert_eq!(bin.named_from, Some(scratch.0.clone()));
+    }
+
+    #[test]
+    fn a_home_trash_that_cannot_be_made_on_the_files_own_disc_still_reports_its_error() {
+        let scratch = Scratch::new("same-disc");
+        let home = a_home_that_cannot_hold_a_trash(&scratch);
+        let (file, device) = a_song_in(&scratch);
+
+        assert!(matches!(
+            bin_for(&file, device, Some(&home)),
+            Err(Error::Trash {
+                op: TrashOp::MakeFolder,
+                ..
+            })
+        ));
     }
 
     #[test]

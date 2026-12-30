@@ -2375,7 +2375,12 @@ NUL, MP4 holds an atom each, Matroska a `SimpleTag` each), which the reader join
   (`Error::Trash`, `Error::NoTrashFor`) is kept with its rows, never removed for good. The bin is
   `$XDG_DATA_HOME/Trash` (else `~/.local/share/Trash`; `Library::trash_into` overrides the data
   home, which tests set) where it is on the file's device, else `$topdir/.Trash-$uid` at the
-  file's mount point (the shared `$topdir/.Trash` is not used); folders `0700`. **A volume's
+  file's mount point (the shared `$topdir/.Trash` is not used); folders `0700`. **The device is
+  compared before the home trash is made** (`trash::would_lie_on`, the device of the nearest existing
+  ancestor of it), so a file on another disc reaches its own disc's trash where the home trash could
+  not be made there, and a home trash that cannot be made on the file's own disc still reports its
+  error (`a_file_on_another_disc_reaches_its_own_discs_trash_when_the_home_trash_cannot_be_made`,
+  `a_home_trash_that_cannot_be_made_on_the_files_own_disc_still_reports_its_error`). **A volume's
   `.Trash-$uid` is used only where it and its `files` and `info` are real folders (never a link)
   owned by the uid and closed to group and others** (`Owner::keeps_alone`, as the spool's,
   `trash::kept_alone`), else `TrashOp::KeepAlone` and the file is kept, since on a shared or second
