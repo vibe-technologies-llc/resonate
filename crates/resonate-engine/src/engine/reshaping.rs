@@ -58,6 +58,9 @@ impl Engine {
                 replay_gain,
             )
         {
+            output
+                .producer
+                .hear_at(heard_amplitude(&output.plan, self.muted));
             return Ok(());
         }
 

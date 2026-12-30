@@ -106,6 +106,13 @@ fn allocations_of(stage: &Stage) -> u64 {
             swap: ChannelSwap::Swapped,
             polarity: Polarity::InvertRight,
         });
+
+        let mid_ramp = BLOCKS[2] * buffers.from;
+
+        frames += processor
+            .process(&buffers.input[..mid_ramp], &mut buffers.scratch)
+            .frames_out;
+        processor.set_balance(BalanceConfig::NEUTRAL);
         frames += sweep(processor.as_mut(), &mut buffers);
         processor.forget_the_source_heard();
         frames += sweep(processor.as_mut(), &mut buffers);

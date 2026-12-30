@@ -379,6 +379,10 @@ ring an `Output` holds), `arms.rs` and `splicing.rs`. A method another file call
 - **Decimation is a conversion; DoP returns once nothing blocks it.** `plan_for` reads the source's
   `Packing`, not its spec: `DopMarked` delivered as samples = `OutputMode::Converted`, no
   `NO_CONVERT`. `retune` asks `packs_again` and rebinds into the marked plan where `dop_survives`.
+  A retune that DoP still survives (`Engine::retune_for` seeing `Packing::DopMarked` and
+  `dop_survives`) leaves the open stream alone, updating only the ring's heard level for mute
+  (`a_dop_stream_whose_device_turns_the_volume_keeps_its_stream_across_volume_and_mute_changes`,
+  `moving_balance_off_neutral_and_back_leaves_dop_and_returns_to_it`).
 - **DST-compressed DSDIFF unpacks into the stream an uncompressed one would be** (`dsd::unpacked`,
   `dst::Unpacked`; `FRTE` = frame count, absent: `DsdChunkMissing`; a count the `DST ` chunk cannot hold, one `DSTF` header
   of 12 bytes a frame after the `FRTE` chunk, is bounded to what fits by `frames_that_fit`, so the
@@ -1504,9 +1508,12 @@ is the one correction of a running stream, a fade, `RingProducer::hold_in_step` 
   `Command::SetBalance`, `Command::SetChannelSwap` and `Command::SetPolarity` are `Within::EveryZone`
   and retune through `retune_heard_past_the_buffer(Retuning::Back)`: `splice_the_back` blends the
   transition over `SPLICE_BLENDED_OVER` (20 ms) without clicking or reopening the stream, and on
-  the unspliceable same-shape path `Balancer::set_balance` ramps gains linearly over 20 ms in place
-  with zero allocations (`changing_balance_swap_or_polarity_while_playing_reaches_the_output_without_reopening`,
-  `retuning_balance_in_place_ramps_smoothly_without_stepping`).
+  the unspliceable same-shape path `Balancer::set_balance` crossfades each channel's two-source mix
+  (its own channel and its opposite) from its current gains to its new ones over 20 ms in place
+  with zero allocations, including swaps and mid-ramp reversals, while keeping the steady path a
+  single-source multiply (`changing_balance_swap_or_polarity_while_playing_reaches_the_output_without_reopening`,
+  `retuning_balance_in_place_ramps_smoothly_without_stepping`,
+  `swapping_in_place_and_reversing_mid_ramp_crossfades_without_stepping`).
 - **A zone sings along: what both channels hold alike is taken out of each, above a crossover, so
   the bass, the sides and the stereo image are kept.** `SingAlong` (`resonate-dsp`) works on a
   short-time spectrum (a sine window both ways, four hops a frame, 4 096 frames at 48 kHz and the

@@ -75,20 +75,65 @@ impl BalanceConfig {
 
 #[derive(Clone, Copy, Debug)]
 struct Route {
-    source: usize,
-    from: f64,
-    target: f64,
-    current: f64,
+    own: usize,
+    opposite: usize,
+    steady_source: usize,
+    steady_gain: f64,
+    from_own: f64,
+    target_own: f64,
+    current_own: f64,
+    from_opposite: f64,
+    target_opposite: f64,
+    current_opposite: f64,
 }
 
 impl Route {
-    const fn steady(source: usize, gain: f64) -> Self {
+    const fn steady(own: usize, opposite: usize, swapped: bool, gain: f64) -> Self {
+        let uses_opposite = swapped && opposite != own;
+        let (steady_source, own_gain, opposite_gain) = if uses_opposite {
+            (opposite, 0.0, gain)
+        } else {
+            (own, gain, 0.0)
+        };
+
         Self {
-            source,
-            from: gain,
-            target: gain,
-            current: gain,
+            own,
+            opposite,
+            steady_source,
+            steady_gain: gain,
+            from_own: own_gain,
+            target_own: own_gain,
+            current_own: own_gain,
+            from_opposite: opposite_gain,
+            target_opposite: opposite_gain,
+            current_opposite: opposite_gain,
         }
+    }
+
+    fn aim(&mut self, swapped: bool, gain: f64) -> bool {
+        let uses_opposite = swapped && self.opposite != self.own;
+        let (steady_source, target_own, target_opposite) = if uses_opposite {
+            (self.opposite, 0.0, gain)
+        } else {
+            (self.own, gain, 0.0)
+        };
+
+        self.steady_source = steady_source;
+        self.steady_gain = gain;
+        self.from_own = self.current_own;
+        self.target_own = target_own;
+        self.from_opposite = self.current_opposite;
+        self.target_opposite = target_opposite;
+
+        self.from_own.to_bits() != self.target_own.to_bits()
+            || self.from_opposite.to_bits() != self.target_opposite.to_bits()
+    }
+
+    fn snap(&mut self) {
+        self.from_own = self.target_own;
+        self.current_own = self.target_own;
+        self.from_opposite = self.target_opposite;
+        self.current_opposite = self.target_opposite;
     }
 }
 
@@ -117,27 +162,23 @@ impl Balancer {
         self.config
     }
 
-    fn channel_route(
+    fn channel_target(
         config: BalanceConfig,
         positions: &[ChannelPosition],
         index: usize,
-    ) -> (usize, f64) {
+    ) -> (usize, bool, f64) {
         let Some(&position) = positions.get(index) else {
-            return (index, 1.0);
+            return (index, false, 1.0);
         };
 
-        let source = if config.swap.is_swapped() {
-            position
-                .opposite()
-                .and_then(|opposite| {
-                    positions
-                        .iter()
-                        .position(|candidate| *candidate == opposite)
-                })
-                .unwrap_or(index)
-        } else {
-            index
-        };
+        let opposite = position
+            .opposite()
+            .and_then(|opposite| {
+                positions
+                    .iter()
+                    .position(|candidate| *candidate == opposite)
+            })
+            .unwrap_or(index);
 
         let (left_gain, right_gain) = config.balance.gains();
 
@@ -148,7 +189,7 @@ impl Balancer {
         } else {
             1.0
         };
-        (source, gain)
+        (opposite, config.swap.is_swapped(), gain)
     }
 
     fn process_steady(&self, input: &[f64], output: &mut [f64]) -> usize {
@@ -159,8 +200,8 @@ impl Balancer {
             let (written, _) = output.as_chunks_mut::<STEREO_CHANNELS>();
 
             let frames = heard.len().min(written.len());
-            let (left_src, left_gain) = (left_route.source, left_route.target);
-            let (right_src, right_gain) = (right_route.source, right_route.target);
+            let (left_src, left_gain) = (left_route.steady_source, left_route.steady_gain);
+            let (right_src, right_gain) = (right_route.steady_source, right_route.steady_gain);
 
             for (frame, out) in heard.iter().zip(written.iter_mut()) {
                 let left = frame.get(left_src).copied().unwrap_or_default() * left_gain;
@@ -181,7 +222,8 @@ impl Balancer {
             .take(frames)
         {
             for (slot, route) in out.iter_mut().zip(&self.routes) {
-                *slot = frame.get(route.source).copied().unwrap_or_default() * route.target;
+                *slot =
+                    frame.get(route.steady_source).copied().unwrap_or_default() * route.steady_gain;
             }
         }
         frames
@@ -203,21 +245,21 @@ impl Processor for Balancer {
         self.routes.reserve(channels);
 
         for index in 0..channels {
-            let (source, gain) = if known {
-                Self::channel_route(self.config, positions, index)
+            let (opposite, swapped, gain) = if known {
+                Self::channel_target(self.config, positions, index)
             } else {
-                (index, 1.0)
+                (index, false, 1.0)
             };
 
-            self.routes.push(Route::steady(source, gain));
+            self.routes
+                .push(Route::steady(index, opposite, swapped, gain));
         }
         Ok(max_frames_in)
     }
 
     fn reset(&mut self) {
         for route in &mut self.routes {
-            route.from = route.target;
-            route.current = route.target;
+            route.snap();
         }
 
         self.ramp_done = self.ramp_frames;
@@ -239,17 +281,13 @@ impl Processor for Balancer {
         let mut moves = false;
 
         for (index, route) in self.routes.iter_mut().enumerate() {
-            let (source, target) = if known {
-                Self::channel_route(config, positions, index)
+            let (_, swapped, gain) = if known {
+                Self::channel_target(config, positions, index)
             } else {
-                (index, 1.0)
+                (index, false, 1.0)
             };
 
-            route.source = source;
-            route.from = route.current;
-            route.target = target;
-
-            if route.from.to_bits() != route.target.to_bits() {
+            if route.aim(swapped, gain) {
                 moves = true;
             }
         }
@@ -289,16 +327,26 @@ impl Processor for Balancer {
             self.ramp_done += 1;
 
             let weight = self.ramp_done as f64 / ramp_len;
+            let settled = self.ramp_done >= self.ramp_frames;
 
             for (slot, route) in out.iter_mut().zip(&mut self.routes) {
-                let gain = if self.ramp_done >= self.ramp_frames {
-                    route.target
+                let (own_gain, opposite_gain) = if settled {
+                    (route.target_own, route.target_opposite)
                 } else {
-                    route.from + (route.target - route.from) * weight
+                    (
+                        route.from_own + (route.target_own - route.from_own) * weight,
+                        route.from_opposite
+                            + (route.target_opposite - route.from_opposite) * weight,
+                    )
                 };
 
-                route.current = gain;
-                *slot = frame.get(route.source).copied().unwrap_or_default() * gain;
+                route.current_own = own_gain;
+                route.current_opposite = opposite_gain;
+
+                let own = frame.get(route.own).copied().unwrap_or_default();
+                let opposite = frame.get(route.opposite).copied().unwrap_or_default();
+
+                *slot = own * own_gain + opposite * opposite_gain;
             }
         }
 
@@ -583,5 +631,81 @@ mod tests {
                 pair[1]
             );
         }
+    }
+
+    #[test]
+    fn swapping_in_place_and_reversing_mid_ramp_crossfades_without_stepping() {
+        let mut stage = Balancer::new(BalanceConfig::NEUTRAL);
+
+        stage
+            .prepare(spec(ChannelLayout::Stereo), 2_048)
+            .expect("prepared");
+
+        let feed = |stage: &mut Balancer, trace: &mut Vec<[f64; 2]>, frames: usize| {
+            let input: Vec<f64> = (0..frames).flat_map(|_| [0.8, -0.8]).collect();
+            let mut output = vec![0.0; frames * 2];
+
+            stage.process(&input, &mut output);
+            trace.extend_from_slice(output.as_chunks::<2>().0);
+        };
+
+        let mut trace = Vec::new();
+
+        feed(&mut stage, &mut trace, 16);
+
+        assert_eq!(trace.last().copied(), Some([0.8, -0.8]));
+
+        stage.set_balance(BalanceConfig {
+            swap: ChannelSwap::Swapped,
+            ..BalanceConfig::NEUTRAL
+        });
+        feed(&mut stage, &mut trace, 400);
+
+        let ramping_mid_swap = stage.is_ramping();
+
+        stage.set_balance(BalanceConfig::NEUTRAL);
+        feed(&mut stage, &mut trace, 1_200);
+
+        let settled_back = trace.last().copied();
+        let ramping_after_return = stage.is_ramping();
+
+        stage.set_balance(BalanceConfig {
+            balance: Balance::from_hundredths(-50).expect("in range"),
+            swap: ChannelSwap::Swapped,
+            polarity: Polarity::InvertLeft,
+        });
+        feed(&mut stage, &mut trace, 300);
+
+        let ramping_mid_combined = stage.is_ramping();
+
+        stage.set_balance(BalanceConfig {
+            balance: Balance::from_hundredths(50).expect("in range"),
+            swap: ChannelSwap::Normal,
+            polarity: Polarity::InvertRight,
+        });
+        feed(&mut stage, &mut trace, 1_200);
+
+        for (index, pair) in trace.windows(2).enumerate() {
+            let left_step = (pair[1][0] - pair[0][0]).abs();
+            let right_step = (pair[1][1] - pair[0][1]).abs();
+
+            assert!(
+                left_step < 0.005 && right_step < 0.005,
+                "step at frame {index}: {:?} -> {:?} (delta L={left_step}, R={right_step})",
+                pair[0],
+                pair[1]
+            );
+        }
+
+        assert!(ramping_mid_swap);
+        assert!(!ramping_after_return);
+        assert_eq!(settled_back, Some([0.8, -0.8]));
+        assert!(ramping_mid_combined);
+        assert!(!stage.is_ramping());
+
+        let settled = trace.last().copied().expect("settled");
+
+        assert!((settled[0] - 0.4).abs() < 1e-12);
+        assert!((settled[1] - 0.8).abs() < 1e-12);
     }
 }

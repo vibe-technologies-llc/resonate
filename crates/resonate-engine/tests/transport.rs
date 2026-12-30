@@ -11091,6 +11091,261 @@ fn a_dop_stream_turned_down_and_back_up_is_marked_again_within_the_track() -> Re
 }
 
 #[test]
+fn a_dop_stream_whose_device_turns_the_volume_keeps_its_stream_across_volume_and_mute_changes()
+-> Result<()> {
+    let named = SourceId::new("held").expect("a lowercase name");
+    let sources = Sources::local().and(Arc::new(InMemory {
+        source: named.clone(),
+        key: "tone.dsf".to_owned(),
+        bytes: dsf_tone(),
+    }));
+    let location = MediaLocation::new(named, "tone.dsf");
+    let hardware = SinkInfo {
+        port: Some(SinkPort {
+            description: "Headphones".to_owned(),
+            plugged: Plugged::Yes,
+            hardware_volume: HardwareVolume::Yes,
+            volume: Gain::new(1.0).ok(),
+            muted: false,
+        }),
+        ..sink(&[SampleRate::HZ_176400], &[SampleFormat::S24])
+    };
+
+    let (player, graph) = settled_over(
+        vec![hardware],
+        Arc::new(sources),
+        EngineConfig {
+            dop: true,
+            device_volume: true,
+            ..config()
+        },
+    )?;
+
+    player.send(Command::Load {
+        items: vec![QueueItem::whole(
+            TrackId::new(1).expect("a non-zero track id"),
+            location,
+        )],
+        start_at: 0,
+        autoplay: true,
+    })?;
+
+    let stride = frame_bytes(SampleFormat::S24);
+
+    play_until(
+        &player,
+        &graph,
+        BLOCK_FRAMES * stride,
+        |player, graph| {
+            player.state().output.map(|output| output.mode) == Some(OutputMode::BitPerfect)
+                && graph.played.len() >= 64 * stride
+        },
+        "a DoP stream to open on a hardware-volume sink",
+    );
+
+    let opened = graph.lock().opens;
+
+    assert_eq!(opened, 1);
+    assert!(
+        player
+            .state()
+            .output
+            .is_some_and(|output| output.device_turned)
+    );
+
+    let half = Volume::new(0.5).expect("half volume");
+
+    answered(&player, Command::SetVolume(half))?;
+
+    assert_eq!(
+        graph.lock().turned.last(),
+        Some(&(SinkId::new(1), half.to_gain()))
+    );
+
+    let after_volume = graph.lock().played.len();
+
+    play_until(
+        &player,
+        &graph,
+        BLOCK_FRAMES * stride,
+        |_, graph| graph.played.len() >= after_volume + 256 * stride,
+        "the DoP stream to play on after turning the device",
+    );
+
+    assert_eq!(graph.lock().opens, opened);
+    assert_eq!(
+        player.state().output.map(|output| output.mode),
+        Some(OutputMode::BitPerfect)
+    );
+
+    answered(&player, Command::SetDeviceMute(true))?;
+
+    assert_eq!(graph.lock().muted.last(), Some(&(SinkId::new(1), true)));
+
+    answered(&player, Command::SetDeviceMute(false))?;
+
+    assert_eq!(graph.lock().muted.last(), Some(&(SinkId::new(1), false)));
+
+    answered(&player, Command::SetVolume(Volume::MUTE))?;
+
+    assert_eq!(
+        graph.lock().turned.last(),
+        Some(&(SinkId::new(1), Gain::SILENT))
+    );
+
+    let after_mute = graph.lock().played.len();
+
+    play_until(
+        &player,
+        &graph,
+        BLOCK_FRAMES * stride,
+        |_, graph| graph.played.len() >= after_mute + 256 * stride,
+        "the DoP stream to feed marked silence while muted",
+    );
+
+    assert_eq!(graph.lock().opens, opened);
+    assert_eq!(
+        player.state().output.map(|output| output.mode),
+        Some(OutputMode::BitPerfect)
+    );
+
+    let muted_played = graph.lock().played.clone();
+    let muted_tail = muted_played
+        .get(muted_played.len() - 128 * stride..)
+        .unwrap_or_default();
+
+    assert!(
+        muted_tail
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .all(|word| matches!(word[2], 0x05 | 0xFA) && word[0] == 0x69 && word[1] == 0x69),
+        "muting a DoP stream did not keep marked DSD silence on the wire"
+    );
+
+    answered(&player, Command::SetVolume(half))?;
+
+    assert_eq!(
+        graph.lock().turned.last(),
+        Some(&(SinkId::new(1), half.to_gain()))
+    );
+
+    let after_unmute = graph.lock().played.len();
+
+    play_until(
+        &player,
+        &graph,
+        BLOCK_FRAMES * stride,
+        |_, graph| graph.played.len() >= after_unmute + 256 * stride,
+        "the DoP stream to keep playing marked after unmuting",
+    );
+
+    assert_eq!(graph.lock().opens, opened);
+    assert_eq!(
+        player.state().output.map(|output| output.mode),
+        Some(OutputMode::BitPerfect)
+    );
+
+    let played = graph.lock().played.clone();
+    let tail = played
+        .get(played.len() - 128 * stride..)
+        .unwrap_or_default();
+
+    assert!(
+        tail.as_chunks::<4>()
+            .0
+            .windows(2)
+            .all(|pair| matches!((pair[0][2], pair[1][2]), (0x05 | 0xFA, 0x05 | 0xFA))),
+        "the DoP stream lost its markers after device volume and mute changes"
+    );
+    Ok(())
+}
+
+#[test]
+fn moving_balance_off_neutral_and_back_leaves_dop_and_returns_to_it() -> Result<()> {
+    let named = SourceId::new("held").expect("a lowercase name");
+    let sources = Sources::local().and(Arc::new(InMemory {
+        source: named.clone(),
+        key: "tone.dsf".to_owned(),
+        bytes: dsf_tone(),
+    }));
+    let location = MediaLocation::new(named, "tone.dsf");
+
+    let (player, graph) = settled_over(
+        vec![sink(&[SampleRate::HZ_176400], &[SampleFormat::S24])],
+        Arc::new(sources),
+        EngineConfig {
+            dop: true,
+            ..config()
+        },
+    )?;
+
+    player.send(Command::Load {
+        items: vec![QueueItem::whole(
+            TrackId::new(1).expect("a non-zero track id"),
+            location,
+        )],
+        start_at: 0,
+        autoplay: true,
+    })?;
+
+    let stride = frame_bytes(SampleFormat::S24);
+
+    play_until(
+        &player,
+        &graph,
+        BLOCK_FRAMES * stride,
+        |player, graph| {
+            player.state().output.map(|output| output.mode) == Some(OutputMode::BitPerfect)
+                && graph.played.len() >= 64 * stride
+        },
+        "a DoP stream to reach the graph",
+    );
+
+    answered(&player, Command::SetBalance(Balance::LEFT))?;
+    play_until(
+        &player,
+        &graph,
+        BLOCK_FRAMES * stride,
+        |player, _| player.state().output.map(|output| output.mode) == Some(OutputMode::Converted),
+        "moving balance off neutral to decimate a DoP stream",
+    );
+
+    answered(&player, Command::SetBalance(Balance::CENTER))?;
+    play_until(
+        &player,
+        &graph,
+        BLOCK_FRAMES * stride,
+        |player, _| player.state().output.map(|output| output.mode) == Some(OutputMode::BitPerfect),
+        "returning balance to neutral to pack DoP again",
+    );
+
+    let marked_from = graph.lock().played.len();
+
+    play_until(
+        &player,
+        &graph,
+        BLOCK_FRAMES * stride,
+        |_, graph| graph.played.len() >= marked_from + 512 * stride,
+        "the stream to play on after returning to DoP",
+    );
+
+    let played = graph.lock().played.clone();
+    let tail = played
+        .get(played.len() - 256 * stride..)
+        .unwrap_or_default();
+
+    assert!(
+        tail.as_chunks::<4>()
+            .0
+            .windows(2)
+            .all(|pair| matches!((pair[0][2], pair[1][2]), (0x05 | 0xFA, 0x05 | 0xFA))),
+        "the stream returning to DoP carried no DoP markers"
+    );
+    Ok(())
+}
+
+#[test]
 fn a_dsd_track_a_sink_cannot_take_is_decimated_rather_than_marked() -> Result<()> {
     let named = SourceId::new("held").expect("a lowercase name");
     let sources = Sources::local().and(Arc::new(InMemory {
