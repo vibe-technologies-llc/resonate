@@ -1722,40 +1722,33 @@ final class Library {
 
     func bindEqualiser(_ bound: Bool) {
         guard let route else { return }
+        if !bound { keepHeldBalance() }
         let store = preferencesStore
         let curve = preferences?.equaliser ?? .flat
-        Task { [weak self] in
-            let routes = try? await Work.inOrder { () -> [OutputRoute] in
-                if bound {
-                    store.bind(route, to: curve)
-                } else {
-                    store.unbind(route)
-                }
-                return store.boundRoutes()
+        request({ _ in
+            if bound {
+                store.bind(route, to: curve)
+            } else {
+                store.unbind(route)
             }
-            guard let self, let routes else { return }
+            return store.boundRoutes()
+        }) { [self] routes in
             boundRoutes = routes
-            if !bound {
-                keepHeldBalance()
-                followRoute()
-            }
+            if !bound { followRoute() }
         }
     }
 
     func forgetEqualiser(for forgotten: OutputRoute) {
+        if forgotten.id == route?.id { keepHeldBalance() }
         let store = preferencesStore
-        Task { [weak self] in
-            let read = try? await Work.inOrder { () -> (EqualiserCurve?, [OutputRoute]) in
-                let kept = store.isBound(forgotten) ? store.read(for: forgotten).equaliser : nil
-                store.unbind(forgotten)
-                return (kept, store.boundRoutes())
-            }
-            guard let self, let (kept, routes) = read else { return }
+        request({ _ -> (EqualiserCurve?, [OutputRoute]) in
+            let kept = store.isBound(forgotten) ? store.read(for: forgotten).equaliser : nil
+            store.unbind(forgotten)
+            return (kept, store.boundRoutes())
+        }) { [self] read in
+            let (kept, routes) = read
             boundRoutes = routes
-            if forgotten.id == route?.id {
-                keepHeldBalance()
-                followRoute()
-            }
+            if forgotten.id == route?.id { followRoute() }
             guard let kept else { return }
             forgottenEqualiser = ForgottenEqualiser(route: forgotten, curve: kept)
             show(said("equaliser.route.forgotten", forgotten.name), as: .notice, offering: .restoreEqualiser)

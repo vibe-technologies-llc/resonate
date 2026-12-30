@@ -839,25 +839,22 @@ class LibraryRepository(
         request { native ->
             val route = mutableRoute.value ?: return@request
             val store = preferencesStore()
+            if (!bound) keepHeldBalance(native)
             if (bound) store.bind(route, native.playbackPreferences().equaliser)
             else store.unbind(route)
             mutableBoundRoutes.value = store.boundRoutes()
-            if (!bound) {
-                keepHeldBalance(native)
-                followRoute(native)
-            }
+            if (!bound) followRoute(native)
         }
     }
 
     fun forgetEqualiser(forgotten: OutputRoute) {
         request { native ->
             val store = preferencesStore()
+            val shown = forgotten.id == mutableRoute.value?.id
+            if (shown) keepHeldBalance(native)
             store.unbind(forgotten)
             mutableBoundRoutes.value = store.boundRoutes()
-            if (forgotten.id == mutableRoute.value?.id) {
-                keepHeldBalance(native)
-                followRoute(native)
-            }
+            if (shown) followRoute(native)
             notice(R.string.equaliser_curve_forgotten, forgotten.name)
         }
     }
