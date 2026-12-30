@@ -51,6 +51,11 @@ pub(crate) struct Windows {
 impl Windows {
     pub(crate) fn of_codec_private(private: &[u8]) -> Option<Self> {
         let [identification, _, setup] = xiph_laced(private)?;
+
+        Self::of_headers(identification, setup)
+    }
+
+    pub(crate) fn of_headers(identification: &[u8], setup: &[u8]) -> Option<Self> {
         let (short, long) = block_sizes(identification)?;
         let long_modes = modes(setup)?;
 

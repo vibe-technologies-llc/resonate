@@ -5968,6 +5968,17 @@ fn a_seek_into_a_later_link_of_a_chained_opus_hears_what_decoding_through_hears_
     );
 }
 
+const OPUS_IN_OGG_STARTING_AFTER_ZERO: [&str; 8] = [
+    "-c:a",
+    "libopus",
+    "-b:a",
+    "320k",
+    "-output_ts_offset",
+    "0.0005",
+    "-f",
+    "ogg",
+];
+
 const VORBIS_IN_OGG_STARTING_AFTER_ZERO: [&str; 8] = [
     "-c:a",
     "libvorbis",
@@ -5979,9 +5990,11 @@ const VORBIS_IN_OGG_STARTING_AFTER_ZERO: [&str; 8] = [
     "ogg",
 ];
 
-const CHAINS: [(&str, &[&str]); 2] = [
+const CHAINS: [(&str, &[&str]); 4] = [
     ("chained.opus", &OPUS_IN_OGG),
+    ("offset.opus", &OPUS_IN_OGG_STARTING_AFTER_ZERO),
     ("chained.ogg", &VORBIS_IN_OGG),
+    ("offset.ogg", &VORBIS_IN_OGG_STARTING_AFTER_ZERO),
 ];
 
 const FROM_THE_HEAD_OF_A_LINK: [i64; 9] = [-100, 0, 1, 100, 312, 1_000, 2_880, 30_000, 47_900];

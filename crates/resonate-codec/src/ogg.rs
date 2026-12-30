@@ -2,6 +2,8 @@ use std::io::{self, Read, Seek, SeekFrom};
 
 use resonate_core::{Frames, SampleRate};
 
+use crate::{opus, vorbis::Windows};
+
 const CAPTURE: [u8; 4] = *b"OggS";
 const FIXED_HEADER_BYTES: usize = 27;
 const VERSION_AT: usize = 4;
@@ -21,6 +23,8 @@ pub(crate) const PAGE_BODY_AT_MOST: usize = LACING_FULL * SEGMENTS_A_PAGE;
 const MOST_PAGES: usize = 4_096;
 const HEADER_BYTES_AT_MOST: usize = 16 << 20;
 const COMMENT_AT: usize = 1;
+const VORBIS_SETUP_AT: usize = 2;
+const PACKET_OPENING_BYTES: usize = 2;
 
 const GRANULE_AT: usize = 6;
 const NO_GRANULE: u64 = u64::MAX;
@@ -368,6 +372,7 @@ fn page_at<S: Read + Seek + ?Sized>(source: &mut S, at: u64) -> Option<PageHead>
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 struct Sounding {
     serial: u32,
+    codec: Codec,
     rate: SampleRate,
     pre_skip: u64,
 }
@@ -379,6 +384,7 @@ impl Sounding {
 
             return Some(Self {
                 serial,
+                codec: Codec::Vorbis,
                 rate: SampleRate::new(u32::from_le_bytes(hz.try_into().ok()?)).ok()?,
                 pre_skip: 0,
             });
@@ -389,6 +395,7 @@ impl Sounding {
 
             return Some(Self {
                 serial,
+                codec: Codec::Opus,
                 rate: SampleRate::new(OPUS_DECODED_HZ).ok()?,
                 pre_skip: u64::from(u16::from_le_bytes(skip.try_into().ok()?)),
             });
@@ -399,19 +406,118 @@ impl Sounding {
 
 #[derive(Clone, Copy, Debug, Default)]
 struct Walking {
+    head: u64,
     sounding: Option<Sounding>,
     last_granule: Option<u64>,
     past_its_heads: bool,
 }
 
 impl Walking {
-    fn link(self) -> Option<Link> {
+    fn link<S: Read + Seek + ?Sized>(self, source: &mut S) -> Option<Link> {
         let sounding = self.sounding?;
+        let started_at =
+            granules_before_the_audio(source, self.head, sounding.codec).unwrap_or_default();
+
+        let before_the_music = started_at.saturating_add(sounding.pre_skip);
         Some(Link {
             rate: sounding.rate,
-            frames: Frames(self.last_granule?.saturating_sub(sounding.pre_skip)),
+            frames: Frames(self.last_granule?.saturating_sub(before_the_music)),
         })
     }
+}
+
+#[derive(Clone, Copy, Debug)]
+enum Measuring {
+    Opus,
+    Vorbis {
+        windows: Windows,
+        previous: Option<u32>,
+    },
+}
+
+impl Measuring {
+    fn of(codec: Codec, headers: &[Vec<u8>]) -> Option<Self> {
+        match codec {
+            Codec::Opus => Some(Self::Opus),
+            Codec::Vorbis => Some(Self::Vorbis {
+                windows: Windows::of_headers(headers.first()?, headers.get(VORBIS_SETUP_AT)?)?,
+                previous: None,
+            }),
+        }
+    }
+
+    fn samples_finished_by(&mut self, opening: &[u8]) -> u64 {
+        match self {
+            Self::Opus => opus::samples_in_a_packet(opening).unwrap_or_default(),
+
+            Self::Vorbis { windows, previous } => {
+                let Some(block) = windows.block_of(opening) else {
+                    return 0;
+                };
+
+                previous
+                    .replace(block)
+                    .map_or(0, |before| Windows::samples_between(Some(before), block))
+            }
+        }
+    }
+}
+
+fn granules_before_the_audio<S: Read + Seek + ?Sized>(
+    source: &mut S,
+    head: u64,
+    codec: Codec,
+) -> Option<u64> {
+    source.seek(SeekFrom::Start(head)).ok()?;
+
+    let headers = headers(codec, source)?;
+    let mut measuring = Measuring::of(codec, &headers.packets)?;
+    let mut page = Vec::new();
+    let mut opening = Vec::with_capacity(PACKET_OPENING_BYTES);
+    let mut finished = 0_u64;
+
+    for _ in 0..MOST_PAGES {
+        page.clear();
+
+        if !page_read(source, &mut page).ok()? {
+            return None;
+        }
+
+        let fixed: &[u8; FIXED_HEADER_BYTES] = page.first_chunk()?;
+        let found = PageHead::read(fixed)?;
+
+        if found.begins_a_stream() {
+            return None;
+        }
+
+        if found.serial != headers.serial {
+            continue;
+        }
+
+        let (lacing, mut body) = page
+            .get(FIXED_HEADER_BYTES..)?
+            .split_at_checked(usize::from(fixed[SEGMENT_COUNT_AT]))?;
+
+        for lace in lacing {
+            let (segment, after) = body.split_at_checked(usize::from(*lace))?;
+            let wanted = PACKET_OPENING_BYTES
+                .saturating_sub(opening.len())
+                .min(segment.len());
+
+            body = after;
+            opening.extend_from_slice(&segment[..wanted]);
+
+            if usize::from(*lace) < LACING_FULL {
+                finished = finished.saturating_add(measuring.samples_finished_by(&opening));
+                opening.clear();
+            }
+        }
+
+        if found.granule != NO_GRANULE {
+            return Some(found.granule.saturating_sub(finished));
+        }
+    }
+    None
 }
 
 pub(crate) fn chain<S: Read + Seek + ?Sized>(source: &mut S) -> Option<Chain> {
@@ -422,7 +528,7 @@ pub(crate) fn chain<S: Read + Seek + ?Sized>(source: &mut S) -> Option<Chain> {
         return None;
     }
 
-    let mut links = Vec::new();
+    let mut walked = Vec::new();
     let mut walking: Option<Walking> = None;
     let mut at = origin;
 
@@ -433,11 +539,10 @@ pub(crate) fn chain<S: Read + Seek + ?Sized>(source: &mut S) -> Option<Chain> {
 
         if page.begins_a_stream() {
             if walking.is_none_or(|link| link.past_its_heads) {
-                if let Some(finished) = walking.take() {
-                    links.push(finished.link()?);
-                }
-
-                walking = Some(Walking::default());
+                walked.extend(walking.replace(Walking {
+                    head: at,
+                    ..Walking::default()
+                }));
             }
 
             let mut identification = [0_u8; IDENTIFICATION_READ];
@@ -466,7 +571,12 @@ pub(crate) fn chain<S: Read + Seek + ?Sized>(source: &mut S) -> Option<Chain> {
         at = at.saturating_add(page.length());
     }
 
-    links.push(walking?.link()?);
+    walked.push(walking?);
+
+    let links = walked
+        .into_iter()
+        .map(|link| link.link(source))
+        .collect::<Option<Vec<_>>>()?;
 
     (links.len() > 1).then_some(Chain { links })
 }
@@ -1115,6 +1225,38 @@ mod tests {
         let stream = page(FIRST_OF_STREAM, 0, 1, 0, &lacing, &shared);
 
         assert!(headers(Codec::Opus, &mut Cursor::new(&stream)).is_none());
+    }
+
+    #[test]
+    fn a_links_granules_start_where_its_first_audio_page_ends_less_what_it_finishes() {
+        const WHOLE_CELT_FRAME: u8 = 0xFC;
+        const HEADS: u64 = 2;
+
+        let head = head_with(40);
+        let silent = head.len() as u64;
+        let mut chained = head.clone();
+
+        chained.extend_from_slice(&head);
+        chained.extend_from_slice(&page(
+            0,
+            984,
+            0xABCD,
+            HEADS as u32,
+            &[2],
+            &[WHOLE_CELT_FRAME, 0],
+        ));
+
+        let mut source = Cursor::new(chained);
+
+        assert_eq!(
+            granules_before_the_audio(&mut source, silent, Codec::Opus),
+            Some(24)
+        );
+        assert_eq!(
+            granules_before_the_audio(&mut source, 0, Codec::Opus),
+            None,
+            "a link with no audio of its own was measured by the next one"
+        );
     }
 
     #[test]

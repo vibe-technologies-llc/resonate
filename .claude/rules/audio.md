@@ -140,9 +140,14 @@ ring an `Output` holds), `arms.rs` and `splicing.rs`. A method another file call
 - **A chained Ogg is walked at open and seeks across its links.** `ogg::chain` reads the last page in
   the file (8 KiB of tail, else 64 KiB) and walks the pages only where its serial is not the
   first's: each run of beginning-of-stream pages starts a link, whose Vorbis or Opus identification
-  names its rate and whose last granule (less Opus's pre-skip) its length (`Prescan::chain`). The
-  chain's length on the opening clock replaces the first link's as `duration` and as the end of
-  `playable`, so the decoder no longer stops at the first link. **Links
+  names its rate (`Prescan::chain`). **A link's length is its last granule less where its granules
+  start and less Opus's pre-skip**, so a link stamped from above zero is no longer than it plays and
+  the next one begins where it ends. The start is the first audio page's granule less what its packets
+  finish (`granules_before_the_audio`: every Opus packet by its TOC byte, every Vorbis packet after
+  the first by its mode's block and the one before, read no further than the link's own pages). A
+  link whose audio is all on one page cannot tell a start offset from untrimmed padding, and reads as
+  the reader decodes it. The chain's length on the opening clock replaces the first link's as
+  `duration` and as the end of `playable`, so the decoder no longer stops at the first link. **Links
   after the first trim their own priming and padding**: the padding as symphonia's packet trims name
   it (`Trims`), the priming as the track's delay (`Coded::priming_within`), since the reader names an
   Opus link's pre-skip as that delay and puts no leading trim on a packet
