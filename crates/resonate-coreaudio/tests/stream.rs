@@ -15,8 +15,8 @@ use std::{
 use parking_lot::Mutex;
 use resonate_apple::{Component, Device, Direction, Format, Hear, Shape, Unit, Word};
 use resonate_audio::{
-    AudioSource, Backend, LatencyRequest, MediaRole, Moment, SinkInfo, SinkStream, Stamp,
-    StreamEvent, StreamRequest, StreamState,
+    AudioSource, Backend, LatencyRequest, MediaRole, Moment, SinkInfo, SinkStream, SongShown,
+    Stamp, StreamEvent, StreamRequest, StreamState,
 };
 use resonate_core::{ChannelLayout, Frames, SampleFormat, SampleRate, StreamSpec};
 use resonate_coreaudio::CoreAudio;
@@ -82,6 +82,7 @@ fn request(sink: &SinkInfo, spec: StreamSpec) -> StreamRequest {
         latency: LatencyRequest::Auto,
         role: MediaRole::Music,
         media_name: String::new(),
+        shown: SongShown::default(),
         force_graph_rate: false,
         no_convert: true,
         realtime: true,

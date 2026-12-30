@@ -17,7 +17,7 @@ use resonate_audio::{
     StreamCommand, StreamEvent, StreamRequest, StreamState, Words,
 };
 use resonate_core::{Frames, SampleFormat};
-use resonate_upnp::{Feed, PositionRead, Server, Token};
+use resonate_upnp::{COVER_WAITED_FOR, Feed, OfferedCover, PositionRead, Server, Token};
 
 use crate::{
     Asked, Device, Error, Result, device,
@@ -35,7 +35,7 @@ const LOADED_WITHIN: Duration = Duration::from_secs(20);
 
 const MUSIC_TRACK: u32 = 3;
 
-pub(crate) const TITLE_BYTES_AT_MOST: usize = 1024;
+pub(crate) const TEXT_BYTES_AT_MOST: usize = 1024;
 
 const NO_FAULT_CODE: i32 = -1;
 
@@ -118,6 +118,7 @@ struct Offer {
     server: Arc<Server>,
     token: Token,
     feed: Arc<Feed>,
+    cover: Option<OfferedCover>,
     hold: Hold,
 }
 
@@ -125,6 +126,11 @@ impl Offer {
     fn withdrawn<T>(&self, stopping: impl FnOnce() -> T) -> Option<T> {
         self.feed.close();
         self.server.withdraw(self.token);
+
+        if let Some(cover) = &self.cover {
+            self.server.withdraw(cover.token());
+        }
+
         self.hold.let_go(stopping)
     }
 }
@@ -197,6 +203,12 @@ pub(crate) fn open(
 
     let _ = announce.send(StreamEvent::FormatChanged { spec, words });
 
+    let cover = request
+        .shown
+        .cover
+        .clone()
+        .map(|cover| server.offer_cover(cover));
+
     let watched = Watch {
         device,
         link,
@@ -204,12 +216,15 @@ pub(crate) fn open(
             server: Arc::clone(server),
             token,
             feed,
+            cover,
             hold,
         },
         offered: Offered {
             address,
             kind: carriage.kind_of(spec),
             title: request.media_name.clone(),
+            artist: request.shown.artist.clone(),
+            album: request.shown.album.clone(),
         },
         announce,
     };
@@ -236,6 +251,8 @@ pub(crate) struct Offered {
     pub(crate) address: String,
     pub(crate) kind: String,
     pub(crate) title: String,
+    pub(crate) artist: Option<String>,
+    pub(crate) album: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -459,18 +476,37 @@ impl Watch {
         }
 
         let session = device::launched(&self.link)?;
+        let image = self.cover_address();
 
         if !self.offer.hold.is_mine() {
             return Ok(false);
         }
 
-        let entry = loaded(&self.link, &session.transport, &self.offered)?;
+        let entry = loaded(
+            &self.link,
+            &session.transport,
+            &self.offered,
+            image.as_deref(),
+        )?;
 
         *played = Some(Played {
             transport: session.transport,
             session: entry.session,
         });
         Ok(true)
+    }
+
+    fn cover_address(&self) -> Option<String> {
+        let cover = self.offer.cover.as_ref()?;
+        let extension = cover.extension_within(COVER_WAITED_FOR)?;
+
+        self.offer
+            .server
+            .address_toward(self.device.at(), cover.token(), extension)
+            .inspect_err(|error| {
+                tracing::debug!(%error, receiver = %self.device.id(), "a Cast receiver is told of no cover");
+            })
+            .ok()
     }
 
     fn media(&self, played: &Played, asked: Asked) -> Result<Json> {
@@ -569,7 +605,36 @@ impl Watch {
     }
 }
 
-pub(crate) fn loaded(link: &Link, transport: &str, offered: &Offered) -> Result<Entry> {
+fn metadata(offered: &Offered, image: Option<&str>) -> Json {
+    let text = |text: &str| Json::text_within(text, TEXT_BYTES_AT_MOST);
+    let mut metadata = Json::object([
+        ("metadataType", MUSIC_TRACK.into()),
+        ("title", text(&offered.title)),
+    ]);
+
+    if let Some(artist) = &offered.artist {
+        metadata = metadata.with("artist", text(artist));
+    }
+
+    if let Some(album) = &offered.album {
+        metadata = metadata.with("albumName", text(album));
+    }
+
+    if let Some(image) = image {
+        let image = Json::object([("url", Json::text(image))]);
+
+        metadata = metadata.with("images", Json::List(vec![image]));
+    }
+
+    metadata
+}
+
+pub(crate) fn loaded(
+    link: &Link,
+    transport: &str,
+    offered: &Offered,
+    image: Option<&str>,
+) -> Result<Entry> {
     link.tell(
         Namespace::Connection,
         transport,
@@ -590,16 +655,7 @@ pub(crate) fn loaded(link: &Link, transport: &str, offered: &Offered) -> Result<
                     ("contentId", Json::text(offered.address.as_str())),
                     ("contentType", Json::text(offered.kind.as_str())),
                     ("streamType", Json::text("LIVE")),
-                    (
-                        "metadata",
-                        Json::object([
-                            ("metadataType", MUSIC_TRACK.into()),
-                            (
-                                "title",
-                                Json::text_within(&offered.title, TITLE_BYTES_AT_MOST),
-                            ),
-                        ]),
-                    ),
+                    ("metadata", metadata(offered, image)),
                 ]),
             ),
             ("autoplay", true.into()),
@@ -708,6 +764,7 @@ mod tests {
             server: Arc::clone(&server),
             token: server.offer(Arc::clone(&feed)),
             feed: Arc::clone(&feed),
+            cover: None,
             hold: lanes.taken(receiver()),
         };
 

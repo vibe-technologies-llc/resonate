@@ -9,7 +9,9 @@ use std::{
 use crossbeam_channel::Receiver;
 use resonate_core::{Frames, Ratio, SampleRate, StreamSpec};
 
-use crate::{AudioSource, DeviceTime, Error, Moment, Operation, Result, SinkId, Stamp, Words};
+use crate::{
+    AudioSource, DeviceTime, Error, Moment, Operation, Result, SinkId, SongShown, Stamp, Words,
+};
 
 #[derive(Clone, Copy, Debug, Hash, PartialEq, Eq)]
 pub struct GraphTime {
@@ -118,6 +120,7 @@ pub struct StreamRequest {
     pub latency: LatencyRequest,
     pub role: MediaRole,
     pub media_name: String,
+    pub shown: SongShown,
     pub force_graph_rate: bool,
     pub no_convert: bool,
     pub realtime: bool,

@@ -13,7 +13,7 @@ use std::{
 use resonate_core::{ChannelLayout, ChannelPosition, Places, SampleFormat, SampleRate, StreamSpec};
 use resonate_pipewire::{
     AudioSource, LatencyRequest, MediaRole, PipeWire, Reshaped, SinkChange, SinkInfo, SinkStream,
-    StreamEvent, StreamRequest, StreamState, StreamVolume, Unreshapable, Words,
+    SongShown, StreamEvent, StreamRequest, StreamState, StreamVolume, Unreshapable, Words,
 };
 
 const REQUIRED_BY: &str = "RESONATE_PIPEWIRE_HOSTED_TESTS";
@@ -261,6 +261,7 @@ fn request(sink: &SinkInfo, spec: StreamSpec) -> StreamRequest {
         latency: LatencyRequest::Auto,
         role: MediaRole::Music,
         media_name: "resonate formats test".to_owned(),
+        shown: SongShown::default(),
         force_graph_rate: false,
         no_convert: true,
         realtime: false,

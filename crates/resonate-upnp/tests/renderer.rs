@@ -16,9 +16,10 @@ use std::{
 use crossbeam_channel::{Receiver, Sender, unbounded};
 use parking_lot::Mutex;
 use resonate_audio::{
-    AudioSource, Backend, Error as SinkError, HardwareVolume, LatencyRequest, Learnt, MediaRole,
-    Opener, Operation, Plays, SinkChange, SinkId, SinkInfo, SinkResult, SinkStream, StreamEvent,
-    StreamRequest, StreamState, Surveyor, Trial, TrialVerdict, Unplayed,
+    AudioSource, Backend, Cover, CoverImage, CoverKind, Error as SinkError, HardwareVolume,
+    LatencyRequest, Learnt, MediaRole, Opener, Operation, Plays, SinkChange, SinkId, SinkInfo,
+    SinkResult, SinkStream, SongShown, StreamEvent, StreamRequest, StreamState, Surveyor, Trial,
+    TrialVerdict, Unplayed,
 };
 use resonate_codec::{DecodeStatus, Decoder, Sources};
 use resonate_core::{
@@ -909,6 +910,7 @@ fn a_stream_on_a_renderer_is_offered_by_address_played_paused_drained_and_stoppe
                 latency: LatencyRequest::Auto,
                 role: MediaRole::Music,
                 media_name: "Songs & <Sounds>".to_owned(),
+                shown: SongShown::default(),
                 force_graph_rate: false,
                 no_convert: true,
                 realtime: true,
@@ -970,6 +972,11 @@ fn a_stream_on_a_renderer_is_offered_by_address_played_paused_drained_and_stoppe
 
     assert!(set.contains("protocolInfo=&quot;http-get:*:audio/wav:*&quot;"));
     assert!(set.contains("Songs &amp;amp; &amp;lt;Sounds&amp;gt;"));
+
+    for untold in ["upnp:artist", "dc:creator", "upnp:album", "albumArtURI"] {
+        assert!(!set.contains(untold), "an untagged song named {untold}");
+    }
+
     assert!(
         heard
             .body_of("SetVolume")
@@ -985,6 +992,108 @@ fn a_stream_on_a_renderer_is_offered_by_address_played_paused_drained_and_stoppe
         &heard.fetched[WAVE_HEADER_BYTES..WAVE_HEADER_BYTES + half_a_second],
         counted(half_a_second).as_slice()
     );
+}
+
+fn answered_at(address: &str) -> (String, Vec<u8>) {
+    let rest = address.strip_prefix("http://").expect("an http address");
+    let (host, path) = rest.split_at(rest.find('/').expect("a path"));
+    let mut stream = TcpStream::connect(host).expect("the address is served");
+
+    stream
+        .set_read_timeout(Some(WAITED_AT_MOST))
+        .expect("a read timeout");
+    stream
+        .write_all(format!("GET {path} HTTP/1.1\r\nHost: {host}\r\n\r\n").as_bytes())
+        .expect("it is asked");
+
+    let mut held = Vec::new();
+
+    stream.read_to_end(&mut held).expect("it answers");
+
+    let head_ends = held
+        .windows(4)
+        .position(|four| four == b"\r\n\r\n")
+        .expect("a head");
+
+    (
+        String::from_utf8_lossy(&held[..head_ends]).into_owned(),
+        held[head_ends + 4..].to_vec(),
+    )
+}
+
+#[test]
+fn a_renderer_is_told_the_artist_album_and_cover_and_the_cover_is_served_until_the_stream_closes() {
+    const PICTURE: &[u8] = b"\xff\xd8\xffthe picture on the sleeve";
+
+    let fake = Fake::start();
+    let network =
+        Arc::new(Network::start(fake.searching(), FirstSearch::Awaited).expect("searches"));
+    let sink = the_renderer(&network);
+    let backend = Beside::over(Box::new(NoGraph::new()), Arc::<Network>::clone(&network));
+
+    let stream = backend
+        .opener()
+        .open(
+            &StreamRequest {
+                target: Some(sink.id),
+                spec: stereo_sixteen(),
+                latency: LatencyRequest::Auto,
+                role: MediaRole::Music,
+                media_name: "Lantern".to_owned(),
+                shown: SongShown {
+                    artist: Some("Wren & <Co>\u{1}".to_owned()),
+                    album: Some("Harbour".repeat(1_000)),
+                    cover: Some(Cover::read_by(|| {
+                        Some(CoverImage {
+                            kind: CoverKind::Jpeg,
+                            bytes: PICTURE.to_vec(),
+                        })
+                    })),
+                },
+                force_graph_rate: false,
+                no_convert: true,
+                realtime: true,
+            },
+            Box::new(Counting {
+                next: 0,
+                left: RATE as usize / 10 * STRIDE,
+            }),
+        )
+        .expect("the renderer takes the stream");
+
+    let set = fake
+        .heard
+        .lock()
+        .body_of("SetAVTransportURI")
+        .expect("set")
+        .to_owned();
+    let address = set
+        .split_once("albumArtURI&gt;")
+        .and_then(|(_, after)| after.split_once("&lt;/upnp:albumArtURI"))
+        .map(|(address, _)| address.to_owned())
+        .expect("a picture's address");
+    let (head, body) = answered_at(&address);
+
+    assert!(set.contains("&lt;upnp:artist&gt;Wren &amp;amp; &amp;lt;Co&amp;gt;&lt;/upnp:artist"));
+    assert!(set.contains("&lt;dc:creator&gt;Wren"));
+    assert_eq!(set.matches("Harbour").count(), 1024 / "Harbour".len());
+    assert!(address.ends_with(".jpg"), "{address}");
+    assert!(head.starts_with("HTTP/1.1 200 OK"), "{head}");
+    assert!(head.contains("Content-Type: image/jpeg"), "{head}");
+    assert_eq!(body, PICTURE);
+
+    stream.close().expect("closes");
+
+    let since = Instant::now();
+
+    while !answered_at(&address).0.starts_with("HTTP/1.1 404") {
+        assert!(
+            since.elapsed() < WAITED_AT_MOST,
+            "the cover was still served once the stream had closed"
+        );
+
+        thread::sleep(LOOKS_EVERY);
+    }
 }
 
 struct Tree {
@@ -1584,6 +1693,7 @@ fn pattern_stream(
             latency: LatencyRequest::Auto,
             role: MediaRole::Music,
             media_name: "Pattern".to_owned(),
+            shown: SongShown::default(),
             force_graph_rate: false,
             no_convert: true,
             realtime: true,
@@ -2934,6 +3044,7 @@ fn long_stream(backend: &Beside, sink: &SinkInfo) -> SinkResult<SinkStream> {
             latency: LatencyRequest::Auto,
             role: MediaRole::Music,
             media_name: "Faulty".to_owned(),
+            shown: SongShown::default(),
             force_graph_rate: false,
             no_convert: true,
             realtime: true,

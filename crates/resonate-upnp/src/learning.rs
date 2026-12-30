@@ -9,6 +9,7 @@ use resonate_core::{Frames, StreamSpec};
 
 use crate::{
     Action, Asked, Carriage, Error, Feed, Renderer, Result, carriage,
+    renderer::Metadata,
     serve::{Server, Token},
     stream::{Hold, Holders},
     words,
@@ -147,11 +148,16 @@ impl Tried<'_> {
         let address = self
             .server
             .address_toward(reached, token, self.carriage.extension())?;
-        let title = words::network::a_format_tried();
+        let told = Metadata {
+            title: words::network::a_format_tried(),
+            artist: None,
+            album: None,
+            cover: None,
+        };
 
         let offered = self.steer(|| {
             self.renderer
-                .set_uri(&self.carriage, &address, title, self.spec)
+                .set_uri(&self.carriage, &address, &told, self.spec)
         })?;
 
         if let Some(refused) = refusal(offered)? {

@@ -18,7 +18,7 @@ pub(crate) type Streamed = (u64, SinkResult<(SinkStream, Came)>);
 
 pub(crate) struct Asked {
     pub(crate) made: u64,
-    pub(crate) request: StreamRequest,
+    pub(crate) request: Box<StreamRequest>,
     pub(crate) source: Box<dyn AudioSource>,
     pub(crate) kept: Option<Box<SinkStream>>,
 }
@@ -204,7 +204,9 @@ mod tests {
 
     use crossbeam_channel::unbounded;
     use parking_lot::Mutex;
-    use resonate_audio::{LatencyRequest, MediaRole, StreamClock, StreamCommand, Unreshapable};
+    use resonate_audio::{
+        LatencyRequest, MediaRole, SongShown, StreamClock, StreamCommand, Unreshapable,
+    };
     use resonate_core::{ChannelLayout, Frames, SampleFormat, SampleRate, StreamSpec};
 
     use super::*;
@@ -243,6 +245,7 @@ mod tests {
             latency: LatencyRequest::Auto,
             role: MediaRole::Music,
             media_name: "a test".to_owned(),
+            shown: SongShown::default(),
             force_graph_rate: false,
             no_convert: false,
             realtime: false,
@@ -267,7 +270,7 @@ mod tests {
     fn asked(kept: Option<SinkStream>) -> Asked {
         Asked {
             made: 7,
-            request: request(),
+            request: Box::new(request()),
             source: Box::new(Silent),
             kept: kept.map(Box::new),
         }

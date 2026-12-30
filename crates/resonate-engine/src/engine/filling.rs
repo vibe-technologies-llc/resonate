@@ -336,7 +336,7 @@ impl Engine {
             return;
         }
 
-        let request = StreamRequest {
+        let request = Box::new(StreamRequest {
             target: Some(output.sink),
             spec: output.plan.stream,
             latency: LatencyRequest::Auto,
@@ -346,10 +346,15 @@ impl Engine {
                 .as_ref()
                 .and_then(|track| track.info.tags.title.clone())
                 .unwrap_or_else(|| self.config.app_name.clone()),
+            shown: self
+                .track
+                .as_mut()
+                .map(|track| track.shown(&self.sources))
+                .unwrap_or_default(),
             force_graph_rate: self.config.force_graph_rate,
             no_convert: output.plan.mode != OutputMode::Converted,
             realtime: true,
-        };
+        });
         let made = output.made;
 
         let Some(consumer) = self

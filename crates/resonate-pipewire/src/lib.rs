@@ -9,8 +9,8 @@ mod props;
 pub use resonate_audio::{
     AudioSource, CardProfile, GraphTime, HardwareVolume, LatencyRequest, MediaRole, Moment,
     NodeName, Plugged, ProfileIndex, Reshaped, SinkChange, SinkFormats, SinkId, SinkInfo, SinkPort,
-    SinkStream, Stamp, StreamClock, StreamCommand, StreamEvent, StreamRequest, StreamState,
-    StreamVolume, Unreshapable, Words,
+    SinkStream, SongShown, Stamp, StreamClock, StreamCommand, StreamEvent, StreamRequest,
+    StreamState, StreamVolume, Unreshapable, Words,
 };
 
 pub use crate::{

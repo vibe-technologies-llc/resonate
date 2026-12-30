@@ -16,9 +16,10 @@ use crossbeam_channel::{Receiver, Sender, unbounded};
 use mdns_sd::{ServiceDaemon, ServiceEvent, ServiceInfo};
 use parking_lot::Mutex;
 use resonate_audio::{
-    AudioSource, Backend, Error as SinkError, HardwareVolume, LatencyRequest, Learnt, MediaRole,
-    Opener, Plays, SinkChange, SinkId, SinkInfo, SinkResult, SinkStream, StreamEvent,
-    StreamRequest, Surveyor, Trial, TrialVerdict, Unplayed, sink_id_of,
+    AudioSource, Backend, COVER_BYTES_AT_MOST, Cover, CoverImage, CoverKind, Error as SinkError,
+    HardwareVolume, LatencyRequest, Learnt, MediaRole, Opener, Plays, SinkChange, SinkId, SinkInfo,
+    SinkResult, SinkStream, SongShown, StreamEvent, StreamRequest, Surveyor, Trial, TrialVerdict,
+    Unplayed, sink_id_of,
 };
 use resonate_cast::{CAST_SERVICE, CastId, Casting, Finding, Found, Given, Searching};
 use resonate_codec::{DecodeStatus, Decoder, Sources};
@@ -796,6 +797,50 @@ fn wave_file(pcm: &[u8]) -> Vec<u8> {
     file
 }
 
+fn id3_frame(id: &[u8; 4], body: &[u8]) -> Vec<u8> {
+    let size = u32::try_from(body.len()).expect("a frame's length");
+
+    [id.as_slice(), &size.to_be_bytes(), &[0, 0], body].concat()
+}
+
+fn id3_text(id: &[u8; 4], text: &str) -> Vec<u8> {
+    id3_frame(id, &[&[0], text.as_bytes()].concat())
+}
+
+fn tagged_wave_file(pcm: &[u8], title: &str, artist: &str, album: &str) -> Vec<u8> {
+    let picture = [b"\0image/png\0\x03\0".as_slice(), PICTURE].concat();
+    let frames = [
+        id3_text(b"TIT2", title),
+        id3_text(b"TPE1", artist),
+        id3_text(b"TALB", album),
+        id3_frame(b"APIC", &picture),
+    ]
+    .concat();
+    let size = u32::try_from(frames.len()).expect("a tag's length");
+    let synchsafe = [21, 14, 7, 0].map(|shift| (size >> shift) as u8 & 0x7f);
+
+    let tag = [b"ID3\x03\0\0".as_slice(), &synchsafe, &frames].concat();
+
+    let mut file = wave_file(pcm);
+
+    file.extend_from_slice(b"id3 ");
+    file.extend_from_slice(
+        &u32::try_from(tag.len())
+            .expect("a chunk's length")
+            .to_le_bytes(),
+    );
+    file.extend_from_slice(&tag);
+
+    if tag.len() % 2 == 1 {
+        file.push(0);
+    }
+
+    let riff = u32::try_from(file.len() - 8).expect("a file's length");
+
+    file[4..8].copy_from_slice(&riff.to_le_bytes());
+    file
+}
+
 fn music(frames: usize) -> Vec<u8> {
     let mut pcm = Vec::with_capacity(frames * STRIDE);
 
@@ -910,6 +955,7 @@ fn request(sink: &SinkInfo, spec: StreamSpec) -> StreamRequest {
         latency: LatencyRequest::Auto,
         role: MediaRole::Music,
         media_name: "Songs \"&\" <Sounds>".to_owned(),
+        shown: SongShown::default(),
         force_graph_rate: false,
         no_convert: true,
         realtime: true,
@@ -931,6 +977,7 @@ fn windows_outputs_reach_the_local_graph_beside_network_renderers() {
             latency: LatencyRequest::Auto,
             role: MediaRole::Music,
             media_name: String::new(),
+            shown: SongShown::default(),
             force_graph_rate: false,
             no_convert: true,
             realtime: true,
@@ -1090,6 +1137,195 @@ fn a_stream_to_a_receiver_launches_it_loads_flac_by_address_and_is_paused_draine
     assert_eq!(decoded(&tree, &heard.fetched), pcm);
 }
 
+struct Answered {
+    status: String,
+    head: String,
+    body: Vec<u8>,
+}
+
+fn asked_of(method: &str, address: &str) -> Answered {
+    let rest = address.strip_prefix("http://").expect("an http address");
+    let (host, path) = rest.split_at(rest.find('/').expect("a path"));
+    let mut stream = TcpStream::connect(host).expect("the address is served");
+
+    stream
+        .set_read_timeout(Some(WAITED_AT_MOST))
+        .expect("a read timeout");
+    stream
+        .write_all(format!("{method} {path} HTTP/1.1\r\nHost: {host}\r\n\r\n").as_bytes())
+        .expect("it is asked");
+
+    let mut held = Vec::new();
+
+    stream.read_to_end(&mut held).expect("it answers");
+
+    let head_ends = held
+        .windows(4)
+        .position(|four| four == b"\r\n\r\n")
+        .expect("a head");
+    let head = String::from_utf8_lossy(&held[..head_ends]).into_owned();
+
+    Answered {
+        status: head.lines().next().unwrap_or_default().to_owned(),
+        head,
+        body: held[head_ends + 4..].to_vec(),
+    }
+}
+
+const PICTURE: &[u8] = b"\x89PNG\r\n\x1a\nthe picture on the sleeve";
+
+fn a_cover() -> Cover {
+    Cover::read_by(|| {
+        Some(CoverImage {
+            kind: CoverKind::Png,
+            bytes: PICTURE.to_vec(),
+        })
+    })
+}
+
+fn metadata_loaded_for(shown: SongShown) -> (Value, Fake, Arc<Casting>, SinkStream) {
+    let fake = Fake::start();
+    let casting =
+        Arc::new(Casting::start(fake.searching(), FirstSearch::Awaited).expect("reaches"));
+    let sink = the_receiver(&casting);
+    let backend = Beside::over(Box::new(NoGraph::new()), Arc::<Casting>::clone(&casting));
+
+    let stream = backend
+        .opener()
+        .open(
+            &StreamRequest {
+                shown,
+                ..request(&sink, stereo_sixteen())
+            },
+            Box::new(Poured {
+                pcm: music(RATE as usize / 10),
+                at: 0,
+            }),
+        )
+        .expect("the receiver takes the stream");
+
+    stream.set_active(true).expect("plays");
+    fake.until("the stream to be loaded", |heard| heard.count("LOAD") == 1);
+
+    let metadata = fake.heard.lock().said("LOAD").expect("a load")["media"]["metadata"].clone();
+
+    (metadata, fake, casting, stream)
+}
+
+#[test]
+fn a_song_is_loaded_with_its_artist_album_and_cover_which_is_served_until_the_stream_closes() {
+    let (metadata, fake, _casting, stream) = metadata_loaded_for(SongShown {
+        artist: Some("The \"Band\"".to_owned()),
+        album: Some("Side <A>".to_owned()),
+        cover: Some(a_cover()),
+    });
+    let address = metadata["images"][0]["url"]
+        .as_str()
+        .expect("a picture's address")
+        .to_owned();
+
+    assert_eq!(metadata["metadataType"], 3);
+    assert_eq!(metadata["title"], "Songs \"&\" <Sounds>");
+    assert_eq!(metadata["artist"], "The \"Band\"");
+    assert_eq!(metadata["albumName"], "Side <A>");
+    assert_eq!(metadata["images"].as_array().map(Vec::len), Some(1));
+    assert!(address.starts_with("http://127.0.0.1:"), "{address}");
+    assert!(address.ends_with(".png"), "{address}");
+
+    let fetched = asked_of("GET", &address);
+    let headed = asked_of("HEAD", &address);
+
+    assert_eq!(fetched.status, "HTTP/1.1 200 OK");
+    assert!(
+        fetched.head.contains("Content-Type: image/png"),
+        "{}",
+        fetched.head
+    );
+    assert_eq!(fetched.body, PICTURE);
+    assert_eq!(headed.status, "HTTP/1.1 200 OK");
+    assert!(
+        headed
+            .head
+            .contains(&format!("Content-Length: {}", PICTURE.len())),
+        "{}",
+        headed.head
+    );
+    assert!(headed.body.is_empty());
+
+    stream.close().expect("closes");
+    fake.until("the receiver to be stopped", |heard| {
+        heard.count("STOP") == 1
+    });
+
+    assert_eq!(asked_of("GET", &address).status, "HTTP/1.1 404 Not Found");
+}
+
+#[test]
+fn an_untagged_song_is_loaded_with_its_title_alone() {
+    let without_a_picture = [
+        None,
+        Some(Cover::read_by(|| None)),
+        Some(Cover::read_by(|| {
+            Some(CoverImage {
+                kind: CoverKind::Jpeg,
+                bytes: vec![0; COVER_BYTES_AT_MOST + 1],
+            })
+        })),
+    ];
+
+    for cover in without_a_picture {
+        let (metadata, _fake, _casting, _stream) = metadata_loaded_for(SongShown {
+            artist: None,
+            album: None,
+            cover,
+        });
+
+        assert_eq!(
+            metadata,
+            json!({"metadataType": 3, "title": "Songs \"&\" <Sounds>"})
+        );
+    }
+}
+
+#[test]
+fn a_song_played_through_the_engine_is_loaded_with_the_tags_and_the_cover_its_file_carries() {
+    let fake = Fake::start();
+    let casting =
+        Arc::new(Casting::start(fake.searching(), FirstSearch::Awaited).expect("reaches"));
+    let _sink = the_receiver(&casting);
+    let tree = Tree::new();
+    let path = tree.write(
+        "tagged.wav",
+        &tagged_wave_file(&music(RATE as usize / 4), "Lantern", "Wren", "Harbour"),
+    );
+    let player = playing_on(&casting);
+
+    loaded(&player, &path);
+    fake.until("the stream to be loaded", |heard| heard.count("LOAD") == 1);
+
+    let metadata = fake.heard.lock().said("LOAD").expect("a load")["media"]["metadata"].clone();
+
+    assert_eq!(metadata["title"], "Lantern");
+    assert_eq!(metadata["artist"], "Wren");
+    assert_eq!(metadata["albumName"], "Harbour");
+
+    let fetched = asked_of(
+        "GET",
+        metadata["images"][0]["url"]
+            .as_str()
+            .expect("a picture's address"),
+    );
+
+    assert!(
+        fetched.head.contains("Content-Type: image/png"),
+        "{}",
+        fetched.head
+    );
+    assert_eq!(fetched.body, PICTURE);
+
+    finished(&player);
+}
+
 #[test]
 fn a_title_of_a_mebibyte_is_loaded_cut_on_a_letter() {
     let fake = Fake::start();
@@ -1104,6 +1340,11 @@ fn a_title_of_a_mebibyte_is_loaded_cut_on_a_letter() {
         .open(
             &StreamRequest {
                 media_name: title.clone(),
+                shown: SongShown {
+                    artist: Some(title.clone()),
+                    album: Some(title.clone()),
+                    cover: None,
+                },
                 ..request(&sink, stereo_sixteen())
             },
             Box::new(Poured {
@@ -1117,12 +1358,13 @@ fn a_title_of_a_mebibyte_is_loaded_cut_on_a_letter() {
     fake.until("the stream to be loaded", |heard| heard.count("LOAD") == 1);
 
     let heard = fake.heard.lock();
-    let loaded = heard.said("LOAD").expect("a load")["media"]["metadata"]["title"]
-        .as_str()
-        .expect("a title");
+    let metadata = &heard.said("LOAD").expect("a load")["media"]["metadata"];
 
     assert!(title.len() >= 1 << 20);
-    assert_eq!(loaded, "\"\u{e9}".repeat(256));
+
+    for named in ["title", "artist", "albumName"] {
+        assert_eq!(metadata[named], "\"\u{e9}".repeat(256), "{named}");
+    }
 }
 
 #[test]

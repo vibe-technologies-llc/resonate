@@ -23,7 +23,7 @@ use crate::{
     directory::{self, Answered, Asking, Service},
     door::{BUSY, Door, Doorway, Judged, Limits},
     events::{self, Kept, Subscribers, Subscribing, Telling},
-    http::{self, HEADERS_AT_MOST, SERVED_AS},
+    http::{self, Before, HEADERS_AT_MOST, SERVED_AS, said},
     naming, neighbours, presented,
     serve::NOT_HERE,
     ssdp::SSDP,
@@ -300,44 +300,6 @@ impl<C> Shared<C> {
 
     fn answering<'a>(&self, stream: &'a TcpStream) -> Before<'a> {
         Before::from_now(stream, self.bounds.written_within)
-    }
-}
-
-struct Before<'a> {
-    stream: &'a TcpStream,
-    deadline: Instant,
-}
-
-impl<'a> Before<'a> {
-    fn from_now(stream: &'a TcpStream, within: Duration) -> Self {
-        Self {
-            stream,
-            deadline: Instant::now() + within,
-        }
-    }
-}
-
-impl Write for Before<'_> {
-    fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
-        let left = self.deadline.saturating_duration_since(Instant::now());
-
-        if left.is_zero() {
-            return Err(io::ErrorKind::TimedOut.into());
-        }
-
-        self.stream.set_write_timeout(Some(left))?;
-
-        let mut stream = self.stream;
-
-        stream.write(bytes).map_err(|error| match error.kind() {
-            io::ErrorKind::WouldBlock => io::ErrorKind::TimedOut.into(),
-            _ => error,
-        })
-    }
-
-    fn flush(&mut self) -> io::Result<()> {
-        let mut stream = self.stream;
-        stream.flush()
     }
 }
 
@@ -720,27 +682,6 @@ fn header_in(held: &[u8], name: &str) -> Option<String> {
         .find(|header| header.name.eq_ignore_ascii_case(name))
         .and_then(|header| std::str::from_utf8(header.value).ok())
         .map(|value| value.trim().to_owned())
-}
-
-fn said(
-    stream: &mut impl Write,
-    status: &str,
-    kind: &str,
-    body: &[u8],
-    head_only: bool,
-) -> io::Result<()> {
-    let head = format!(
-        "HTTP/1.1 {status}\r\nContent-Type: {kind}\r\nContent-Length: {}\r\nServer: \
-         {SERVED_AS}\r\nEXT:\r\nConnection: close\r\n\r\n",
-        body.len()
-    );
-
-    stream.write_all(head.as_bytes())?;
-
-    if head_only {
-        return Ok(());
-    }
-    stream.write_all(body)
 }
 
 fn subscribed<C: Catalog>(

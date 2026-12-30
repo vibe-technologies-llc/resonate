@@ -6,7 +6,7 @@ use resonate_core::{ChannelLayout, SampleFormat, SampleRate, StreamSpec};
 use resonate_dsp::Sweep;
 use resonate_listen::{Clip, Hearing, Listener, Listening};
 use resonate_pipewire::{
-    AudioSource, LatencyRequest, MediaRole, NodeName, PipeWire, SinkInfo, StreamRequest,
+    AudioSource, LatencyRequest, MediaRole, NodeName, PipeWire, SinkInfo, SongShown, StreamRequest,
 };
 
 const REQUIRED_BY: &str = "RESONATE_LISTEN_CAPTURE_TESTS";
@@ -128,6 +128,7 @@ fn what_the_desktop_plays_is_heard_through_its_monitor() {
                 latency: LatencyRequest::Auto,
                 role: MediaRole::Music,
                 media_name: "resonate listen test".to_owned(),
+                shown: SongShown::default(),
                 force_graph_rate: false,
                 no_convert: false,
                 realtime: true,

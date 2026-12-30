@@ -3,7 +3,7 @@ use std::sync::atomic::AtomicUsize;
 use std::{
     collections::BTreeMap,
     hash::{BuildHasher, RandomState},
-    io,
+    io::{self, Write},
     net::{self, IpAddr, SocketAddr, UdpSocket},
     sync::{
         Arc,
@@ -14,12 +14,14 @@ use std::{
 
 use mio::Waker;
 use parking_lot::Mutex;
+use resonate_audio::Cover;
 
 use crate::{
     Error, Result, ServeOp,
+    cover::OfferedCover,
     door::{Door, Doorway, Judged, Limits},
     feed::Feed,
-    http::HEADERS_AT_MOST,
+    http::{Before, HEADERS_AT_MOST, said},
 };
 
 const STREAMS_UNDER: &str = "/resonate/";
@@ -33,6 +35,8 @@ const HEADS_AT_MOST: usize = 32;
 const HEADS_A_PEER_HOLDS_AT_MOST: usize = HEADS_AT_MOST / 4;
 
 const TOKEN_DIGITS: usize = 16;
+
+const PICTURE_WRITTEN_WITHIN: Duration = Duration::from_secs(10);
 
 pub(crate) const NOT_HERE: &[u8] =
     b"HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n";
@@ -51,10 +55,16 @@ const SHIPPED: Limits = Limits {
 #[derive(Clone, Copy, Debug, Hash, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Token(u64);
 
+#[derive(Clone)]
+enum Served {
+    Feed(Arc<Feed>),
+    Cover(Cover),
+}
+
 pub struct Server {
     serving_on: IpAddr,
     port: u16,
-    feeds: Mutex<BTreeMap<Token, Arc<Feed>>>,
+    served: Mutex<BTreeMap<Token, Served>>,
     minted: AtomicU64,
     keys: RandomState,
     waker: Waker,
@@ -80,7 +90,7 @@ impl Server {
         let server = Arc::new(Self {
             serving_on,
             port: opened.port,
-            feeds: Mutex::new(BTreeMap::new()),
+            served: Mutex::new(BTreeMap::new()),
             minted: AtomicU64::new(0),
             keys: RandomState::new(),
             waker: opened.waker,
@@ -93,15 +103,25 @@ impl Server {
     }
 
     pub fn offer(&self, feed: Arc<Feed>) -> Token {
+        self.keep(Served::Feed(feed))
+    }
+
+    pub fn offer_cover(&self, cover: Cover) -> OfferedCover {
+        let token = self.keep(Served::Cover(cover.clone()));
+
+        OfferedCover::read_ahead(token, cover)
+    }
+
+    fn keep(&self, served: Served) -> Token {
         let count = self.minted.fetch_add(1, Ordering::Relaxed);
         let token = Token(self.keys.hash_one(count));
 
-        self.feeds.lock().insert(token, feed);
+        self.served.lock().insert(token, served);
         token
     }
 
     pub fn withdraw(&self, token: Token) {
-        self.feeds.lock().remove(&token);
+        self.served.lock().remove(&token);
     }
 
     pub fn address_toward(
@@ -117,9 +137,9 @@ impl Server {
         ))
     }
 
-    fn feed_at(&self, path: &str) -> Option<Arc<Feed>> {
+    fn served_at(&self, path: &str) -> Option<Served> {
         let token = token_in(path)?;
-        self.feeds.lock().get(&token).cloned()
+        self.served.lock().get(&token).cloned()
     }
 }
 
@@ -144,7 +164,7 @@ pub(crate) fn host_toward(serving_on: IpAddr, toward: SocketAddr) -> Result<Stri
 
 pub(crate) struct Fetch {
     head_only: bool,
-    feed: Arc<Feed>,
+    served: Served,
 }
 
 impl Door for Server {
@@ -160,20 +180,39 @@ impl Door for Server {
         match asked_in(held) {
             Asked::Unreadable => Judged::Unreadable,
             Asked::NotAllowed => Judged::Refused(NOT_ALLOWED),
-            Asked::Fetch { head_only, path } => match self.feed_at(path) {
-                Some(feed) => Judged::Taken(Fetch { head_only, feed }),
+            Asked::Fetch { head_only, path } => match self.served_at(path) {
+                Some(served) => Judged::Taken(Fetch { head_only, served }),
                 None => Judged::Refused(NOT_HERE),
             },
         }
     }
 
     fn answer(fetch: Fetch, mut stream: net::TcpStream, _: Vec<u8>) -> io::Result<()> {
-        fetch.feed.serve(&mut stream, fetch.head_only)
+        match fetch.served {
+            Served::Feed(feed) => feed.serve(&mut stream, fetch.head_only),
+            Served::Cover(cover) => pictured(&stream, &cover, fetch.head_only),
+        }
     }
 
     #[cfg(test)]
     fn polled(&self) {
         self.polls.fetch_add(1, Ordering::Relaxed);
+    }
+}
+
+fn pictured(stream: &net::TcpStream, cover: &Cover, head_only: bool) -> io::Result<()> {
+    let image = cover.image();
+    let mut answering = Before::from_now(stream, PICTURE_WRITTEN_WITHIN);
+
+    match image {
+        Some(image) => said(
+            &mut answering,
+            "200 OK",
+            image.kind.media_type(),
+            &image.bytes,
+            head_only,
+        ),
+        None => answering.write_all(NOT_HERE),
     }
 }
 

@@ -280,6 +280,15 @@ refused, a stream `Refused` or `Failed`, a sink left unlisted, a volume that nev
   carriage does not carry (`FormatRefused`), offers the `Feed`, sends `SetAVTransportURI` with a
   DIDL-Lite item naming the title and `protocolInfo`, and answers a `SinkStream` with a
   `FormatChanged` already told (S24 is `Words::Packed`: three bytes on the wire).
+- **The item says what the song is shown by** (`StreamRequest::shown`): `dc:creator` and
+  `upnp:artist`, `upnp:album` and `upnp:albumArtURI`, each only where there is one, each text cut on
+  a letter at `TOLD_BYTES_AT_MOST` (1 KiB) and rid of what XML cannot hold. The same `Server`
+  serves the cover under a token of its own (`offer_cover`, `200` with its media type and length,
+  `GET` and `HEAD`, the whole answer within `PICTURE_WRITTEN_WITHIN`, 10 s), withdrawn with the
+  stream's, and reads it once, off the engine thread, as a Cast receiver's is read (`cast.md` has
+  the formats, the size and the wait). As there, a song reached without a gap plays under the item
+  of the song the stream began with, only a new `SetAVTransportURI` changing it
+  (`a_renderer_is_told_the_artist_album_and_cover_and_the_cover_is_served_until_the_stream_closes`).
 - **A `Feed` is the ring's consumer behind an HTTP answer** (`resonate-upnp-feed`, one thread a
   fetch): a head with no length, then quanta of a hundredth of a second pulled through
   `fill_stamped` no faster than the wall clock and carried by the fetch's `Wire`. WAVE is a

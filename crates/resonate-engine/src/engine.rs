@@ -6,7 +6,7 @@ use std::{
 };
 
 use crossbeam_channel::{Receiver, Select, Sender, TryRecvError};
-use resonate_audio::{SinkChange, SinkId, SinkStream, StreamEvent};
+use resonate_audio::{Cover, SinkChange, SinkId, SinkStream, StreamEvent};
 use resonate_codec::{BoxLayout, Decoder, MediaInfo, ProfileBuilder, ReplayGain, Sources};
 use resonate_core::{
     AppliedGain, AudioBuffer, FrameSpan, Frames, MeasuredGain, MediaLocation, QueueStamp,
@@ -53,6 +53,7 @@ mod publishing;
 mod reshaping;
 mod resting;
 mod seeking;
+mod showing;
 mod sinks;
 mod splicing;
 mod transport;
@@ -147,6 +148,7 @@ struct Track {
     ended: bool,
     looped: Option<Loop>,
     blending: Option<Blending>,
+    cover: Option<Cover>,
 }
 
 enum Peak {
@@ -403,6 +405,7 @@ impl Track {
             ended: false,
             looped: None,
             blending: None,
+            cover: None,
         };
 
         track.measure_where_wanted(sources, config);
@@ -416,6 +419,7 @@ impl Track {
     fn relocate(&mut self, to: MediaLocation) {
         self.heard_as = heard_as(&to, self.span);
         self.location = to;
+        self.cover = None;
     }
 
     fn measure_where_wanted(&mut self, sources: &Arc<Sources>, config: &EngineConfig) {

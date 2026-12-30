@@ -215,13 +215,33 @@ codec are dev-dependencies, for the end-to-end tests.
 - **The first `SetActive(true)` launches and loads**: a receiver `GET_STATUS` takes the Default
   Media Receiver (`CC1AD845`) where it already runs, else `LAUNCH` starts it; the stream connects
   to its `transportId` and sends a media `LOAD` with the address as `contentId`, `audio/flac`,
-  `streamType` `LIVE`, `MusicTrackMediaMetadata` (type 3) titled with the request's media name, and
-  `autoplay`. The title is cut on a letter to `TITLE_BYTES_AT_MOST` (1 KiB) as written, escapes
-  counted (`Json::text_within`), so a tag of megabytes still loads. The load waits for its play, so the feed is already pulled when the receiver fetches.
+  `streamType` `LIVE`, `MusicTrackMediaMetadata` (type 3) and `autoplay`. The load waits for its play, so the feed is already pulled when the receiver fetches.
   Loading at open instead would have the receiver fetch a feed nobody pulls and wait on it.
   Later `SetActive(true)` is `PLAY`, `SetActive(false)` `PAUSE` (heard at once; the receiver
   resumes its own buffer and the ring continues it), both naming the `mediaSessionId` the load
   answered.
+- **What the screen shows is the request's**: `title` its media name, `artist` and `albumName` its
+  `StreamRequest::shown` (the file's tags; a key the file says nothing for is left out), and
+  `images: [{url}]` where it carries a cover. Each text is cut on a letter to `TEXT_BYTES_AT_MOST`
+  (1 KiB) as written, escapes counted (`Json::text_within`), so tags of megabytes still load.
+- **The cover is served by the stream's own `Server` under a token of its own**
+  (`Server::offer_cover`, `OfferedCover`), withdrawn with the stream's (`Offer::withdrawn`), so no
+  path of the listener's disk is ever named. It is read on a `resonate-cover` thread begun as the
+  stream opens, never on the callback or the engine thread, and `play` waits for it at most
+  `COVER_WAITED_FOR` (1 s) once the receiver is launched: a song found to carry no picture names no
+  image, and one still being read is named all the same, its fetch answered once the read ends
+  (`404` where it finds nothing;
+  `a_cover_slow_to_be_read_is_offered_before_it_is_rather_than_waited_for`). The picture is the one
+  the file itself carries (`probe_cover_art`, as MPRIS shows), not one the library fetched or
+  keeps; it is JPEG, PNG, GIF, WebP or BMP, the formats a receiver draws (`CoverKind` can say no
+  other, so a JXL is never sent), and at most `COVER_BYTES_AT_MOST` (8 MiB), a larger one being
+  left out.
+- **One stream carries several songs, and the screen keeps the one it began with.** Rows of one
+  format play on gaplessly into the same FLAC stream, and the media protocol has no message by
+  which a sender changes a loaded item's metadata: only a new `LOAD` does, which drops the
+  receiver's buffer and is heard as a gap. So the title, artist, album and cover change only where
+  a new stream is opened (a skip, a seek, a format change, an equaliser change's restart), and a
+  song reached without a gap plays under its predecessor's.
 - **One stream steers a receiver at a time** (`Lanes`, one lane per receiver id, as UPnP's
   `Holders`): a new stream takes the lane at open, and a stream no longer holding it sends nothing
   and reports no failure. A lane is an atomic holding the owning stream's number, weighed before
@@ -273,7 +293,8 @@ other way round, and no rendering at all only where neither did
 `resonate-mobile` holds one `Casting` beside its one `Network` (`rendering::Kinds`, resting from the
 start, `Searching::on_the_network`), and `output::beside` composes them exactly as the binary does,
 `Beside::over(oboe or remote_io, upnp).and(cast)`, so a receiver is one more sink to every zone
-with the queue, handover, DSP, clock and volume it has on the desktop. A receiver is listed in the
+with the queue, handover, DSP, clock and volume it has on the desktop, and is shown the song as
+the desktop shows it. A receiver is listed in the
 zones sheet beside the renderers: `renderers()` answers a `NetworkRenderer` per renderer and per
 receiver, its `kind` (`RendererKind::Upnp` or `Cast`) telling them apart, and a receiver's `node`
 is its current `cast:` name (`Casting::sinks`), its `host` the address it is reached at.
@@ -311,7 +332,13 @@ stereo FLAC sink up to 96 kHz with its volume (`a_receiver_listed_is_reached_and
 the asks in order, the `LOAD`'s fields, the fetched FLAC decoding to the samples poured, a drain
 told, a pause, the volume and the mute turned, the receiver's ping answered and a stop on close
 (`a_stream_to_a_receiver_launches_it_loads_flac_by_address_and_is_paused_drained_and_stopped_its_pings_answered`), a
-title of a mebibyte loaded cut (`a_title_of_a_mebibyte_is_loaded_cut_on_a_letter`), a
+song loaded with its artist, album and cover, the cover fetched while the stream holds and gone once
+it closes (`a_song_is_loaded_with_its_artist_album_and_cover_which_is_served_until_the_stream_closes`),
+one with no tags and no picture, or too large a picture, loaded with its title alone
+(`an_untagged_song_is_loaded_with_its_title_alone`), a tagged file played through a `Player` loaded
+with what it carries
+(`a_song_played_through_the_engine_is_loaded_with_the_tags_and_the_cover_its_file_carries`), a
+title, artist and album of a mebibyte loaded cut (`a_title_of_a_mebibyte_is_loaded_cut_on_a_letter`), a
 refused load told as refused, a rate the receiver cannot take refused before it is reached, a song
 played through a real `Player` arriving bit for bit, a pause and a volume change reaching it within
 400 ms and the song resuming bit for bit, and a seek loading a fresh address within 400 ms that

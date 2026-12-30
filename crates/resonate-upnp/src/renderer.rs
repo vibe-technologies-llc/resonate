@@ -1,6 +1,6 @@
 use std::{
     collections::BTreeSet,
-    fmt,
+    fmt::{self, Write as _},
     time::{Duration, Instant},
 };
 
@@ -11,6 +11,7 @@ use crate::{
     Action, Carriage, Error, Located, PositionRead, Result,
     carriage::{self, FlacUnsaid},
     description::{self, Service},
+    didl,
     soap::{self, Answered, escaped},
 };
 
@@ -25,6 +26,15 @@ const PERCENT: f32 = 100.0;
 const OPENHOME_STEPS_UNSAID: u32 = 100;
 
 const DESCRIBED_WITHIN: Duration = Duration::from_secs(15);
+
+const TOLD_BYTES_AT_MOST: usize = 1024;
+
+pub(crate) struct Metadata<'a> {
+    pub title: &'a str,
+    pub artist: Option<&'a str>,
+    pub album: Option<&'a str>,
+    pub cover: Option<&'a str>,
+}
 
 const PLAYING: &str = "PLAYING";
 
@@ -265,10 +275,10 @@ impl Renderer {
         &self,
         carriage: &Carriage,
         address: &str,
-        title: &str,
+        shown: &Metadata<'_>,
         spec: StreamSpec,
     ) -> Result<()> {
-        let metadata = didl(address, title, &carriage.kind_of(spec));
+        let metadata = didl(address, shown, &carriage.kind_of(spec));
         soap::call(
             &self.transport,
             Action::SetAvTransportUri,
@@ -363,17 +373,50 @@ fn volume_of(answered: &Answered) -> Option<Volume> {
     Volume::new((percent / PERCENT).clamp(0.0, 1.0)).ok()
 }
 
-fn didl(address: &str, title: &str, kind: &str) -> String {
+fn didl(address: &str, shown: &Metadata<'_>, kind: &str) -> String {
+    let mut described = format!(
+        "<dc:title>{}</dc:title><upnp:class>object.item.audioItem.musicTrack</upnp:class>",
+        didl::escaped(cut(shown.title)),
+    );
+
+    if let Some(artist) = shown.artist {
+        let artist = didl::escaped(cut(artist));
+        let _ = write!(
+            described,
+            "<dc:creator>{artist}</dc:creator><upnp:artist>{artist}</upnp:artist>"
+        );
+    }
+
+    if let Some(album) = shown.album {
+        let _ = write!(
+            described,
+            "<upnp:album>{}</upnp:album>",
+            didl::escaped(cut(album))
+        );
+    }
+
+    if let Some(cover) = shown.cover {
+        let _ = write!(
+            described,
+            "<upnp:albumArtURI>{}</upnp:albumArtURI>",
+            didl::escaped(cover)
+        );
+    }
+
     format!(
         "<DIDL-Lite xmlns=\"urn:schemas-upnp-org:metadata-1-0/DIDL-Lite/\" \
          xmlns:dc=\"http://purl.org/dc/elements/1.1/\" \
          xmlns:upnp=\"urn:schemas-upnp-org:metadata-1-0/upnp/\"><item id=\"resonate\" \
-         parentID=\"0\" restricted=\"1\"><dc:title>{}</dc:title><upnp:class>object.item.audioItem.\
-         musicTrack</upnp:class><res protocolInfo=\"http-get:*:{}:*\">{}</res></item></DIDL-Lite>",
-        escaped(title),
+         parentID=\"0\" restricted=\"1\">{described}<res protocolInfo=\"http-get:*:{}:*\">{}</res>\
+         </item></DIDL-Lite>",
         escaped(kind),
         escaped(address),
     )
+}
+
+fn cut(text: &str) -> &str {
+    text.get(..text.floor_char_boundary(TOLD_BYTES_AT_MOST))
+        .unwrap_or_default()
 }
 
 fn read_as(rel_time: Duration) -> PositionRead {

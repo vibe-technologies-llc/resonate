@@ -324,7 +324,7 @@ fn serve<H: Hardware>(hardware: &H, served: &Served) {
 mod tests {
     use std::sync::atomic::AtomicUsize;
 
-    use resonate_audio::{LatencyRequest, MediaRole, SinkId, Words};
+    use resonate_audio::{LatencyRequest, MediaRole, SinkId, SongShown, Words};
     use resonate_core::{ChannelLayout, SampleFormat, SampleRate};
 
     use super::*;
@@ -431,6 +431,7 @@ mod tests {
             latency: LatencyRequest::Auto,
             role: MediaRole::Music,
             media_name: String::new(),
+            shown: SongShown::default(),
             force_graph_rate: false,
             no_convert: true,
             realtime: true,

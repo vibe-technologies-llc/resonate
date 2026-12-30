@@ -424,6 +424,13 @@ ring an `Output` holds), `arms.rs` and `splicing.rs`. A method another file call
   The local source, vault objects included, is never behind it. **A network stream of known length
   is seekable** (the Subsonic source's `resonate_fetch::Seeking` asks by `Range`; `providers.md`),
   so it is probed off its head and seeked in place, never spooled.
+- **A stream is asked for with what its song is shown by** (`StreamRequest::shown`, a
+  `SongShown`: artist, album and a `Cover`), beside the title in `media_name`, which only a sink
+  with a screen reads (`cast.md`, `upnp.md`). The `Cover` is read when a backend asks for its
+  picture and never by the engine, so a PipeWire or WASAPI stream reads nothing; a track keeps the
+  one it made, so a seek's fresh stream reads no file again, and a file moved while queued gets a
+  new one (`a_seek_opening_a_fresh_stream_reuses_the_cover_already_read`,
+  `a_stream_is_asked_for_with_what_its_song_is_shown_by_and_a_cover_read_only_when_asked`).
 - **Every track opens off the engine thread.** `Engine::start` hands the row to an `Opening` (a
   `resonate-track-open` thread running `Unwrapped::open`) while the engine answers commands
   (play/pause change whether it plays once landed, seek moves where it starts, stop/load/skip drop

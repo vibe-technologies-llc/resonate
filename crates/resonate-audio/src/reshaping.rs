@@ -17,7 +17,7 @@ mod tests {
     use resonate_core::{ChannelLayout, SampleFormat, SampleRate, StreamSpec};
 
     use super::*;
-    use crate::{LatencyRequest, MediaRole, SinkId};
+    use crate::{LatencyRequest, MediaRole, SinkId, SongShown};
 
     fn request() -> StreamRequest {
         StreamRequest {
@@ -30,6 +30,7 @@ mod tests {
             latency: LatencyRequest::Auto,
             role: MediaRole::Music,
             media_name: "a song".to_owned(),
+            shown: SongShown::default(),
             force_graph_rate: false,
             no_convert: true,
             realtime: true,
@@ -42,6 +43,7 @@ mod tests {
         let lowered = StreamRequest {
             realtime: false,
             media_name: "another song".to_owned(),
+            shown: SongShown::default(),
             no_convert: false,
             ..request()
         };

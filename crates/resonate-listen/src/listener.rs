@@ -4,7 +4,7 @@ use crossbeam_channel::Receiver;
 use resonate_core::{SampleFormat, StreamSpec};
 use resonate_pipewire::{
     CaptureRequest, CaptureStream, Capturing, LatencyRequest, MediaRole, Microphone, NodeName,
-    PipeWire, SinkStream, StreamEvent, StreamRequest, StreamState,
+    PipeWire, SinkStream, SongShown, StreamEvent, StreamRequest, StreamState,
 };
 
 use crate::{
@@ -79,6 +79,7 @@ impl Listener {
                 latency: LatencyRequest::Auto,
                 role: MediaRole::Music,
                 media_name: words::listener::measuring().to_owned(),
+                shown: SongShown::default(),
                 force_graph_rate: false,
                 no_convert: false,
                 realtime: true,

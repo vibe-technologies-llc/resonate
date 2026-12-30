@@ -380,7 +380,7 @@ mod tests {
         time::Instant,
     };
 
-    use resonate_audio::{LatencyRequest, MediaRole, SinkId};
+    use resonate_audio::{LatencyRequest, MediaRole, SinkId, SongShown};
     use resonate_core::{ChannelLayout, SampleRate, StreamSpec};
 
     use super::*;
@@ -587,6 +587,7 @@ mod tests {
             latency: LatencyRequest::Auto,
             role: MediaRole::Music,
             media_name: String::new(),
+            shown: SongShown::default(),
             force_graph_rate: false,
             no_convert: true,
             realtime: true,

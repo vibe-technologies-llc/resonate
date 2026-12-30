@@ -346,7 +346,7 @@ mod tests {
     use std::sync::atomic::AtomicUsize;
 
     use parking_lot::Mutex;
-    use resonate_audio::{LatencyRequest, MediaRole};
+    use resonate_audio::{LatencyRequest, MediaRole, SongShown};
 
     use super::*;
 
@@ -429,6 +429,7 @@ mod tests {
             latency: LatencyRequest::Auto,
             role: MediaRole::Music,
             media_name: String::new(),
+            shown: SongShown::default(),
             force_graph_rate: false,
             no_convert: false,
             realtime: false,

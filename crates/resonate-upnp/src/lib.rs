@@ -2,6 +2,7 @@ mod announce;
 mod beside;
 mod carriage;
 mod catalog;
+mod cover;
 mod criteria;
 mod decoded;
 mod description;
@@ -51,6 +52,7 @@ pub use crate::{
         AudioKind, Bytes, Catalog, Content, Entry, Field, Held, Kind, Object, Opened, Page,
         Picture, Query, Searched, Shelf, Shelved, Song, Test, Within,
     },
+    cover::{COVER_WAITED_FOR, OfferedCover},
     decoded::{AsWave, Pcm, wave_bytes, waves_alike},
     error::{Action, Asked, Error, FlacOp, Result, SearchOp, ServeOp},
     feed::{Feed, PositionRead},

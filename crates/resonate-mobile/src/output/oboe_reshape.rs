@@ -94,7 +94,7 @@ fn refused_or_kept(
 #[cfg(test)]
 mod tests {
     use crossbeam_channel::{Receiver, unbounded};
-    use resonate_audio::{LatencyRequest, MediaRole};
+    use resonate_audio::{LatencyRequest, MediaRole, SongShown};
     use resonate_core::{ChannelLayout, SampleFormat, SampleRate};
 
     use super::*;
@@ -156,6 +156,7 @@ mod tests {
             latency: LatencyRequest::Auto,
             role: MediaRole::Music,
             media_name: String::new(),
+            shown: SongShown::default(),
             force_graph_rate: false,
             no_convert: false,
             realtime: true,

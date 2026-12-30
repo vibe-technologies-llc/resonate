@@ -119,15 +119,18 @@ impl Tried<'_> {
             address,
             kind: carriage.kind_of(self.spec),
             title: words::casting::a_format_tried().to_owned(),
+            artist: None,
+            album: None,
         };
 
         feed.set_active(true);
 
-        let entry = match self.steer(|| stream::loaded(self.link, self.transport, &offered))? {
-            Ok(entry) => entry,
-            Err(Error::Refused { .. }) => return Ok(TrialVerdict::Unplayed(Unplayed::Refused)),
-            Err(error) => return Err(error),
-        };
+        let entry =
+            match self.steer(|| stream::loaded(self.link, self.transport, &offered, None))? {
+                Ok(entry) => entry,
+                Err(Error::Refused { .. }) => return Ok(TrialVerdict::Unplayed(Unplayed::Refused)),
+                Err(error) => return Err(error),
+            };
         let mine = Played {
             transport: self.transport.to_owned(),
             session: entry.session,

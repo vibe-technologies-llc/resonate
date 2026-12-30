@@ -28,18 +28,18 @@ use resonate_core::{
 };
 use resonate_engine::{
     AudioSource, Audition, Backend, Band, BandGain, BandKind, Caught, Cause, Command, Contest,
-    DeviceTime, DitherKind, Dithering, EngineConfig, Equalisation, Error as EngineError, Event,
-    FADED_OVER, FilterPhase, Frequency, GraphTime, HardwareVolume, HeardAt, HeardClock, Held,
-    Hinting, Impulse, Kin, KinSource, Kinship, LOOP_NUDGED_BY, LOOP_SEAM_BLENDED_OVER, Loop,
+    CoverKind, DeviceTime, DitherKind, Dithering, EngineConfig, Equalisation, Error as EngineError,
+    Event, FADED_OVER, FilterPhase, Frequency, GraphTime, HardwareVolume, HeardAt, HeardClock,
+    Held, Hinting, Impulse, Kin, KinSource, Kinship, LOOP_NUDGED_BY, LOOP_SEAM_BLENDED_OVER, Loop,
     LoopEdit, LoopEnd, LoudnessMeter, Lowered, Media, MediaProvider, MediaStream, Moment, NodeName,
     NoiseShaping, Opener, Opening, Opens, OutputMode, Placement, PlaybackState, Player,
     PlayerState, Plugged, Preamp, PreviousRestarts, Profile, Q, Quality, QueueItem, QueueRows,
     Reading, RepeatMode, ReplayGainMode, Resampling, Reshaped, Reshaper, Restoration, Result,
     Resumable, Resumption, Seat, Seeks, Sight, SingAlongRefused, SinkChange, SinkError,
     SinkFormats, SinkId, SinkInfo, SinkPort, SinkResult, SinkStream, SkipUnderRepeat, SmartShuffle,
-    Sounding, SourceId, Sources, SpeedPitch, Stage, Stages, Stepping, Stirred, StreamClock,
-    StreamCommand, StreamEvent, StreamRequest, StreamState, StreamVolume, Surveyor, TakenUp,
-    Tapped, Unreshapable, Until, Watched, Words, Zone, ZoneId, ZoneName, Zones, stamp_of,
+    SongShown, Sounding, SourceId, Sources, SpeedPitch, Stage, Stages, Stepping, Stirred,
+    StreamClock, StreamCommand, StreamEvent, StreamRequest, StreamState, StreamVolume, Surveyor,
+    TakenUp, Tapped, Unreshapable, Until, Watched, Words, Zone, ZoneId, ZoneName, Zones, stamp_of,
 };
 
 const REQUIRED_BY: &str = "RESONATE_ENGINE_FFMPEG_TESTS";
@@ -1401,6 +1401,152 @@ fn a_track_whose_sink_takes_its_format_reaches_the_graph_byte_for_byte() -> Resu
             Some(true)
         );
     }
+    Ok(())
+}
+
+const SLEEVE: &[u8] = b"\x89PNG\r\n\x1a\nthe picture on the sleeve";
+
+fn with_an_id3_tag(mut wave: Vec<u8>, frames: &[(&[u8; 4], Vec<u8>)]) -> Vec<u8> {
+    let frames: Vec<u8> = frames
+        .iter()
+        .flat_map(|(id, body)| {
+            let size = (body.len() as u32).to_be_bytes();
+
+            [id.as_slice(), &size, &[0, 0], body].concat()
+        })
+        .collect();
+    let synchsafe = [21, 14, 7, 0].map(|shift| (frames.len() >> shift) as u8 & 0x7f);
+
+    let tag = [b"ID3\x03\0\0".as_slice(), &synchsafe, &frames].concat();
+
+    chunk(&mut wave, b"id3 ", &tag);
+
+    let riff = (wave.len() - 8) as u32;
+
+    wave[4..8].copy_from_slice(&riff.to_le_bytes());
+    wave
+}
+
+fn asked_to_show(path: &Path) -> Result<SongShown> {
+    let (player, graph) = player(vec![sink(&[SampleRate::HZ_44100], &[SampleFormat::S16])])?;
+
+    player.send(Command::Load {
+        items: vec![track(path, 1)],
+        start_at: 0,
+        autoplay: true,
+    })?;
+    play_until(
+        &player,
+        &graph,
+        BLOCK_FRAMES * frame_bytes(SampleFormat::S16),
+        |_, graph| !graph.requests.is_empty(),
+        "a stream to be asked for",
+    );
+
+    let shown = graph.lock().requests[0].shown.clone();
+
+    Ok(shown)
+}
+
+#[test]
+fn a_stream_is_asked_for_with_what_its_song_is_shown_by_and_a_cover_read_only_when_asked()
+-> Result<()> {
+    let tree = Tree::new();
+    let text = |said: &str| [&[0], said.as_bytes()].concat();
+
+    let tagged = tree.write(
+        "tagged.wav",
+        &with_an_id3_tag(
+            pcm(16, FRAMES).file,
+            &[
+                (b"TPE1", text("Wren")),
+                (b"TALB", text("Harbour")),
+                (
+                    b"APIC",
+                    [b"\0image/png\0\x03\0".as_slice(), SLEEVE].concat(),
+                ),
+            ],
+        ),
+    );
+    let bare = tree.write("bare.wav", &pcm(16, FRAMES).file);
+
+    let shown = asked_to_show(&tagged)?;
+    let unnamed = asked_to_show(&bare)?;
+
+    assert_eq!(shown.artist.as_deref(), Some("Wren"));
+    assert_eq!(shown.album.as_deref(), Some("Harbour"));
+
+    let cover = shown.cover.expect("a cover to be read");
+
+    assert!(
+        cover.image_if_read().is_none(),
+        "the cover was read before it was asked for"
+    );
+
+    let image = cover.image().expect("the picture the file carries");
+
+    assert_eq!(image.kind, CoverKind::Png);
+    assert_eq!(image.bytes, SLEEVE);
+    assert_eq!((unnamed.artist, unnamed.album), (None, None));
+    assert!(unnamed.cover.expect("a cover to be read").image().is_none());
+    Ok(())
+}
+
+#[test]
+fn a_seek_opening_a_fresh_stream_reuses_the_cover_already_read() -> Result<()> {
+    let tree = Tree::new();
+    let path = tree.write(
+        "tagged.wav",
+        &with_an_id3_tag(
+            pcm(16, FRAMES * 8).file,
+            &[(
+                b"APIC",
+                [b"\0image/png\0\x03\0".as_slice(), SLEEVE].concat(),
+            )],
+        ),
+    );
+    let (backend, graph) = FakeSink::new(vec![sink(&[SampleRate::HZ_44100], &[SampleFormat::S16])]);
+    let backend = backend.holding_seconds_downstream();
+    let player = once_surveyed(Player::with_backend(config(), move |_| {
+        Ok(Box::new(backend))
+    })?);
+
+    player.send(Command::Load {
+        items: vec![track(&path, 1)],
+        start_at: 0,
+        autoplay: true,
+    })?;
+    play_until(
+        &player,
+        &graph,
+        BLOCK_FRAMES * frame_bytes(SampleFormat::S16),
+        |_, graph| !graph.played.is_empty(),
+        "the track to be heard",
+    );
+
+    let first = graph.lock().requests[0].shown.cover.clone();
+
+    assert!(first.expect("a cover to be read").image().is_some());
+
+    player.send(Command::Seek(Frames(u64::from(RATE) / 2)))?;
+    play_until(
+        &player,
+        &graph,
+        BLOCK_FRAMES * frame_bytes(SampleFormat::S16),
+        |_, graph| graph.opens == 2,
+        "a fresh stream for the seek",
+    );
+
+    let again = graph.lock().requests[1].shown.cover.clone();
+
+    assert!(
+        again
+            .expect("a cover to be read")
+            .image_if_read()
+            .flatten()
+            .is_some(),
+        "the cover was to be read a second time"
+    );
     Ok(())
 }
 

@@ -26,6 +26,65 @@ const READ_IN: usize = 8 << 10;
 
 const LAST_CHUNK: &[u8] = b"0\r\n\r\n";
 
+pub(crate) struct Before<'a> {
+    stream: &'a TcpStream,
+    deadline: Instant,
+}
+
+impl<'a> Before<'a> {
+    pub(crate) fn from_now(stream: &'a TcpStream, within: Duration) -> Self {
+        Self {
+            stream,
+            deadline: Instant::now() + within,
+        }
+    }
+}
+
+impl Write for Before<'_> {
+    fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
+        let left = self.deadline.saturating_duration_since(Instant::now());
+
+        if left.is_zero() {
+            return Err(io::ErrorKind::TimedOut.into());
+        }
+
+        self.stream.set_write_timeout(Some(left))?;
+
+        let mut stream = self.stream;
+
+        stream.write(bytes).map_err(|error| match error.kind() {
+            io::ErrorKind::WouldBlock => io::ErrorKind::TimedOut.into(),
+            _ => error,
+        })
+    }
+
+    fn flush(&mut self) -> io::Result<()> {
+        let mut stream = self.stream;
+        stream.flush()
+    }
+}
+
+pub(crate) fn said(
+    stream: &mut impl Write,
+    status: &str,
+    kind: &str,
+    body: &[u8],
+    head_only: bool,
+) -> io::Result<()> {
+    let head = format!(
+        "HTTP/1.1 {status}\r\nContent-Type: {kind}\r\nContent-Length: {}\r\nServer: \
+         {SERVED_AS}\r\nEXT:\r\nConnection: close\r\n\r\n",
+        body.len()
+    );
+
+    stream.write_all(head.as_bytes())?;
+
+    if head_only {
+        return Ok(());
+    }
+    stream.write_all(body)
+}
+
 pub(crate) struct Asking<'a> {
     pub method: &'static str,
     pub to: &'a Located,

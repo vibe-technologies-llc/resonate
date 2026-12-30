@@ -18,8 +18,9 @@ use resonate_audio::{
 use resonate_core::{Frames, SampleFormat};
 
 use crate::{
-    Action, Asked, Carriage, Error, Renderer, Result, Udn,
+    Action, Asked, COVER_WAITED_FOR, Carriage, Error, OfferedCover, Renderer, Result, Udn,
     feed::Feed,
+    renderer::Metadata,
     serve::{Server, Token},
 };
 
@@ -100,6 +101,7 @@ struct Offer {
     server: Arc<Server>,
     token: Token,
     feed: Arc<Feed>,
+    cover: Option<OfferedCover>,
     hold: Hold,
 }
 
@@ -107,6 +109,11 @@ impl Offer {
     fn withdrawn<T>(&self, stopping: impl FnOnce() -> T) -> Option<T> {
         self.feed.close();
         self.server.withdraw(self.token);
+
+        if let Some(cover) = &self.cover {
+            self.server.withdraw(cover.token());
+        }
+
         self.hold.let_go(stopping)
     }
 }
@@ -168,12 +175,23 @@ pub(crate) fn open(
     ));
     let token = server.offer(Arc::clone(&feed));
 
+    let cover = request
+        .shown
+        .cover
+        .clone()
+        .map(|cover| server.offer_cover(cover));
+
     let offer = Offer {
         server: Arc::clone(server),
         token,
         feed,
+        cover,
         hold,
     };
+    let pictured = offer.cover.as_ref().and_then(|cover| {
+        let extension = cover.extension_within(COVER_WAITED_FOR)?;
+        Some((cover.token(), extension))
+    });
 
     {
         let mut held = offer.hold.lane.lock();
@@ -183,7 +201,7 @@ pub(crate) fn open(
         {
             tracing::debug!(%error, renderer = %renderer.udn(), "a renderer did not stop what it held before a new stream");
         }
-        offered(&renderer, &carriage, server, token, request)
+        offered(&renderer, &carriage, server, token, pictured, request)
     }?;
 
     let (announce, events) = unbounded();
@@ -224,6 +242,7 @@ fn offered(
     carriage: &Carriage,
     server: &Server,
     token: Token,
+    pictured: Option<(Token, &str)>,
     request: &StreamRequest,
 ) -> Result<()> {
     let reached = renderer
@@ -234,7 +253,22 @@ fn offered(
             source,
         })?;
     let address = server.address_toward(reached, token, carriage.extension())?;
-    renderer.set_uri(carriage, &address, &request.media_name, request.spec)
+    let cover = pictured.and_then(|(cover, extension)| {
+        server
+            .address_toward(reached, cover, extension)
+            .inspect_err(|error| {
+                tracing::debug!(%error, renderer = %renderer.udn(), "a renderer is told of no cover");
+            })
+            .ok()
+    });
+    let metadata = Metadata {
+        title: &request.media_name,
+        artist: request.shown.artist.as_deref(),
+        album: request.shown.album.as_deref(),
+        cover: cover.as_deref(),
+    };
+
+    renderer.set_uri(carriage, &address, &metadata, request.spec)
 }
 
 struct Watch {
@@ -407,6 +441,7 @@ mod tests {
             server: Arc::clone(&server),
             token: server.offer(Arc::clone(&feed)),
             feed: Arc::clone(&feed),
+            cover: None,
             hold: holders.idle(&udn).expect("an idle renderer"),
         };
 
