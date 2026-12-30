@@ -27,18 +27,14 @@ ordering are in [ROADMAP.md](ROADMAP.md).
 
 ## Playback
 
-- [M · 0.27.0] A sound setting changed while playing can skip new audio: when the callback has
-  already read past the splice point, `pass_over_what_was_spliced_away` (`ring.rs`) still drops the
-  whole stale run counted from that point, not from where it reads, and `available_frames` counts it
-  the same way
-- [S · 0.27.0] Switching sides of an equaliser A/B test inside an A-B loop leaves the queued seam
-  where it was, so the loop's turn is noted early: `hear_the_other_arm` never calls
-  `follow_the_seams_past_a_splice`
-- [S · 0.27.0] A seek past the end of the song is refused yet still ends an A-B loop: `Engine::seek`
-  leaves the loop before `judge_the_seek`
-- [M · 0.27.0] A seek to the head of a later link of a chained Ogg Opus file appears to lose its
-  pre-skip twice, about 6.5 ms: `restart` skips it and `fill` trims it again. Read in the code and
-  not reproduced, so a test comparing the samples with an unsought decode comes first
+- [M · 0.27.0] Every Opus link after the first of a chained Ogg file plays its pre-skip, 312 frames
+  (6.5 ms) of priming, and loses as many frames of music at its end, sought into or not: the reader
+  names a later link's pre-skip as its track's delay and puts no leading trim on a packet
+- [M · 0.27.0] A seek near the head of a later link of a chained Ogg Vorbis file lands wrong: within
+  312 frames of it 128 frames are lost, and 1,000 frames in it lands 448 off, where 30,000 in is
+  exact. Measured on a two-link file ffmpeg wrote
+- [S · 0.27.0] A seek into a later link of a chained Ogg Opus file whose timestamps start above zero
+  lands 24 frames from where it was asked
 
 ## Network renderers
 
