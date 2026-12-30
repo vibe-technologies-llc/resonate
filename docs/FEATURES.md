@@ -19,11 +19,11 @@ reach. Format and ordering are in [ROADMAP.md](ROADMAP.md).
 
 ## Playback and sound
 
-- [M · 0.27.0] A Cast receiver is told the song's title alone: no artist, album or cover reaches its
-  screen
 - [M · 0.27.0] ReplayGain has no automatic mode, album gain while an album plays in order and track
   gain otherwise
 - [M · 0.27.0] There is no left and right balance, channel swap or polarity switch
+- [S · 0.28.0] A Cast receiver or UPnP renderer is shown only the cover a song's own file carries:
+  art the library fetched, a picture in the album's folder and the vault's covers never reach it
 
 ## Library
 
