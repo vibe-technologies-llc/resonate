@@ -398,11 +398,13 @@ impl Linked {
         }
     }
 
-    fn landing(&self, ts: Timestamp, origin: Frames, clock: SampleRate) -> Landing {
-        let within = Landing::on(&self.timeline, ts);
-        Landing {
-            at: origin.saturating_add(within.at.rescaled(self.rate, clock)),
-            short_of_the_music: within.short_of_the_music.rescaled(self.rate, clock),
+    fn landing(&self, ts: Timestamp, origin: Frames, target: Frames) -> Landing {
+        Landing::InALink {
+            origin,
+            rate: self.rate,
+            at: self.timeline.frames(ts),
+            short_of_the_music: self.timeline.short_of_the_music(ts),
+            target,
         }
     }
 }
@@ -768,16 +770,12 @@ impl Decoder {
 
         if self.splicing.is_some() {
             self.splice_to(start)?;
-        } else {
-            if self.info.is_seekable {
-                let landed = self.seek_reader(start)?;
+        } else if self.info.is_seekable {
+            let landed = self.seek_reader(start)?;
 
-                self.restart(landed)?;
-            }
-
-            if self.position < start {
-                self.discard_to(start)?;
-            }
+            self.land_on(landed, start)?;
+        } else if self.position < start {
+            self.discard_to(start)?;
         }
 
         self.origin = start;
@@ -954,8 +952,7 @@ impl Decoder {
             } else {
                 let landed = settled.seek_reader(self.position)?;
 
-                settled.restart(landed)?;
-                settled.discard_to(self.position)?;
+                settled.land_on(landed, self.position)?;
             }
         }
 
@@ -1326,13 +1323,20 @@ impl Decoder {
 
         if self.info.is_seekable {
             let landed = self.seek_reader(to)?;
+            let Landing::OnTheClock {
+                at,
+                short_of_the_music,
+            } = landed
+            else {
+                return Ok(None);
+            };
 
             self.reset();
-            self.skip(landed.short_of_the_music.get())?;
+            self.skip(short_of_the_music.get())?;
 
-            let skipped = self.skip(to.get().saturating_sub(landed.at.get()))?;
+            let skipped = self.skip(to.get().saturating_sub(at.get()))?;
 
-            return Ok(Some(landed.at.saturating_add(Frames(skipped))));
+            return Ok(Some(at.saturating_add(Frames(skipped))));
         }
 
         if to < standing {
@@ -1380,8 +1384,7 @@ impl Decoder {
         } else {
             let landed = self.seek_reader(wanted)?;
 
-            self.restart(landed)?;
-            self.discard_to(wanted)?;
+            self.land_on(landed, wanted)?;
         }
 
         Ok(self.position())
@@ -1406,26 +1409,56 @@ impl Decoder {
         }
 
         self.last_packet = None;
+        self.carried = 0;
     }
 
-    fn restart(&mut self, landed: Landing) -> Result<()> {
+    fn land_on(&mut self, landed: Landing, wanted: Frames) -> Result<()> {
         self.reset();
 
-        let landed = self.past_the_warm_up(landed)?;
+        match self.past_the_warm_up(landed)? {
+            Landing::OnTheClock {
+                at,
+                short_of_the_music,
+            } => {
+                self.position = at;
+                self.skip(short_of_the_music.get())?;
 
-        self.position = landed.at;
-        self.skip(landed.short_of_the_music.get())?;
+                if self.position < wanted {
+                    self.discard_to(wanted)?;
+                }
+            }
+
+            Landing::InALink {
+                origin,
+                rate,
+                at,
+                short_of_the_music,
+                target,
+            } => {
+                self.skip_decoded(short_of_the_music.get())?;
+
+                let needed = target.get().saturating_sub(at.get());
+                let skipped = self.skip_decoded(needed)?;
+
+                self.position = if skipped == needed && at <= target {
+                    wanted
+                } else {
+                    origin.saturating_add(
+                        at.saturating_add(Frames(skipped))
+                            .rescaled(rate, self.clock()),
+                    )
+                };
+            }
+        }
         Ok(())
     }
 
     fn past_the_warm_up(&mut self, landed: Landing) -> Result<Landing> {
-        let clock = self.clock();
         let Self {
             location,
             reading,
             info,
             timeline,
-            origins,
             ..
         } = self;
         let Held::Coded(coded) = reading else {
@@ -1441,13 +1474,12 @@ impl Decoder {
         let Some(heard_from) = coded.warm_up(location)? else {
             return Ok(landed);
         };
-        Ok(match coded.linked {
-            Some(linked) => {
-                let origin = origins.get(linked.index).copied().unwrap_or(Frames::ZERO);
-                linked.landing(heard_from, origin, clock)
+        Ok(match (landed, coded.linked) {
+            (Landing::InALink { origin, target, .. }, Some(linked)) => {
+                linked.landing(heard_from, origin, target)
             }
 
-            None => Landing::on(timeline, heard_from),
+            _ => Landing::on(timeline, heard_from),
         })
     }
 
@@ -1622,6 +1654,39 @@ impl Decoder {
         Ok(frames - left)
     }
 
+    fn skip_decoded(&mut self, frames: u64) -> Result<u64> {
+        let mut left = frames;
+
+        while left > 0 {
+            let skipped = match &mut self.reading {
+                Held::Dsd(held) => held.skip(left),
+
+                Held::Coded(_) => {
+                    if self.pending() == 0 && self.fill()? == DecodeStatus::EndOfStream {
+                        break;
+                    }
+
+                    let Held::Coded(coded) = &mut self.reading else {
+                        break;
+                    };
+                    let taking = left.min(coded.pending as u64) as usize;
+
+                    coded.consumed += taking;
+                    coded.pending -= taking;
+                    taking as u64
+                }
+            };
+
+            if skipped == 0 {
+                break;
+            }
+
+            left = left.saturating_sub(skipped);
+        }
+
+        Ok(frames - left)
+    }
+
     fn seek_reader(&mut self, to: Frames) -> Result<Landing> {
         if self.origins.len() > 1 {
             return self.seek_along_the_chain(to);
@@ -1654,8 +1719,8 @@ impl Decoder {
             return self.seek_the_first_link(to);
         };
 
-        let into = to.saturating_sub(origin).rescaled(clock, linked.rate);
-        let asked = linked.timeline.timestamp(into).unwrap_or(Timestamp::ZERO);
+        let target = to.saturating_sub(origin).rescaled(clock, linked.rate);
+        let asked = linked.timeline.timestamp(target).unwrap_or(Timestamp::ZERO);
         let rolled = linked
             .timeline
             .rolled_back(asked, pre_roll(coded.params.codec));
@@ -1667,7 +1732,7 @@ impl Decoder {
             .map_or(rolled, |track| rolled.max(track.start_ts));
         let landed = seek_within(coded.reader.as_mut(), ts, coded.track.0)
             .map_err(|source| Error::from_symphonia(source, CodecOp::Seek, location))?;
-        Ok(linked.landing(landed.actual_ts, origin, clock))
+        Ok(linked.landing(landed.actual_ts, origin, target))
     }
 
     fn seek_the_first_link(&mut self, to: Frames) -> Result<Landing> {
@@ -1688,7 +1753,7 @@ impl Decoder {
 
         let coded = match reading {
             Held::Dsd(held) => {
-                return held.seek(to).map(|at| Landing {
+                return held.seek(to).map(|at| Landing::OnTheClock {
                     at,
                     short_of_the_music: Frames::ZERO,
                 });
@@ -1731,7 +1796,7 @@ impl Decoder {
         } else {
             timeline.short_of_the_music(landed.actual_ts)
         };
-        Ok(Landing {
+        Ok(Landing::OnTheClock {
             at: timeline.frames(landed.actual_ts),
             short_of_the_music,
         })
@@ -1791,14 +1856,23 @@ fn past_the_readers_own_end(
 }
 
 #[derive(Clone, Copy, Debug)]
-struct Landing {
-    at: Frames,
-    short_of_the_music: Frames,
+enum Landing {
+    OnTheClock {
+        at: Frames,
+        short_of_the_music: Frames,
+    },
+    InALink {
+        origin: Frames,
+        rate: SampleRate,
+        at: Frames,
+        short_of_the_music: Frames,
+        target: Frames,
+    },
 }
 
 impl Landing {
     fn on(timeline: &Timeline, ts: Timestamp) -> Self {
-        Self {
+        Self::OnTheClock {
             at: timeline.frames(ts),
             short_of_the_music: timeline.short_of_the_music(ts),
         }

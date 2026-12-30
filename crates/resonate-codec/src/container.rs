@@ -683,7 +683,9 @@ pub(crate) fn coded_info(
                 .or_else(|| prescan.boxes.fragmented_length(spec.rate))
                 .or_else(|| prescan.segment_duration(spec.rate))
                 .map(|declared| {
-                    declared.saturating_sub(carrying.declared_before_the_music(primed.as_ref()))
+                    declared.saturating_sub(
+                        carrying.declared_before_the_music(primed.as_ref(), prescan),
+                    )
                 })
         });
 
@@ -759,9 +761,17 @@ enum Carrying {
 }
 
 impl Carrying {
-    fn declared_before_the_music(self, primed: Option<&Priming>) -> Frames {
+    fn ogg_start(self, prescan: &Prescan) -> Frames {
+        match self {
+            Self::OpusInOgg | Self::VorbisInOgg => prescan.ogg_start,
+            _ => Frames::ZERO,
+        }
+    }
+
+    fn declared_before_the_music(self, primed: Option<&Priming>, prescan: &Prescan) -> Frames {
         match (self, primed) {
             (Self::OpusInMatroska, Some(primed)) => Frames(u64::from(primed.delay)),
+            (Self::OpusInOgg | Self::VorbisInOgg, _) => prescan.ogg_start,
             _ => Frames::ZERO,
         }
     }
@@ -784,7 +794,7 @@ fn priming(
     rate: SampleRate,
 ) -> Option<Priming> {
     match carrying {
-        Carrying::OpusInOgg => priming_counted_inside_the_granules(track),
+        Carrying::OpusInOgg => priming_counted_inside_the_granules(track, prescan.ogg_start),
 
         Carrying::OpusInMatroska => {
             params
@@ -804,7 +814,7 @@ fn priming(
 
         Carrying::VorbisInOgg | Carrying::Anything => None,
     }
-    .or_else(|| priming_the_reader_read(track))
+    .or_else(|| priming_the_reader_read(track, carrying.ogg_start(prescan)))
     .or_else(|| prescan.boxes.priming_at(rate))
 }
 
@@ -818,22 +828,27 @@ fn itunes_priming(opened: &Coded, track: &Track, params: &AudioCodecParameters) 
         .map(|noted| noted.behind_a_decoder_delay(MP3_DECODER_DELAY))
 }
 
-fn priming_counted_inside_the_granules(track: &Track) -> Option<Priming> {
+fn priming_counted_inside_the_granules(track: &Track, started_at: Frames) -> Option<Priming> {
     let delay = track.delay?;
+    let before_the_music = started_at.get().saturating_add(u64::from(delay));
     let playable = track
         .num_frames
-        .map(|frames| Frames(frames.saturating_sub(u64::from(delay))));
+        .map(|frames| Frames(frames.saturating_sub(before_the_music)));
     Some(Priming::new(delay, track.padding.unwrap_or(0), playable))
 }
 
-fn priming_the_reader_read(track: &Track) -> Option<Priming> {
+fn priming_the_reader_read(track: &Track, started_at: Frames) -> Option<Priming> {
     let delay = track.delay.unwrap_or(0);
     let padding = track.padding.unwrap_or(0);
 
     if delay == 0 && padding == 0 {
         return None;
     }
-    Some(Priming::new(delay, padding, track.num_frames.map(Frames)))
+
+    let playable = track
+        .num_frames
+        .map(|frames| Frames(frames.saturating_sub(started_at.get())));
+    Some(Priming::new(delay, padding, playable))
 }
 
 pub(crate) fn timeline(track: &Track, info: &MediaInfo) -> Timeline {

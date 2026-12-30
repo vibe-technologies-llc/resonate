@@ -513,11 +513,34 @@ fn granules_before_the_audio<S: Read + Seek + ?Sized>(
             }
         }
 
+        if found.flags & LAST_OF_STREAM != 0 {
+            return None;
+        }
+
         if found.granule != NO_GRANULE {
             return Some(found.granule.saturating_sub(finished));
         }
     }
     None
+}
+
+pub(crate) fn started_at<S: Read + Seek + ?Sized>(source: &mut S) -> Option<Frames> {
+    let origin = source.stream_position().ok()?;
+    let first = page_at(source, origin)?;
+
+    if !first.begins_a_stream() {
+        return None;
+    }
+
+    let mut identification = [0_u8; IDENTIFICATION_READ];
+    let read = usize::try_from(first.body)
+        .map_or(IDENTIFICATION_READ, |body| body.min(IDENTIFICATION_READ));
+
+    source.read_exact(identification.get_mut(..read)?).ok()?;
+
+    let sounding = Sounding::named_by(first.serial, &identification[..read])?;
+
+    granules_before_the_audio(source, origin, sounding.codec).map(Frames)
 }
 
 pub(crate) fn chain<S: Read + Seek + ?Sized>(source: &mut S) -> Option<Chain> {
@@ -1257,6 +1280,31 @@ mod tests {
             None,
             "a link with no audio of its own was measured by the next one"
         );
+    }
+
+    #[test]
+    fn an_unchained_stream_measures_its_start_unless_all_audio_is_on_one_page() {
+        const WHOLE_CELT_FRAME: u8 = 0xFC;
+        const HEADS: u32 = 2;
+
+        let head = head_with(40);
+        let mut multi_page = head.clone();
+
+        multi_page.extend_from_slice(&page(0, 984, 0xABCD, HEADS, &[2], &[WHOLE_CELT_FRAME, 0]));
+
+        let mut one_page = head;
+
+        one_page.extend_from_slice(&page(
+            LAST_OF_STREAM,
+            984,
+            0xABCD,
+            HEADS,
+            &[2],
+            &[WHOLE_CELT_FRAME, 0],
+        ));
+
+        assert_eq!(started_at(&mut Cursor::new(multi_page)), Some(Frames(24)));
+        assert_eq!(started_at(&mut Cursor::new(one_page)), None);
     }
 
     #[test]

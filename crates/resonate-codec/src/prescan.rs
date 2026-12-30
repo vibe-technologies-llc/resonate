@@ -53,6 +53,7 @@ pub(crate) struct Prescan {
     pub(crate) wavpack: Coding,
     pub(crate) mpeg_frames: Option<Frames>,
     pub(crate) chain: Option<Chain>,
+    pub(crate) ogg_start: Frames,
     pub(crate) layout: Option<boxes::BoxLayout>,
     pub(crate) encoder_gain: ReplayGain,
     pub(crate) lame_lowpass: u8,
@@ -79,6 +80,7 @@ impl Prescan {
             segment,
             mpeg_frames: None,
             chain: None,
+            ogg_start: Frames::ZERO,
             layout: None,
             encoder_gain: lame.gain,
             lame_lowpass: lame.lowpass,
@@ -113,6 +115,15 @@ impl Prescan {
             .seek(SeekFrom::Start(origin))
             .ok()
             .and_then(|_| ogg::chain(&mut window));
+
+        if found.chain.is_none() {
+            found.ogg_start = window
+                .seek(SeekFrom::Start(origin))
+                .ok()
+                .and_then(|_| ogg::started_at(&mut window))
+                .unwrap_or(Frames::ZERO);
+        }
+
         window.rewind_the_source();
         found.layout = boxes::read_layout(source);
         found.walked = size.map(|size| found.walked_at(size));

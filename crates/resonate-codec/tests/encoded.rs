@@ -5696,6 +5696,11 @@ const BARE_MP3: [&str; 10] = [
 ];
 
 fn joined(tree: &Tree, name: &str, links: &[Link], codec: &[&str]) -> Option<PathBuf> {
+    let coded: Vec<_> = links.iter().map(|link| (*link, codec)).collect();
+    joined_coded(tree, name, &coded)
+}
+
+fn joined_coded(tree: &Tree, name: &str, links: &[(Link, &[&str])]) -> Option<PathBuf> {
     if !ffmpeg() {
         passed_over!("no ffmpeg to build {name}");
         return None;
@@ -5703,7 +5708,7 @@ fn joined(tree: &Tree, name: &str, links: &[Link], codec: &[&str]) -> Option<Pat
 
     let mut whole = Vec::new();
 
-    for (index, link) in links.iter().enumerate() {
+    for (index, (link, codec)) in links.iter().enumerate() {
         let part = tree.at(&format!("{index}-{name}"));
         let tone = format!(
             "sine=frequency={}:sample_rate={}:duration={LINK_SECONDS}",
@@ -5716,7 +5721,7 @@ fn joined(tree: &Tree, name: &str, links: &[Link], codec: &[&str]) -> Option<Pat
             .args([
                 "-y", "-v", "error", "-f", "lavfi", "-i", &tone, "-ac", &channels,
             ])
-            .args(codec)
+            .args(*codec)
             .arg(&part)
             .stdout(Stdio::null())
             .stderr(Stdio::null())
@@ -6158,6 +6163,201 @@ fn a_seek_to_the_head_of_a_later_link_starting_after_zero_lands_there() {
                 .expect("a block after the seek"),
             DecodeStatus::Decoded
         );
+    }
+}
+
+#[test]
+fn an_unchained_ogg_starting_after_zero_declares_and_plays_only_its_music() {
+    let cases = [
+        (
+            "offset.opus",
+            &OPUS_IN_OGG_STARTING_AFTER_ZERO[..],
+            &OPUS_IN_OGG[..],
+        ),
+        (
+            "offset.ogg",
+            &VORBIS_IN_OGG_STARTING_AFTER_ZERO[..],
+            &VORBIS_IN_OGG[..],
+        ),
+    ];
+
+    for (name, offset_codec, plain_codec) in cases {
+        let tree = Tree::new();
+        let Some(offset_path) = joined(&tree, name, &[STEREO_AT_DAT_RATE], offset_codec) else {
+            return;
+        };
+        let Some(plain_path) = joined(
+            &tree,
+            &format!("plain-{name}"),
+            &[STEREO_AT_DAT_RATE],
+            plain_codec,
+        ) else {
+            return;
+        };
+
+        let plain = decode(&plain_path).samples;
+        let (mut decoder, info) =
+            Decoder::open(&Sources::local(), &MediaLocation::local(&offset_path))
+                .expect("an unchained offset ogg opens");
+        let channels = usize::from(info.spec.channel_count().get());
+
+        let whole = drain(&mut decoder, info.spec);
+        let music = Frames(STEREO_AT_DAT_RATE.frames());
+
+        assert_eq!(
+            info.duration,
+            Some(music),
+            "{name} declared {:?} instead of {music:?}",
+            info.duration
+        );
+        assert_eq!(
+            whole.len() as u64,
+            music.get() * channels as u64,
+            "{name} decoded {} frames instead of {}",
+            whole.len() / channels,
+            music.get()
+        );
+        assert_eq!(
+            whole.len(),
+            plain.len(),
+            "{name} length differed from plain"
+        );
+        assert_eq!(
+            decoder.position(),
+            music,
+            "{name} ended at another position"
+        );
+
+        let apart = drift(&whole, &plain);
+
+        assert!(
+            apart < 1e-6,
+            "{name} played {apart:e} RMS of full scale away from the same music without an offset"
+        );
+
+        for at in [0, 1, 312, 1_000, 2_880, 30_000, 47_900].map(Frames) {
+            let (mut decoder, info) =
+                Decoder::open(&Sources::local(), &MediaLocation::local(&offset_path))
+                    .expect("an unchained offset ogg opens for seeking");
+            let skipped = at.get() as usize * channels;
+            let wanted = &whole[skipped..];
+
+            let landed = decoder.seek(at).expect("a seek inside an offset ogg");
+            let heard = drain(&mut decoder, info.spec);
+
+            assert_eq!(landed, at, "{name}, {at:?}");
+            assert_eq!(
+                heard.len(),
+                wanted.len(),
+                "{name}, a seek to {at:?} decoded {} frames instead of {}",
+                heard.len() / channels,
+                wanted.len() / channels
+            );
+
+            let apart = drift(&heard, wanted);
+
+            assert!(
+                apart < 1e-6,
+                "{name}, a seek to {at:?} landed {apart:e} RMS of full scale away"
+            );
+        }
+    }
+}
+
+#[test]
+fn a_seek_into_a_later_link_of_another_rate_lands_on_the_exact_link_frame() {
+    let cases = [
+        (
+            "cd-to-dat-opus.ogg",
+            (STEREO_AT_CD_RATE, &VORBIS_IN_OGG[..]),
+            (STEREO_AT_DAT_RATE, &OPUS_IN_OGG[..]),
+        ),
+        (
+            "cd-to-dat-vorbis.ogg",
+            (STEREO_AT_CD_RATE, &VORBIS_IN_OGG[..]),
+            (STEREO_AT_DAT_RATE, &VORBIS_IN_OGG[..]),
+        ),
+        (
+            "dat-to-cd-vorbis.ogg",
+            (STEREO_AT_DAT_RATE, &VORBIS_IN_OGG[..]),
+            (STEREO_AT_CD_RATE, &VORBIS_IN_OGG[..]),
+        ),
+        (
+            "dat-opus-to-cd-vorbis.ogg",
+            (STEREO_AT_DAT_RATE, &OPUS_IN_OGG[..]),
+            (STEREO_AT_CD_RATE, &VORBIS_IN_OGG[..]),
+        ),
+    ];
+
+    for (name, first, second) in cases {
+        let tree = Tree::new();
+        let Some(path) = joined_coded(&tree, name, &[first, second]) else {
+            return;
+        };
+        let alone = decode(&tree.at(&format!("1-{name}"))).samples;
+        let channels = usize::from(second.0.layout.count().get());
+        let origin = first.0.frames();
+        let second_on_clock = Frames(second.0.frames())
+            .rescaled(second.0.rate, first.0.rate)
+            .get();
+        let places = [
+            0,
+            1,
+            10,
+            312,
+            second_on_clock / 2,
+            second_on_clock - 100,
+            second_on_clock - 1,
+        ];
+
+        for into_clock in places {
+            let (mut decoder, info) = followed(&path);
+            let at = Frames(origin + into_clock);
+            let expected_frame = Frames(into_clock)
+                .rescaled(first.0.rate, second.0.rate)
+                .get() as usize;
+            let wanted = &alone[expected_frame * channels..];
+
+            let landed = decoder
+                .seek(at)
+                .expect("a seek into a later link of another rate");
+            let heard = drain_following(&mut decoder, info.spec);
+
+            assert_eq!(landed, at, "{name}, into {into_clock}");
+            assert_eq!(
+                heard.len(),
+                wanted.len(),
+                "{name}, into {into_clock} (link frame {expected_frame}): heard {} frames instead of {} (off by {})",
+                heard.len() / channels,
+                wanted.len() / channels,
+                (heard.len() as isize - wanted.len() as isize) / channels as isize
+            );
+
+            let apart = drift(&heard, wanted);
+
+            assert!(
+                apart < 1e-6,
+                "{name}, into {into_clock} (link frame {expected_frame}) landed {apart:e} RMS of full scale away"
+            );
+        }
+    }
+}
+
+fn drain_following(decoder: &mut Decoder, spec: StreamSpec) -> Vec<i32> {
+    decoder.set_output_format(SampleFormat::S32);
+
+    let mut block = AudioBuffer::empty(spec);
+    let mut samples = Vec::new();
+
+    loop {
+        match decoder.next_block(&mut block).expect("a clean decode") {
+            DecodeStatus::Decoded => match block.data() {
+                resonate_core::SampleData::S32(store) => samples.extend_from_slice(store),
+                other => panic!("the decoder ignored the requested output format: {other:?}"),
+            },
+            DecodeStatus::Reformatted(_) => {}
+            DecodeStatus::EndOfStream => return samples,
+        }
     }
 }
 

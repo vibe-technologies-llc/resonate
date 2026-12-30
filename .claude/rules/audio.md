@@ -140,13 +140,17 @@ ring an `Output` holds), `arms.rs` and `splicing.rs`. A method another file call
 - **A chained Ogg is walked at open and seeks across its links.** `ogg::chain` reads the last page in
   the file (8 KiB of tail, else 64 KiB) and walks the pages only where its serial is not the
   first's: each run of beginning-of-stream pages starts a link, whose Vorbis or Opus identification
-  names its rate (`Prescan::chain`). **A link's length is its last granule less where its granules
-  start and less Opus's pre-skip**, so a link stamped from above zero is no longer than it plays and
-  the next one begins where it ends. The start is the first audio page's granule less what its packets
-  finish (`granules_before_the_audio`: every Opus packet by its TOC byte, every Vorbis packet after
-  the first by its mode's block and the one before, read no further than the link's own pages). A
-  link whose audio is all on one page cannot tell a start offset from untrimmed padding, and reads as
-  the reader decodes it. The chain's length on the opening clock replaces the first link's as
+  names its rate (`Prescan::chain`). **An Ogg stream's length is its last granule less where its
+  granules start and less Opus's pre-skip**, in a chain or alone, so a stream stamped from above
+  zero is no longer than it plays, an unchained Opus plays no padding past its end, and each later
+  link begins where the one before ends. The start is the first audio page's granule less what its
+  packets finish (`granules_before_the_audio`: every Opus packet by its TOC byte, every Vorbis
+  packet after the first by its mode's block and the one before, read no further than the stream's
+  own pages); an unchained seekable file reads it through `ogg::started_at` without walking the file
+  (`Prescan::ogg_start`, `an_unchained_ogg_starting_after_zero_declares_and_plays_only_its_music`). A
+  stream whose audio is all on one page (`LAST_OF_STREAM` on the first audio page) cannot tell a
+  start offset from untrimmed padding, and reads as the reader decodes it. The chain's length on the
+  opening clock replaces the first link's as
   `duration` and as the end of `playable`, so the decoder no longer stops at the first link. **Links
   after the first trim their own priming and padding**: the padding as symphonia's packet trims name
   it (`Trims`), the priming as the track's delay (`Coded::priming_within`), since the reader names an
@@ -157,9 +161,12 @@ ring an `Output` holds), `arms.rs` and `splicing.rs`. A method another file call
   are stamped. The first link keeps its window's start and trims its tail. A seek lands by link
   (`seek_along_the_chain`): into a link behind the reader it reopens the reader at the head
   (`container::reopened`, re-probing the stream symphonia hands back; the reader is held by a `Spent`
-  placeholder meanwhile), walks packets without decoding to the link, then seeks inside it on the
-  link's own `Timeline`
-  (`a_seek_to_the_head_of_a_later_link_of_a_chained_ogg_hears_every_frame_from_there`).
+  placeholder meanwhile), walks packets without decoding to the link, converts the asked position
+  into the link's own frames once, and seeks and skips inside it on the link's own `Timeline` and
+  decoded frames (`Landing::InALink`, `Decoder::skip_decoded`), so a seek into a link of another
+  sample rate lands on the exact link frame rather than rounding across clocks twice
+  (`a_seek_to_the_head_of_a_later_link_of_a_chained_ogg_hears_every_frame_from_there`,
+  `a_seek_into_a_later_link_of_another_rate_lands_on_the_exact_link_frame`).
 - **A seek into Ogg Vorbis decodes the packet it lands on and hears nothing of it**
   (`Decoder::past_the_warm_up`), in a chain or not: a reset decoder has nothing to lap the first
   packet with, and hands back half of that packet's block where the reader's stamps count a quarter
