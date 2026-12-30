@@ -716,8 +716,11 @@ ring an `Output` holds), `arms.rs` and `splicing.rs`. A method another file call
   `a_loop_holds_its_passage_at_half_the_speed_with_not_a_frame_lost_or_doubled_at_the_seam`). DoP is
   never blended (a mixed marker byte is noise): the marker parity is carried over the seam
   (`marker_due`, `mark_next_with`) and the cut lands on a DSD byte. **A loop ends with its row**: it is
-  held on the row's `Track`, so the next row opens with none; a seek at or past B clears it
-  (`leave_a_loop_sought_past`); a B at the song's end wraps on the decoder's end; a closed loop opens no row ahead (`open_ahead`), and a B set behind the read point jumps at once (to
+  held on the row's `Track`, so the next row opens with none; a seek at or past B that is taken
+  clears it, and a refused one leaves it (`leave_a_loop_sought_past`,
+  `a_seek_past_the_end_is_refused_without_ending_the_loop_it_was_past`); a B at the song's end
+  wraps on the decoder's end; a closed loop opens no row ahead (`open_ahead`), and a B set behind
+  the read point jumps at once (to
   where the listener is if that is before B, else to A); `TrackState::looped` publishes it
   (`a_loop_is_nudged_cleared_and_left_behind_when_the_song_changes`).
 - **A rebind on the same device reshapes the stream it holds instead of reopening it, where the

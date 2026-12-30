@@ -16830,6 +16830,45 @@ fn a_loop_is_nudged_cleared_and_left_behind_when_the_song_changes() -> Result<()
     Ok(())
 }
 
+#[test]
+fn a_seek_past_the_end_is_refused_without_ending_the_loop_it_was_past() -> Result<()> {
+    let tree = Tree::new();
+    let source = pcm(24, LONGER);
+
+    let path = tree.write("track.wav", &source.file);
+    let (player, _graph) = looping_player()?;
+
+    player.send(Command::Load {
+        items: vec![track(&path, 1)],
+        start_at: 0,
+        autoplay: true,
+    })?;
+    wait_for(&player, opened, "the song to open");
+    loop_from_to(&player, LOOPED_FROM, LOOPED_TO)?;
+
+    let held = looped(&player);
+    let seeks = player.state().seeks;
+
+    let refused = player
+        .request(Command::Seek(Frames(LONGER as u64 + 1)))?
+        .wait_for(PATIENCE);
+
+    let after_the_refusal = (looped(&player), player.state().seeks);
+
+    player
+        .request(Command::Seek(Frames(LOOPED_TO)))?
+        .wait_for(PATIENCE)?;
+
+    assert!(
+        matches!(refused, Err(EngineError::SeekOutOfRange { .. })),
+        "the seek was answered {refused:?}"
+    );
+    assert!(held.is_some());
+    assert_eq!(after_the_refusal, (held, seeks));
+    assert_eq!(looped(&player), None, "a seek past B kept the loop");
+    Ok(())
+}
+
 const AUDITIONED_LOOP_FROM: u64 = 20_000;
 const AUDITIONED_LOOP_TO: u64 = 60_000;
 const SWITCHED_THIS_FAR_BEFORE_THE_SEAM: u64 = 11_000;

@@ -13,12 +13,11 @@ enum Judgement {
 
 impl Engine {
     pub(super) fn seek(&mut self, to: Frames) -> Result<()> {
-        self.leave_a_loop_sought_past(to);
-
         if self.opening.is_none() && self.judge_the_seek(to)? == Judgement::StaysWhereItIs {
             return Ok(());
         }
 
+        self.leave_a_loop_sought_past(to);
         self.take_the_boundary_back();
 
         if let Some(opening) = self.opening.as_mut() {
