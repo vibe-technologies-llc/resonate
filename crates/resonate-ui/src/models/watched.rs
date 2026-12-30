@@ -1,9 +1,10 @@
 use std::{
     mem,
     num::{NonZeroU32, NonZeroUsize},
+    panic::resume_unwind,
     path::PathBuf,
     sync::Arc,
-    thread::{self},
+    thread::{self, ScopedJoinHandle},
     time::{Duration, Instant, SystemTime},
 };
 
@@ -11,22 +12,24 @@ use ahash::AHashMap;
 use gpui::{App, AsyncApp, WeakEntity};
 use resonate_core::{AlbumId, ArtistId, PlaylistId, TrackId};
 use resonate_library::{
-    Album, AlbumOrder, AlbumQuery, ArtistOrder, ArtistQuery, ArtistTotals, FromTheLink, Library,
-    Missing, NEW_RELEASES_LISTED_AT_MOST, Playlist, Reference, RootsWatch, ScanHandle, ScanOptions,
+    Album, AlbumOrder, AlbumQuery, ArtistOrder, ArtistQuery, FromTheLink, Library, Missing,
+    NEW_RELEASES_LISTED_AT_MOST, Playlist, Reference, RootsWatch, ScanHandle, ScanOptions,
     SortOrder, TrackQuery, Upkeep, Window,
 };
 
 use super::{
     ARTIST_ALBUMS, ARTIST_TOP_TRACKS, Asked, Browsed, CountedOver, FAVOURITES_AT_MOST,
     GONE_QUIET_FOR, Grew, Grown, HIDDEN_LISTED_AT_MOST, Heard, LOOK_AHEAD, LibraryModel, Loaded,
-    MISSING_AT_MOST, MOST_LISTENED, PAGE, PICTURED_AT_MOST, PINNED_IN_THE_SIDEBAR, Paged, Prompted,
-    ROOTS_LOOKED_AT_EVERY_UNSEEN, ROOTS_QUIET_FOR, ROOTS_READ_EVERY, Reached, Reading,
+    MISSING_AT_MOST, MOST_LISTENED, PAGE, PICTURED_AT_MOST, PINNED_IN_THE_SIDEBAR, PageRead, Paged,
+    Prompted, ROOTS_LOOKED_AT_EVERY_UNSEEN, ROOTS_QUIET_FOR, ROOTS_READ_EVERY, Reached, Reading,
     SIMILAR_ARTISTS, Selection, Shelves, Standing, UNCOVERED_ROOTS_TRIED_AGAIN_AFTER, Wanted,
     WantsRead,
     pictures::{Picture, drawn_square, drawn_within, magnified_of},
     put_it_back, unnamed_playlist,
 };
 use crate::{held::Rows, toast, words};
+
+type Read<T> = resonate_library::Result<T>;
 
 const EVERY_SONG_HEARD: &str = "plays:>0";
 
@@ -202,23 +205,22 @@ pub(super) fn load(
 
     let narrowing = asked.text.as_deref();
 
-    let (browsed, grown) = match wanted {
-        Wanted::ThePage => (None, Some(grown(library, &asked)?)),
-        wanted if wanted.reads_the_listing() => (
-            Some(browsed(library, &asked, wanted.reads_what_stands())?),
-            None,
-        ),
-        _ => (None, None),
-    };
-    let shelves = match wanted.reads_the_shelves() {
-        true => Some(shelves(
-            library,
-            &asked,
-            narrowing,
-            wanted.reads_the_wants(),
-        )?),
-        false => None,
-    };
+    let (browsed, grown, shelves) = thread::scope(|beside| -> Read<_> {
+        let shelved = wanted.reads_the_shelves().then(|| {
+            beside.spawn(|| shelves(library, &asked, narrowing, wanted.reads_the_wants()))
+        });
+
+        let (browsed, grown) = match wanted {
+            Wanted::ThePage => (None, Some(grown(library, &asked)?)),
+            wanted if wanted.reads_the_listing() => (
+                Some(browsed(library, &asked, wanted.reads_what_stands())?),
+                None,
+            ),
+            _ => (None, None),
+        };
+
+        Ok((browsed, grown, shelved.map(landed).transpose()?))
+    })?;
 
     Ok(Loaded {
         browsed,
@@ -252,18 +254,22 @@ pub(super) fn shelves(
     let playlists = library.playlists(asked.order, asked.reading, narrowing)?;
     let pictured = pictures_of(library, playlists.iter().chain(held.as_ref()))?;
 
-    Ok(Shelves {
-        playlists,
-        lists: library.playlist_lists(asked.order, asked.reading)?,
-        pictured,
-        pinned: library.pinned_playlists(PINNED_IN_THE_SIDEBAR)?,
-        held,
-        entries,
-        wants,
-        missing_tracks: library.missing_tracks(narrowing, Some(MISSING_AT_MOST))?,
-        unheld_releases: library.unheld_releases(narrowing, Some(MISSING_AT_MOST))?,
-        missing: library.missing_counted(narrowing)?,
-        dismissed: library.dismissed()?,
+    thread::scope(|beside| {
+        let unheld = beside.spawn(|| library.unheld_releases(narrowing, Some(MISSING_AT_MOST)));
+
+        Ok(Shelves {
+            playlists,
+            lists: library.playlist_lists(asked.order, asked.reading)?,
+            pictured,
+            pinned: library.pinned_playlists(PINNED_IN_THE_SIDEBAR)?,
+            held,
+            entries,
+            wants,
+            missing_tracks: library.missing_tracks(narrowing, Some(MISSING_AT_MOST))?,
+            missing: library.missing_counted(narrowing)?,
+            dismissed: library.dismissed()?,
+            unheld_releases: landed(unheld)?,
+        })
     })
 }
 
@@ -596,19 +602,6 @@ pub(super) fn rows_renewed<T: PartialEq>(held: &mut Rows<T>, read: Vec<T>) -> bo
     true
 }
 
-pub(super) fn paged(library: &Library, asked: &Asked) -> resonate_library::Result<Paged> {
-    let reach = Some(asked.reach);
-    Ok(Paged {
-        albums: library.albums(&asked.albums())?,
-        artists: library.artists(&asked.artists())?,
-        tracks: library.tracks(&asked.listing(None, None, reach))?,
-        scoped: match asked.scoping() {
-            true => library.tracks(&asked.listing(asked.album, asked.artist, reach))?,
-            false => Vec::new(),
-        },
-    })
-}
-
 pub(super) fn standing(
     library: &Library,
     window: Window,
@@ -673,15 +666,23 @@ pub(super) fn what_was_heard(library: &Library, window: Window) -> resonate_libr
     })
 }
 
+fn landed<T>(reading: ScopedJoinHandle<'_, Read<T>>) -> Read<T> {
+    reading
+        .join()
+        .unwrap_or_else(|panicked| resume_unwind(panicked))
+}
+
 pub(super) fn browsed(
     library: &Library,
     asked: &Asked,
     with_what_stands: bool,
 ) -> resonate_library::Result<Browsed> {
     let text = asked.text.as_deref();
-    let (album, artist) = (asked.album, asked.artist);
+    let kept_for = text.filter(|_| !asked.scoping());
     let albums_asked = asked.albums();
     let artists_asked = asked.artists();
+    let tracks_asked = asked.listing(None, None, Some(asked.reach));
+
     let favourite_albums_asked = AlbumQuery {
         sort: AlbumOrder::Favourited,
         reading: AlbumOrder::Favourited.reads(),
@@ -700,104 +701,131 @@ pub(super) fn browsed(
         ..asked.listing(None, None, Some(FAVOURITES_AT_MOST))
     };
 
-    let tracks_measured = library.measured(&asked.listing(None, None, None))?;
-    let sung = match text {
-        Some(text) => library.sung(text)?,
-        None => None,
-    };
-    let paged = paged(library, asked)?;
+    let mut browsed = thread::scope(|beside| -> Read<_> {
+        let albums = beside.spawn(|| {
+            Ok((
+                library.albums(&albums_asked)?,
+                library.albums_counted(&albums_asked)?,
+            ))
+        });
+        let artists = beside.spawn(|| {
+            Ok((
+                library.artists(&artists_asked)?,
+                library.artists_counted(&artists_asked)?,
+            ))
+        });
+        let favourites = beside.spawn(|| {
+            Ok((
+                library.favourite_albums(&favourite_albums_asked)?,
+                library.favourite_artists(&favourite_artists_asked)?,
+                library.favourite_tracks(&favourite_tracks_asked)?,
+            ))
+        });
+        let kept = beside.spawn(|| match kept_for {
+            Some(text) => Ok((
+                library.songs_kept_for(text)?,
+                library.albums_kept_for(text)?,
+            )),
+            None => Ok((Vec::new(), Vec::new())),
+        });
+        let stands =
+            with_what_stands.then(|| beside.spawn(|| standing(library, asked.window, asked.heard)));
 
-    let matched_nothing = paged.albums.is_empty()
-        && paged.artists.is_empty()
-        && paged.tracks.is_empty()
-        && sung.is_none();
-    let held_album = match album {
-        Some(album) => library.album(album)?,
-        None => None,
-    };
-    let held_artist = match artist {
-        Some(artist) => library.artist_detail(artist)?,
-        None => None,
-    };
-    let held_album_is_gone = album.is_some() && held_album.is_none();
-    let held_artist_is_gone = artist.is_some() && held_artist.is_none();
+        let tracks = library.tracks(&tracks_asked)?;
+        let tracks_measured = library.measured(&asked.listing(None, None, None))?;
+        let sung = match text {
+            Some(text) => library.sung(text)?,
+            None => None,
+        };
+        let page = page_read(library, asked)?;
 
-    Ok(Browsed {
-        instead: match text.filter(|_| matched_nothing) {
-            Some(text) => library.did_you_mean(text)?,
-            None => None,
-        },
-        albums_counted: library.albums_counted(&albums_asked)?,
-        artists_counted: library.artists_counted(&artists_asked)?,
-        tracks_measured,
-        scoped_measured: match asked.scoping() {
-            true => library.measured(&asked.listing(album, artist, None))?,
-            false => tracks_measured,
-        },
-        favourite_albums: library.favourite_albums(&favourite_albums_asked)?,
-        favourite_artists: library.favourite_artists(&favourite_artists_asked)?,
-        favourite_tracks: library.favourite_tracks(&favourite_tracks_asked)?,
-        standing: match with_what_stands {
-            true => Some(standing(library, asked.window, asked.heard)?),
-            false => None,
-        },
-        sung,
-        kept_songs: match text.filter(|_| album.is_none() && artist.is_none()) {
-            Some(text) => library.songs_kept_for(text)?,
-            None => Vec::new(),
-        },
-        kept_albums: match text.filter(|_| album.is_none() && artist.is_none()) {
-            Some(text) => library.albums_kept_for(text)?,
-            None => Vec::new(),
-        },
-        kept_for: text.map(str::to_owned),
-        songs_not_held: match artist {
-            Some(artist) => library.songs_not_held_by(artist)?,
-            None => Vec::new(),
-        },
-        albums_not_held: match artist {
-            Some(artist) => library.albums_not_held_by(artist)?,
-            None => Vec::new(),
-        },
-        paged,
-        release_tracks: match album {
-            Some(album) => library.release_tracks(album)?,
-            None => Vec::new(),
-        },
-        release: match album {
-            Some(album) => library.release_of(album)?,
-            None => None,
-        },
-        artist: held_artist,
-        artist_albums: match artist {
-            Some(artist) => library.albums(&AlbumQuery {
-                artist: Some(artist),
-                by_an_artist: false,
-                text: None,
-                sort: AlbumOrder::Year,
-                reading: AlbumOrder::Year.reads(),
-                limit: Some(ARTIST_ALBUMS),
-                offset: 0,
-            })?,
-            None => Vec::new(),
-        },
-        artist_top_tracks: match artist {
-            Some(artist) => library.artist_top_tracks(artist, ARTIST_TOP_TRACKS)?,
-            None => Vec::new(),
-        },
-        similar_artists: match artist {
-            Some(artist) => library.similar_artists(artist, SIMILAR_ARTISTS)?,
-            None => Vec::new(),
-        },
-        artist_totals: match artist {
-            Some(artist) => library.artist_totals(artist)?,
-            None => ArtistTotals::default(),
-        },
-        album: held_album,
-        gone: match (album, artist) {
-            (Some(album), _) if held_album_is_gone => Some(Selection::Album(album)),
-            (None, Some(artist)) if held_artist_is_gone => Some(Selection::Artist(artist)),
-            _ => None,
-        },
+        let (albums, albums_counted) = landed(albums)?;
+        let (artists, artists_counted) = landed(artists)?;
+        let (favourite_albums, favourite_artists, favourite_tracks) = landed(favourites)?;
+        let (kept_songs, kept_albums) = landed(kept)?;
+
+        Ok(Browsed {
+            albums,
+            artists,
+            tracks,
+            favourite_albums,
+            favourite_artists,
+            favourite_tracks,
+            standing: stands.map(landed).transpose()?,
+            instead: None,
+            sung,
+            kept_songs,
+            kept_albums,
+            kept_for: text.map(str::to_owned),
+            albums_counted,
+            artists_counted,
+            tracks_measured,
+            page,
+        })
+    })?;
+
+    let matched_nothing = browsed.albums.is_empty()
+        && browsed.artists.is_empty()
+        && browsed.tracks.is_empty()
+        && browsed.sung.is_none();
+
+    if matched_nothing && let Some(text) = text {
+        browsed.instead = library.did_you_mean(text)?;
+    }
+
+    Ok(browsed)
+}
+
+pub(super) fn page_read(library: &Library, asked: &Asked) -> resonate_library::Result<PageRead> {
+    match (asked.album, asked.artist) {
+        (Some(album), _) => album_read(library, asked, album),
+        (None, Some(artist)) => artist_read(library, asked, artist),
+        (None, None) => Ok(PageRead::default()),
+    }
+}
+
+fn album_read(library: &Library, asked: &Asked, id: AlbumId) -> resonate_library::Result<PageRead> {
+    let rows = asked.listing(Some(id), None, Some(asked.reach));
+    let album = library.album(id)?;
+
+    Ok(PageRead {
+        rows: library.tracks(&rows)?,
+        measured: library.measured(&asked.listing(Some(id), None, None))?,
+        release_tracks: library.release_tracks(id)?,
+        release: library.release_of(id)?,
+        gone: album.is_none().then_some(Selection::Album(id)),
+        album,
+        ..PageRead::default()
+    })
+}
+
+fn artist_read(
+    library: &Library,
+    asked: &Asked,
+    id: ArtistId,
+) -> resonate_library::Result<PageRead> {
+    let rows = asked.listing(None, Some(id), Some(asked.reach));
+    let artist = library.artist_detail(id)?;
+
+    Ok(PageRead {
+        rows: library.tracks(&rows)?,
+        measured: library.measured(&asked.listing(None, Some(id), None))?,
+        songs_not_held: library.songs_not_held_by(id)?,
+        albums_not_held: library.albums_not_held_by(id)?,
+        artist_albums: library.albums(&AlbumQuery {
+            artist: Some(id),
+            by_an_artist: false,
+            text: None,
+            sort: AlbumOrder::Year,
+            reading: AlbumOrder::Year.reads(),
+            limit: Some(ARTIST_ALBUMS),
+            offset: 0,
+        })?,
+        artist_top_tracks: library.artist_top_tracks(id, ARTIST_TOP_TRACKS)?,
+        similar_artists: library.similar_artists(id, SIMILAR_ARTISTS)?,
+        artist_totals: library.artist_totals(id)?,
+        gone: artist.is_none().then_some(Selection::Artist(id)),
+        artist,
+        ..PageRead::default()
     })
 }

@@ -103,7 +103,13 @@ impl LibraryModel {
         }
 
         self.browse.reach = reach_covering(self.browse.reach, drawn_to);
-        self.read(Wanted::ThePage, cx);
+        self.read(
+            match self.opening.is_some() {
+                true => Wanted::TheSearch,
+                false => Wanted::ThePage,
+            },
+            cx,
+        );
     }
 
     pub(crate) fn is_the_whole_listing(&self, played: &[Track]) -> bool {
@@ -486,6 +492,10 @@ impl LibraryModel {
         self.ask_elsewhere_after(Duration::ZERO, cx);
         self.restate_the_listing();
         self.browse.reach = PAGE;
-        self.read(Wanted::TheSearch, cx);
+        self.open_the_page(cx);
+
+        if self.in_flight.is_some() || !self.query.is_empty() {
+            self.read(Wanted::TheSearch, cx);
+        }
     }
 }

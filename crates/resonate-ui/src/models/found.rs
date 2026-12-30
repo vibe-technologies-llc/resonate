@@ -530,6 +530,10 @@ impl LibraryModel {
         self.in_flight.is_some_and(Wanted::reads_the_listing)
     }
 
+    pub(crate) fn is_reading_the_rows(&self) -> bool {
+        self.opening.is_some() || self.is_reading_the_search()
+    }
+
     pub fn read_the_search_now(&mut self, cx: &mut Context<Self>) {
         if self.is_reading_the_search() {
             self.read(Wanted::TheSearch, cx);

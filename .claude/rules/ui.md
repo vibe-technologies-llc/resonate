@@ -726,7 +726,10 @@ so `editing` sees it.
   `SelectWordLeft`/`Right` outrank them).
 - **A search remembers the scroll it began over.** `set_query` records the browse pane's top row
   when the query leaves empty (`Searched`'s `left_for_the_search`) and, when it returns to empty on the same pane,
-  hands it to `landing_on`, so clearing a search lands the list where it was.
+  hands it to `landing_on`, so clearing a search lands the list where it was. The rows drawn until the read lands are still the
+  search's, often fewer than the row remembered, so `land_where_it_was_left` keeps the place while
+  `LibraryModel::is_reading_the_rows` holds
+  (`clearing_a_search_lands_the_tracks_where_they_were_scrolled`).
 - **A search is left for its results from the keyboard.** In the search box `down` and `tab` return
   focus to the window and reach the first listed row (`go_to_the_results`). Enter opens the reached
   result or the first result in the current listing (`submit_search`), skipping section headings.
@@ -2180,6 +2183,16 @@ Inside a sheet, which a menu would close, `kit::radio_row`s (the Listen
   read without it leaves `Hearing::owed`, and showing the pane then reads `Everything` once), shelves (playlists, wants, missing: `Shelves`). `TheSearch`: browse
   panes and shelves, leaving the standing and the wants (`reads_the_wants`). `ThePage`: the four lists
   `reach` bounds (albums, artists, tracks, scoped tracks: `Paged`) alone, for `reach_further`.
+  **A read's parts run side by side**: `load` reads the shelves beside the listing, and `browsed` the
+  albums, artists, favourites and what was kept each on a scoped thread, since each takes a connection
+  of its own and none needs another's answer; a search then waits for its slowest part, not their sum.
+  **Opening an album or artist reads its page alone.** `select` calls `open_the_page`, which reads a
+  `PageRead` (`page_read`: the rows, the album or artist, what is not held around them) beside `_load`,
+  since the listing behind the page is what it was; a `TheSearch` read is asked too only where one was
+  already running or words stand in the box. A page landing for a selection since left is dropped, a
+  whole listing landing first takes its place (`take_the_listing` lets go of `opening`), and scrolling
+  further while a page opens reads `TheSearch`
+  (`opening_an_artist_reads_its_page_alone_and_the_search_only_where_words_stand`).
   `ThePlaylists`: shelves alone, wants included. Every gesture behind `LibraryModel::edit` writes only
   playlist tables, so an edit, a listing-order change and opening a playlist take `ThePlaylists`; a
   scan, a counted play, a window of time and forgetting a root take the whole. `Loaded` carries each
@@ -2190,7 +2203,8 @@ Inside a sheet, which a menu would close, `kit::radio_row`s (the Listen
   `ThePlaylists` with those → `Everything`;
   `a_read_asked_for_while_another_runs_covers_what_both_would_have_read`).
 - **A read the typing asked for waits for the typing to stop; every other runs at once.**
-  `LibraryModel::set_query` is the one caller giving `read_after` a delay, `SEARCH_SETTLE` (150 ms).
+  `LibraryModel::set_query` is the one caller giving `read_after` a delay, `SEARCH_SETTLE` (40 ms: a
+  search over 60 000 songs is read in under 90 ms, so the wait only gathers keys struck together).
   The query and `Search::read` move at once (the *Reads* row is live as typed); only the SQLite work
   settles, in the `_load` task, so a keystroke inside it drops the one before.
 - **Every notice is a toast: a pill that rises over the playback bar, lingers and goes.** `toast.rs` is
@@ -2472,7 +2486,7 @@ Inside a sheet, which a menu would close, `kit::radio_row`s (the Listen
   same `Presses` (`audio.md`), since the look a press woke comes before the engine has acted and would
   then sleep a whole step. A ring while nobody waits is owed to the next wait, however many there were
   (`a_quiet_poll_rests_and_then_sleeps_and_a_press_wakes_it`,
-  `a_press_ends_the_wait_and_a_press_nobody_waits_for_is_dropped`). The lyrics pane reads its clock
+  `a_press_ends_the_wait_and_one_nobody_waits_for_ends_the_next_and_no_other`). The lyrics pane reads its clock
   through `keep_time`, which runs on between polls, so a slower poll costs it nothing.
 - **A sheet that runs early or late is moved by the listener, for that track.** A `kit::stepper` in time's order (`RootView::lyric_timing`;
   `LyricsAhead::STEP_MS` 100, within `MOST_MS` 30 s; `resonate-library`'s `sung.rs`): minus is sooner,

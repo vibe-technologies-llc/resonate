@@ -135,7 +135,7 @@ const OWED_ASKED_AGAIN_AFTER: Duration = Duration::from_secs(30);
 const SCAN_POLL: Duration = Duration::from_millis(100);
 
 const A_QUIET_LOOKUP_SHOWS_AFTER: Duration = Duration::from_secs(3);
-const SEARCH_SETTLE: Duration = Duration::from_millis(150);
+const SEARCH_SETTLE: Duration = Duration::from_millis(40);
 const ASKED_ELSEWHERE_AFTER: Duration = Duration::from_millis(450);
 const POLLS_PER_RELOAD: u32 = 20;
 const POLLS_PER_REREAD_WHILE_ASKING: u32 = 5;
@@ -195,7 +195,9 @@ pub(crate) const fn held(entries: usize) -> NonZeroUsize {
 }
 
 struct Browsed {
-    paged: Paged,
+    albums: Vec<Album>,
+    artists: Vec<Artist>,
+    tracks: Vec<Track>,
     favourite_albums: Vec<Album>,
     favourite_artists: Vec<Artist>,
     favourite_tracks: Vec<Track>,
@@ -205,12 +207,18 @@ struct Browsed {
     kept_songs: Vec<Found>,
     kept_albums: Vec<AlbumFound>,
     kept_for: Option<String>,
-    songs_not_held: Vec<Found>,
-    albums_not_held: Vec<AlbumNotHeld>,
     albums_counted: u32,
     artists_counted: u32,
     tracks_measured: Measured,
-    scoped_measured: Measured,
+    page: PageRead,
+}
+
+#[derive(Default)]
+struct PageRead {
+    rows: Vec<Track>,
+    measured: Measured,
+    songs_not_held: Vec<Found>,
+    albums_not_held: Vec<AlbumNotHeld>,
     release_tracks: Vec<HeldReleaseTrack>,
     release: Option<ReleaseDetail>,
     artist: Option<ArtistDetail>,
@@ -1168,6 +1176,7 @@ pub struct LibraryModel {
     counted: Option<Listen>,
     _load: Task<()>,
     in_flight: Option<Wanted>,
+    opening: Option<Task<()>>,
     window_seen: bool,
     _edit: Task<()>,
     _counted: Task<()>,
@@ -1339,6 +1348,7 @@ impl LibraryModel {
             counted: None,
             _load: Task::ready(()),
             in_flight: None,
+            opening: None,
             window_seen: true,
             _edit: Task::ready(()),
             _counted: Task::ready(()),
@@ -1562,7 +1572,7 @@ impl LibraryModel {
 
     #[cfg(any(test, feature = "lab"))]
     pub(crate) fn is_reading_catalog(&self) -> bool {
-        self.in_flight.is_some() || !self.versions.read
+        self.in_flight.is_some() || self.opening.is_some() || !self.versions.read
     }
 
     #[cfg(any(test, feature = "lab"))]

@@ -7,14 +7,14 @@ use std::{
 use gpui::{Context, Task};
 use resonate_core::AlbumId;
 use resonate_engine::QueueItem;
-use resonate_library::{Measured, Search, Track};
+use resonate_library::{Measured, Search, Sung, Track};
 
 use super::{
     ALBUMS_HELD, AroundTheRows, Asked, Browsed, COVERS_WARMED, Forget, Grew, Grown, Held,
-    LibraryModel, Loaded, Paged, Reached, Selection, Shelves, ShortOf, Wanted, WantsRead,
+    LibraryModel, Loaded, PageRead, Reached, Selection, Shelves, ShortOf, Wanted, WantsRead,
     arranged::{Named, queued_rows},
     pictures::{AtSide, Drawn, picture_bytes, renewed},
-    watched::{drawn_cover, grew, load, picture_or_trouble, rows_renewed},
+    watched::{drawn_cover, grew, load, page_read, picture_or_trouble, rows_renewed},
 };
 use crate::{drawing::Drawer, held::Rows, recent::Recent, toast, words};
 
@@ -215,7 +215,10 @@ impl LibraryModel {
                 }
 
                 let shelved = loaded.shelves.is_some();
-                let gone = loaded.browsed.as_ref().and_then(|browsed| browsed.gone);
+                let gone = loaded
+                    .browsed
+                    .as_ref()
+                    .and_then(|browsed| browsed.page.gone);
 
                 if self.take(loaded) == Grew::Moved {
                     self.read(Wanted::ThePage, cx);
@@ -379,14 +382,70 @@ impl LibraryModel {
         self.restate_the_listing();
     }
 
-    fn take_the_page(&mut self, paged: Paged) {
-        if rows_renewed(&mut self.browse.albums, paged.albums) {
-            self.index_the_albums();
+    pub(super) fn open_the_page(&mut self, cx: &mut Context<Self>) {
+        let library = Arc::clone(&self.library);
+        let asked = self.asked();
+        let opened = self.selection;
+
+        self.opening = Some(cx.spawn(async move |this, cx| {
+            let read = cx
+                .background_executor()
+                .spawn(async move { page_read(&library, &asked) })
+                .await;
+
+            let landed = this.update(cx, |this, cx| {
+                this.opening = None;
+
+                if this.selection != opened {
+                    return;
+                }
+                match read {
+                    Ok(page) => this.page_landed(page, cx),
+
+                    Err(error) => {
+                        tracing::warn!(%error, "a page could not be read on its own");
+                        this.read(Wanted::TheSearch, cx);
+                    }
+                }
+            });
+            let _ = landed;
+        }));
+    }
+
+    fn page_landed(&mut self, page: PageRead, cx: &mut Context<Self>) {
+        let gone = page.gone;
+
+        self.revision = self.revision.wrapping_add(1);
+        self.forget_albums_the_catalog_moved_under();
+        self.take_the_page(page, None, None);
+        self.index_the_favourites();
+        self.restate_the_listing();
+        self.ask_about_what_is_drawn();
+
+        if gone == Some(self.selection) {
+            self.select(Selection::Everything, cx);
         }
 
-        rows_renewed(&mut self.browse.artists, paged.artists);
-        rows_renewed(&mut self.browse.tracks, paged.tracks);
-        rows_renewed(&mut self.browse.scoped, paged.scoped);
+        cx.notify();
+    }
+
+    fn take_the_page(&mut self, page: PageRead, sung: Option<Sung>, instead: Option<String>) {
+        rows_renewed(&mut self.browse.scoped, page.rows);
+        self.browse.scoped_measured = page.measured;
+        renewed(&mut self.unheld.songs, page.songs_not_held);
+        renewed(&mut self.unheld.albums, page.albums_not_held);
+        renewed(&mut self.detail.release_tracks, page.release_tracks);
+        self.detail.release = page.release;
+        self.detail.album = page.album;
+        self.landed.around = Some(AroundTheRows {
+            artist: page.artist,
+            records: page.artist_albums.into(),
+            top_tracks: page.artist_top_tracks.into(),
+            similar: page.similar_artists.into(),
+            totals: page.artist_totals,
+            sung,
+            instead,
+        });
     }
 
     pub(crate) fn panes_shown(&mut self, statistics: bool, albums: bool, cx: &mut Context<Self>) {
@@ -417,7 +476,14 @@ impl LibraryModel {
     }
 
     fn take_the_listing(&mut self, browsed: Browsed) {
-        self.take_the_page(browsed.paged);
+        self.opening = None;
+
+        if rows_renewed(&mut self.browse.albums, browsed.albums) {
+            self.index_the_albums();
+        }
+
+        rows_renewed(&mut self.browse.artists, browsed.artists);
+        rows_renewed(&mut self.browse.tracks, browsed.tracks);
         renewed(&mut self.favours.albums, browsed.favourite_albums);
         renewed(&mut self.favours.artists, browsed.favourite_artists);
         renewed(&mut self.favours.tracks, browsed.favourite_tracks);
@@ -443,24 +509,10 @@ impl LibraryModel {
         renewed(&mut self.unheld.kept_songs, browsed.kept_songs);
         renewed(&mut self.unheld.kept_albums, browsed.kept_albums);
         self.unheld.kept_for = browsed.kept_for;
-        renewed(&mut self.unheld.songs, browsed.songs_not_held);
-        renewed(&mut self.unheld.albums, browsed.albums_not_held);
         self.browse.albums_counted = browsed.albums_counted;
         self.browse.artists_counted = browsed.artists_counted;
         self.browse.tracks_measured = browsed.tracks_measured;
-        self.browse.scoped_measured = browsed.scoped_measured;
-        renewed(&mut self.detail.release_tracks, browsed.release_tracks);
-        self.detail.release = browsed.release;
-        self.detail.album = browsed.album;
-        self.landed.around = Some(AroundTheRows {
-            artist: browsed.artist,
-            records: browsed.artist_albums.into(),
-            top_tracks: browsed.artist_top_tracks.into(),
-            similar: browsed.similar_artists.into(),
-            totals: browsed.artist_totals,
-            sung: browsed.sung,
-            instead: browsed.instead,
-        });
+        self.take_the_page(browsed.page, browsed.sung, browsed.instead);
         self.index_the_favourites();
         self.restate_the_listing();
         self.ask_about_what_is_drawn();

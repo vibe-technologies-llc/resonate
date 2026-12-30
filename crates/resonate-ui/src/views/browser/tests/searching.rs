@@ -1,7 +1,7 @@
 use std::sync::{Arc, atomic::Ordering};
 
 use gpui::{Modifiers, TestAppContext};
-use resonate_library::{ArtistFound, Library};
+use resonate_library::{ArtistFound, ArtistQuery, Library};
 use resonate_providers::Providers;
 
 use super::fixtures::{MARLOW_FENN, MusicBrainz, another_band_by_name, marlow_fenn, mbid};
@@ -460,11 +460,32 @@ fn enter_with_no_search_results_leaves_the_search_page_and_queue_as_they_are(
 
 #[gpui::test]
 fn a_search_inside_an_artist_asks_musicbrainz_nothing(cx: &mut TestAppContext) {
+    let folder = Folder::new();
+
+    folder.tagged(
+        "harbour.wav",
+        1,
+        &[(b"INAM", "Harbour"), (b"IART", "Example Band")],
+    );
+
     let musicbrainz = MusicBrainz::new();
-    let mut driven = searching(&musicbrainz, cx);
+    let reaching = Reaching {
+        reference: Arc::new(musicbrainz.sharing()),
+        register: Arc::new(|_: &Supplying<'_>| Providers::none()),
+    };
+    let library = Arc::new(Library::open_in_memory().expect("a catalog in memory"));
+
+    Driven::scanned(&library, &folder);
+
+    let artist = library
+        .artists(&ArtistQuery::default())
+        .expect("the artists held")
+        .first()
+        .expect("the artist scanned")
+        .id;
+    let mut driven = Driven::reaching(cx, library, &folder, reaching);
 
     let model = driven.read(|root, _| root.library.clone());
-    let artist = resonate_core::ArtistId::new(1).expect("a non-zero id");
 
     driven.cx.update(|_, cx| {
         model.update(cx, |library, cx| {
@@ -475,6 +496,7 @@ fn a_search_inside_an_artist_asks_musicbrainz_nothing(cx: &mut TestAppContext) {
     asked_now(&mut driven);
     driven.settle();
 
+    assert!(driven.read(|root, cx| root.library.read(cx).selection() == Selection::Artist(artist)));
     assert!(musicbrainz.searched.lock().is_empty());
     assert!(musicbrainz.artists_searched.lock().is_empty());
 }

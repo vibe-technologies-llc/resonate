@@ -1672,7 +1672,7 @@ wants read again and the download queue told) and *Dismiss* as buttons and in it
 - **The library is searched in Rust, never filtered in Swift.** `SearchModel` (`SearchModel.swift`;
   `Library.librarySearch` for the Library tab, `Library.tabSearch` for
   the Search tab, so each tab's text is its own) asks `search_library`
-  on `Work.onScreen` 150 ms after the last keystroke (the desktop's `SEARCH_SETTLE`). Only
+  on `Work.onScreen` 150 ms after the last keystroke (`SearchModel.settle`). Only
   one native search runs at a time per model. The next one waits for the active call and checks
   its generation before starting, so obsolete queries cannot pile up scans of the catalog.
   The last answer stays until the next lands. Blank text asks nothing, and edits that leave the

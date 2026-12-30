@@ -41,7 +41,7 @@ use crate::{
     words,
 };
 
-const LIBRARY_SEARCH_SETTLE: Duration = Duration::from_millis(100);
+const LIBRARY_SEARCH_SETTLE: Duration = Duration::from_millis(40);
 const LIBRARY_ARTISTS_LIMIT: usize = 4;
 const LIBRARY_ALBUMS_LIMIT: usize = 4;
 const LIBRARY_TRACKS_LIMIT: usize = 5;

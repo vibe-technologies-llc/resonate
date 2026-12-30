@@ -139,7 +139,7 @@ impl RootView {
         };
 
         if left_at.row >= held {
-            if held > 0 {
+            if held > 0 && !self.library.read(cx).is_reading_the_rows() {
                 self.landing_on = None;
             }
 

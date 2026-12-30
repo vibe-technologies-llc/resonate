@@ -11,14 +11,14 @@ use gpui::{Context, Entity, GlobalContext as _, TestAppContext};
 use parking_lot::Mutex;
 use resonate_core::{AlbumId, ArtistId, MediaLocation, SourceId};
 use resonate_library::{
-    AlbumFound, Cut, Direction, Found, Isrc, KeepStopped, KeepSummary, Library, Looked, Mbid,
-    PassKind, PollStats, Shared, SortOrder,
+    AlbumFound, ArtistQuery, Cut, Direction, Found, Isrc, KeepStopped, KeepSummary, Library,
+    Looked, Mbid, PassKind, PollStats, Shared, SortOrder,
 };
 use resonate_providers::{Identity, Obtained, Provider, Providers, WhyAway};
 
 use super::{
     Beyond, Change, Favourited, Followed, KEEPS_LOOKED_AT_EVERY, KeepPass, LibraryModel, ListedRow,
-    MissingRow, Notice, POLLS_PER_REREAD_WHILE_ASKING, Pass, Planned, Wanted,
+    MissingRow, Notice, POLLS_PER_REREAD_WHILE_ASKING, Pass, Planned, Selection, Wanted,
     arranged::{
         Arranging, Reaching, albums_kept_before_the_rest, arranged, beyond_the_listing,
         elsewhere_standing, headed_by_disc, held_at, held_in, kept_before_the_rest,
@@ -748,6 +748,66 @@ fn a_landing_a_press_waits_on_is_read_at_the_tick_it_is_seen_and_any_other_waits
         None,
         "a poll that only asked was read ahead of its turn"
     );
+}
+
+#[gpui::test]
+fn opening_an_artist_reads_its_page_alone_and_the_search_only_where_words_stand(
+    cx: &mut TestAppContext,
+) {
+    let folder = Folder::new();
+
+    for (name, title, artist) in [
+        ("harbour.wav", "Harbour", "Example Band"),
+        ("lantern.wav", "Lantern", "Another Band"),
+    ] {
+        folder.tagged(name, 1, &[(b"INAM", title), (b"IART", artist)]);
+    }
+
+    let library = Arc::new(Library::open_in_memory().expect("a catalog in memory"));
+
+    Driven::scanned(&library, &folder);
+
+    let artists: Vec<ArtistId> = library
+        .artists(&ArtistQuery::default())
+        .expect("the artists held")
+        .iter()
+        .map(|artist| artist.id)
+        .collect();
+    let mut driven = Driven::opened_in(cx, library, &folder);
+
+    driven.until(|root, cx| !root.library.read(cx).is_reading_catalog());
+
+    let model = driven.read(|root, _| root.library.clone());
+
+    let asked = driven.cx.update(|_, cx| {
+        model.update(cx, |library, cx| {
+            library.select(Selection::Artist(artists[0]), cx);
+
+            (library.opening.is_some(), library.in_flight)
+        })
+    });
+
+    assert_eq!(asked, (true, None));
+
+    driven.until(|root, cx| !root.library.read(cx).is_reading_catalog());
+
+    driven.read(|root, cx| {
+        let library = root.library.read(cx);
+
+        assert_eq!(library.listing().len(), 1);
+        assert_eq!(library.tracks().len(), 2);
+    });
+
+    let asked = driven.cx.update(|_, cx| {
+        model.update(cx, |library, cx| {
+            library.set_query("harbour".to_owned(), cx);
+            library.select(Selection::Artist(artists[1]), cx);
+
+            library.in_flight
+        })
+    });
+
+    assert_eq!(asked, Some(Wanted::TheSearch));
 }
 
 #[test]
