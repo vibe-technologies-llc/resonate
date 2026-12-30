@@ -29,6 +29,9 @@ const ARTIST: &[u8; 4] = b"TPE1";
 const ALBUM: &[u8; 4] = b"TALB";
 const GENRE: &[u8; 4] = b"TCON";
 const YEAR: &[u8; 4] = b"TDRC";
+const COMPOSER: &[u8; 4] = b"TCOM";
+const PUBLISHER: &[u8; 4] = b"TPUB";
+const USER_TEXT: &[u8; 4] = b"TXXX";
 
 const CODEC_WORDS: [(Codec, &str); 13] = [
     (Codec::Flac, "flac"),
@@ -941,4 +944,256 @@ fn the_table_asks_every_kind_of_term_the_grammar_has() {
         .collect();
 
     assert_eq!(kinds, BTreeSet::from(TERM_KEYS));
+}
+
+struct CreditedSong {
+    title: &'static str,
+    album: &'static str,
+    composer: &'static str,
+    label: &'static str,
+    catalog_number: &'static str,
+}
+
+const CREDITED_SONGS: [CreditedSong; 5] = [
+    CreditedSong {
+        title: "C1",
+        album: "Baroque Works",
+        composer: "Johann Sebastian Bach\0Antonio Vivaldi",
+        label: "Blue Note Records",
+        catalog_number: "SHVL 804",
+    },
+    CreditedSong {
+        title: "C2",
+        album: "Baroque Works",
+        composer: "Johann Sebastian Bach",
+        label: "",
+        catalog_number: "",
+    },
+    CreditedSong {
+        title: "C3",
+        album: "Evening Studies",
+        composer: "Frédéric Chopin",
+        label: "Deutsche Grammophon",
+        catalog_number: "DG-477-8091",
+    },
+    CreditedSong {
+        title: "C4",
+        album: "",
+        composer: "Clara Schumann",
+        label: "Blue Note Records",
+        catalog_number: "SHVL 804",
+    },
+    CreditedSong {
+        title: "C5",
+        album: "Plain Album",
+        composer: "",
+        label: "",
+        catalog_number: "",
+    },
+];
+
+fn user_text_frame(description: &str, value: &str) -> Vec<u8> {
+    let mut body = vec![UTF8];
+
+    body.extend_from_slice(description.as_bytes());
+    body.push(0);
+    body.extend_from_slice(value.as_bytes());
+
+    let mut frame = USER_TEXT.to_vec();
+
+    frame.extend_from_slice(&synchsafe(body.len() as u32));
+    frame.extend_from_slice(&[0, 0]);
+    frame.extend_from_slice(&body);
+    frame
+}
+
+fn credited_wave(song: &CreditedSong) -> Vec<u8> {
+    let rate = 44_100_u32;
+    let bytes_a_frame = 2_u32;
+
+    let data = vec![0_u8; (rate * bytes_a_frame) as usize];
+
+    let mut format = Vec::new();
+
+    format.extend_from_slice(&1_u16.to_le_bytes());
+    format.extend_from_slice(&1_u16.to_le_bytes());
+    format.extend_from_slice(&rate.to_le_bytes());
+    format.extend_from_slice(&(rate * bytes_a_frame).to_le_bytes());
+    format.extend_from_slice(&(bytes_a_frame as u16).to_le_bytes());
+    format.extend_from_slice(&16_u16.to_le_bytes());
+
+    let mut body = Vec::new();
+
+    body.extend_from_slice(b"WAVE");
+    chunk(&mut body, b"fmt ", &format);
+    chunk(&mut body, b"data", &data);
+
+    let mut tags = Vec::new();
+
+    tags.extend(frame(TITLE, song.title));
+    tags.extend(frame(ARTIST, "Parity"));
+
+    if !song.album.is_empty() {
+        tags.extend(frame(ALBUM, song.album));
+    }
+
+    if !song.composer.is_empty() {
+        tags.extend(frame(COMPOSER, song.composer));
+    }
+
+    if !song.label.is_empty() {
+        tags.extend(frame(PUBLISHER, song.label));
+    }
+
+    if !song.catalog_number.is_empty() {
+        tags.extend(user_text_frame("CATALOGNUMBER", song.catalog_number));
+    }
+
+    let mut file = b"ID3\x04\x00\x00".to_vec();
+
+    file.extend_from_slice(&synchsafe(tags.len() as u32));
+    file.extend_from_slice(&tags);
+    file.extend_from_slice(b"RIFF");
+    file.extend_from_slice(&(body.len() as u32).to_le_bytes());
+    file.extend_from_slice(&body);
+    file
+}
+
+#[test]
+fn the_desktops_sql_and_the_phones_memory_answer_composer_label_and_catalogue_alike() {
+    let folder = Folder::new();
+
+    for song in &CREDITED_SONGS {
+        fs::write(
+            folder.music().join(format!("{}.wav", song.title)),
+            credited_wave(song),
+        )
+        .expect("a credited song");
+    }
+
+    let library = Library::open(&folder.catalog()).expect("a library");
+    let summary = library
+        .scan(ScanOptions {
+            roots: vec![folder.music()],
+            incremental: true,
+            follow_symlinks: false,
+            extract_cover_art: false,
+            workers: NonZeroUsize::MIN,
+        })
+        .expect("a scan")
+        .join()
+        .expect("a finished scan");
+
+    assert!(!summary.cancelled);
+
+    let catalog = Catalog::open(Path::new(":memory:")).expect("a catalog");
+
+    for song in &CREDITED_SONGS {
+        let track = catalog
+            .upsert(Track {
+                uri: format!("content://parity/{}.wav", song.title),
+                name: format!("{}.wav", song.title),
+                title: song.title.into(),
+                artist: "Parity".into(),
+                album: song.album.into(),
+                duration_ms: 1000,
+                rate: 44_100,
+                codec: "WAV".into(),
+                ..Track::default()
+            })
+            .expect("an indexed song");
+
+        catalog
+            .0
+            .lock()
+            .execute(
+                "UPDATE documents SET composer = ?2, label = ?3, catalog_number = ?4 WHERE id = ?1",
+                params![
+                    track.id as i64,
+                    song.composer.replace('\0', resonate_codec::LISTED_APART_BY),
+                    song.label,
+                    song.catalog_number,
+                ],
+            )
+            .expect("credits stored");
+    }
+
+    let searching = Searching::default();
+    let queries = [
+        "composer:bach",
+        "composer:seb",
+        "composer:ach",
+        "composer:\"johann sebastian\"",
+        "composer:\"johann seb\"",
+        "composer:=\"Johann Sebastian Bach\"",
+        "composer:=\"Antonio Vivaldi\"",
+        "composer:=bach",
+        "composer:frederic",
+        "composer:schumann",
+        "-composer:bach",
+        "composer:bach or composer:chopin",
+        "label:blue",
+        "label:note",
+        "label:lue",
+        "label:\"blue note\"",
+        "label:\"blue not\"",
+        "label:=\"Blue Note Records\"",
+        "label:=\"Blue Note\"",
+        "-label:blue",
+        "catalogue:shvl",
+        "catalog:804",
+        "catno:hvl",
+        "catalogue:\"shvl 804\"",
+        "catalog:=\"SHVL 804\"",
+        "catno:=shvl",
+        "catalogue:dg",
+        "catno:477",
+        "-catalogue:shvl",
+        "-catno:dg",
+        "bach",
+        "vivaldi",
+        "blue",
+        "shvl",
+    ];
+
+    let mut disagreements = Vec::new();
+
+    for query in queries {
+        let desktop = titles_of_the_desktop(&library, query);
+        let phone = titles_of_the_phone(&searching, &catalog, query);
+
+        if desktop != phone {
+            disagreements.push(format!(
+                "{query}\n  desktop only: {:?}\n  phone only:   {:?}",
+                desktop.difference(&phone).collect::<Vec<_>>(),
+                phone.difference(&desktop).collect::<Vec<_>>(),
+            ));
+        }
+    }
+
+    assert!(
+        disagreements.is_empty(),
+        "composer/label/catalogue disagreements:\n{}",
+        disagreements.join("\n")
+    );
+
+    for (mistyped, expected) in [
+        ("composer:Vivladi", Some("composer:Vivaldi")),
+        ("label:Grammophn", Some("label:Grammophon")),
+        ("catalogue:DG-477-8092", None),
+        ("catno:SHVL-805", None),
+    ] {
+        let desktop = library.did_you_mean(mistyped).expect("desktop suggestion");
+        let phone = searching
+            .search(&catalog, mistyped, LISTED_AT_MOST)
+            .expect("phone search")
+            .did_you_mean;
+
+        assert_eq!(
+            phone.as_deref(),
+            expected,
+            "phone did_you_mean for {mistyped}"
+        );
+        assert_eq!(phone, desktop, "did_you_mean parity for {mistyped}");
+    }
 }

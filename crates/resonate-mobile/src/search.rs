@@ -1,6 +1,7 @@
 use std::{
     cmp::{Ordering, Reverse},
     collections::{HashMap, HashSet},
+    num::NonZeroU32,
     ops::Range,
     sync::{Arc, OnceLock},
     time::{Duration, Instant, SystemTime, UNIX_EPOCH},
@@ -8,7 +9,7 @@ use std::{
 
 use parking_lot::Mutex;
 use resonate_analysis::Verdict;
-use resonate_codec::Codec;
+use resonate_codec::{Codec, LISTED_APART_BY};
 use resonate_core::{Energy, MusicalKey, Tempo, folded_letters, is_lettered};
 use resonate_library::{
     Agreement, ArtistHeard, Column, Compare, Condition, Direction, FeltSong, Grain, HeardFigures,
@@ -614,7 +615,7 @@ impl Searching {
             .enumerate()
             .filter_map(|(at, row)| {
                 asking
-                    .standing(row, sung.as_deref().and_then(|sung| sung.of(row)))
+                    .standing(&index, row, sung.as_deref().and_then(|sung| sung.of(row)))
                     .map(|standing| (standing, at))
             })
             .collect();
@@ -712,7 +713,7 @@ impl Searching {
             .filter(|(_, row)| {
                 asking.is_none_or(|asking| {
                     asking
-                        .standing(row, sung.and_then(|sung| sung.of(row)))
+                        .standing(index, row, sung.and_then(|sung| sung.of(row)))
                         .is_some()
                 })
             })
@@ -843,7 +844,7 @@ impl Searching {
         let revision = catalog.revision();
         let stored = Index::stored(catalog)?;
 
-        let index = Arc::new(Index::gathered(Index::rows_of(stored), revision));
+        let index = Arc::new(Index::gathered(stored, revision));
 
         *self.held.lock() = Some(Arc::clone(&index));
 
@@ -982,6 +983,74 @@ impl Name {
         }
 
         best
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct Interned(NonZeroU32);
+
+struct Listed {
+    raw: Box<str>,
+    words: Name,
+    parts: Box<[Name]>,
+}
+
+impl Listed {
+    fn of(text: &str) -> Self {
+        let trimmed = text.trim();
+        let parts = if trimmed.contains(LISTED_APART_BY) {
+            trimmed.split(LISTED_APART_BY).map(Name::of).collect()
+        } else {
+            Box::default()
+        };
+
+        Self {
+            raw: Box::from(trimmed),
+            words: Name::of(trimmed),
+            parts,
+        }
+    }
+
+    fn is_named(&self, pieces: &[Box<str>]) -> bool {
+        if self.parts.is_empty() {
+            self.words.is(pieces)
+        } else {
+            self.parts.iter().any(|part| part.is(pieces))
+        }
+    }
+}
+
+#[derive(Default)]
+struct Interner {
+    entries: Vec<Listed>,
+    at: HashMap<Box<str>, Interned>,
+}
+
+impl Interner {
+    fn take(&mut self, text: &str) -> Option<Interned> {
+        let trimmed = text.trim();
+
+        if trimmed.is_empty() {
+            return None;
+        }
+
+        if let Some(&id) = self.at.get(trimmed) {
+            return Some(id);
+        }
+
+        let listed = Listed::of(trimmed);
+        let key = listed.raw.clone();
+        let id = Interned(NonZeroU32::new(
+            u32::try_from(self.entries.len() + 1).ok()?,
+        )?);
+
+        self.entries.push(listed);
+        self.at.insert(key, id);
+        Some(id)
+    }
+
+    fn into_entries(self) -> Vec<Listed> {
+        self.entries
     }
 }
 
@@ -1128,6 +1197,21 @@ impl Worded {
             }
         }
     }
+    fn fits_listed(&self, listed: &Listed) -> bool {
+        let pieces = self.pieces.as_slice();
+
+        if pieces.is_empty() {
+            return false;
+        }
+
+        match self.reach {
+            Reach::Whole => listed.is_named(pieces),
+            Reach::Phrase => listed.words.holds_the_run(pieces),
+            Reach::Begins => pieces
+                .iter()
+                .all(|piece| listed.words.fit_of(piece, false).is_some()),
+        }
+    }
 }
 
 #[derive(Clone, Debug)]
@@ -1165,7 +1249,12 @@ impl Asking {
         let mut asks_of_studies = false;
 
         for clause in &search.clauses {
-            if let Some(word) = clause.lone_word() {
+            if let Some(word) = clause.lone_word()
+                && !matches!(
+                    word.column,
+                    Some(Column::Composer | Column::Label | Column::Catalogue)
+                )
+            {
                 sings |= word.column == Some(Column::Lyrics);
                 ranked.push(Worded::of(word.column, word.reach, &word.text, true));
                 continue;
@@ -1227,12 +1316,12 @@ impl Asking {
         self.narrowing.is_empty() && self.ranked.is_empty()
     }
 
-    fn standing(&self, row: &Row, sung: Option<&Name>) -> Option<Standing> {
+    fn standing(&self, index: &Index, row: &Row, sung: Option<&Name>) -> Option<Standing> {
         let names = row.names(sung.unwrap_or(&NOTHING_SUNG));
 
         let narrowed = self.narrowing.iter().all(|clause| {
             clause.iter().any(|alternative| {
-                alternative.holds(&names, row, self.now, self.studied.as_deref())
+                alternative.holds(&names, index, row, self.now, self.studied.as_deref())
             })
         });
 
@@ -1305,12 +1394,26 @@ impl Alternative {
     fn holds(
         &self,
         names: &[(Field, &Name)],
+        index: &Index,
         row: &Row,
         now: i64,
         studied: Option<&Studied>,
     ) -> bool {
         let all = self.all.iter().all(|asks| match asks {
-            Asks::Word(word) => word.fit(names).is_some(),
+            Asks::Word(word) => match word.column {
+                Some(Column::Composer) => row
+                    .composer
+                    .is_some_and(|id| word.fits_listed(index.listed(id))),
+                Some(Column::Label) => row
+                    .album_group
+                    .and_then(|group| index.albums[group].label)
+                    .is_some_and(|id| word.fits_listed(index.listed(id))),
+                Some(Column::Catalogue) => row
+                    .album_group
+                    .and_then(|group| index.albums[group].catalogue)
+                    .is_some_and(|id| word.fits_listed(index.listed(id))),
+                _ => word.fit(names).is_some(),
+            },
             Asks::Term(term) => term_holds(*term, row, now, studied),
         });
 
@@ -1480,15 +1583,19 @@ pub(crate) struct Row {
     pub(crate) codec: Codec,
     heard: Vec<i64>,
     added: Option<i64>,
+    composer: Option<Interned>,
     pub(crate) album_group: Option<usize>,
 }
 
 impl Row {
-    fn of(stored: Stored) -> Self {
+    fn of(stored: Stored, interner: &mut Interner) -> (Self, (Option<Interned>, Option<Interned>)) {
         let Stored {
             track,
             heard,
             added,
+            composer,
+            label,
+            catalog_number,
         } = stored;
 
         let owner = match (track.album_artist.trim(), track.album.trim()) {
@@ -1497,8 +1604,15 @@ impl Row {
             (album_artist, _) => album_artist,
         };
         let owner = Name::of(owner);
+        let filed_album = folded_letters(track.album.trim());
+        let composer = interner.take(&composer);
+        let album_credits = if filed_album.is_empty() {
+            (None, None)
+        } else {
+            (interner.take(&label), interner.take(&catalog_number))
+        };
 
-        Self {
+        let row = Self {
             title: Name::of(&track.title),
             artist: Name::of(&track.artist),
             owner,
@@ -1507,7 +1621,7 @@ impl Row {
             filed_title: folded_letters(track.title.trim()),
             filed_artist: folded_letters(track.artist.trim()),
             filed_album_artist: folded_letters(track.album_artist.trim()),
-            filed_album: folded_letters(track.album.trim()),
+            filed_album,
             filed_genre: folded_letters(track.genre.trim()),
             credited: Vec::new(),
             credited_album: Vec::new(),
@@ -1515,9 +1629,12 @@ impl Row {
             codec: codec_named(&track.codec),
             heard,
             added,
+            composer,
             album_group: None,
             track,
-        }
+        };
+
+        (row, album_credits)
     }
 
     fn names<'a>(&'a self, sung: &'a Name) -> [(Field, &'a Name); 6] {
@@ -1586,6 +1703,8 @@ pub(crate) struct AlbumGroup {
     pub(crate) filed_title: String,
     pub(crate) filed_artist: String,
     year: Option<i32>,
+    label: Option<Interned>,
+    catalogue: Option<Interned>,
     pub(crate) rows: Vec<usize>,
     duration_ms: u64,
     plays: usize,
@@ -1607,6 +1726,8 @@ impl AlbumGroup {
             filed_title: row.filed_album.clone(),
             filed_artist: filed_artist.to_owned(),
             year: None,
+            label: None,
+            catalogue: None,
             rows: Vec::new(),
             duration_ms: 0,
             plays: 0,
@@ -1615,7 +1736,7 @@ impl AlbumGroup {
         }
     }
 
-    fn settle(&mut self, rows: &[Row]) {
+    fn settle(&mut self, rows: &[Row], album_credits: &[(Option<Interned>, Option<Interned>)]) {
         self.rows
             .sort_by(|one, other| in_album_order(&rows[*one], &rows[*other]));
 
@@ -1636,6 +1757,8 @@ impl AlbumGroup {
         }
 
         self.year = held().filter_map(|row| row.year).min();
+        self.label = self.rows.iter().find_map(|at| album_credits[*at].0);
+        self.catalogue = self.rows.iter().find_map(|at| album_credits[*at].1);
         self.duration_ms = held().map(|row| row.track.duration_ms).sum();
         self.plays = held().map(Row::plays).sum();
         self.added = held().map(|row| row.track.id).max().unwrap_or_default();
@@ -1744,6 +1867,7 @@ pub(crate) struct Index {
     album_at: HashMap<String, usize>,
     pub(crate) artists: Vec<ArtistGroup>,
     artist_at: HashMap<String, usize>,
+    listed: Vec<Listed>,
     spellings: OnceLock<Spellings>,
 }
 
@@ -1792,32 +1916,51 @@ impl Index {
                     .map_err(read_error)?;
                 documents
                     .query_map(params![after, STORED_PAGE], |row| {
-                        Ok((read(row)?, row.get::<_, Option<i64>>("added")?))
+                        Ok((
+                            read(row)?,
+                            row.get::<_, Option<i64>>("added")?,
+                            row.get::<_, String>("composer")?,
+                            row.get::<_, String>("label")?,
+                            row.get::<_, String>("catalog_number")?,
+                        ))
                     })
                     .map_err(read_error)?
                     .collect::<rusqlite::Result<Vec<_>>>()
                     .map_err(read_error)?
             };
-            let Some(last) = page.last().map(|(track, _)| track.id) else {
+            let Some(last) = page.last().map(|(track, ..)| track.id) else {
                 break;
             };
 
             after = last as i64;
-            stored.extend(page.into_iter().map(|(track, added)| Stored {
-                heard: heard.remove(&track.id).unwrap_or_default(),
-                track,
-                added,
-            }));
+            stored.extend(page.into_iter().map(
+                |(track, added, composer, label, catalog_number)| Stored {
+                    heard: heard.remove(&track.id).unwrap_or_default(),
+                    track,
+                    added,
+                    composer,
+                    label,
+                    catalog_number,
+                },
+            ));
         }
         Ok(stored)
     }
 
-    fn rows_of(stored: Vec<Stored>) -> Vec<Row> {
-        stored.into_iter().map(Row::of).collect()
-    }
+    fn gathered(stored: Vec<Stored>, revision: u64) -> Self {
+        let mut interner = Interner::default();
+        let mut rows = Vec::with_capacity(stored.len());
+        let mut album_credits = Vec::with_capacity(stored.len());
 
-    fn gathered(mut rows: Vec<Row>, revision: u64) -> Self {
-        let (albums, album_at) = albums_of(&mut rows);
+        for stored in stored {
+            let (row, credits) = Row::of(stored, &mut interner);
+
+            rows.push(row);
+            album_credits.push(credits);
+        }
+
+        let (albums, album_at) = albums_of(&mut rows, &album_credits);
+        let listed = interner.into_entries();
 
         let mut artists: Vec<ArtistGroup> = Vec::new();
         let mut artist_at: HashMap<String, usize> = HashMap::new();
@@ -1850,8 +1993,13 @@ impl Index {
             album_at,
             artists,
             artist_at,
+            listed,
             spellings: OnceLock::new(),
         }
+    }
+
+    fn listed(&self, id: Interned) -> &Listed {
+        &self.listed[id.0.get() as usize - 1]
     }
 
     pub(crate) fn artists_heard(&self) -> Vec<ArtistHeard> {
@@ -1961,6 +2109,18 @@ impl Index {
                 spellings.taking(Column::Artist, &track.album_artist);
                 spellings.taking(Column::Album, &track.album);
                 spellings.taking(Column::Genre, &track.genre);
+
+                if let Some(id) = row.composer {
+                    for composer in self.listed(id).raw.split(LISTED_APART_BY) {
+                        spellings.taking(Column::Composer, composer);
+                    }
+                }
+            }
+
+            for album in &self.albums {
+                if let Some(id) = album.label {
+                    spellings.taking(Column::Label, &self.listed(id).raw);
+                }
             }
             spellings
         })
@@ -1973,7 +2133,7 @@ impl Index {
             .enumerate()
             .filter_map(|(at, row)| {
                 asking
-                    .standing(row, sung.and_then(|sung| sung.of(row)))
+                    .standing(self, row, sung.and_then(|sung| sung.of(row)))
                     .map(|standing| (standing, at))
             })
             .collect();
@@ -2049,6 +2209,9 @@ struct Stored {
     track: Track,
     heard: Vec<i64>,
     added: Option<i64>,
+    composer: String,
+    label: String,
+    catalog_number: String,
 }
 
 pub(crate) struct Studied {
@@ -2414,7 +2577,10 @@ fn named_first(groups: Vec<usize>, most: usize, fit: impl Fn(usize) -> Option<Fi
         .collect()
 }
 
-fn albums_of(rows: &mut [Row]) -> (Vec<AlbumGroup>, HashMap<String, usize>) {
+fn albums_of(
+    rows: &mut [Row],
+    album_credits: &[(Option<Interned>, Option<Interned>)],
+) -> (Vec<AlbumGroup>, HashMap<String, usize>) {
     let mut keys: Vec<String> = Vec::new();
     let mut key_at: HashMap<String, usize> = HashMap::new();
     let mut keyed_rows: Vec<Vec<usize>> = Vec::new();
@@ -2476,7 +2642,7 @@ fn albums_of(rows: &mut [Row]) -> (Vec<AlbumGroup>, HashMap<String, usize>) {
     }
 
     for album in &mut albums {
-        album.settle(rows);
+        album.settle(rows, album_credits);
     }
 
     (albums, album_at)
@@ -2732,6 +2898,9 @@ mod tests {
         album_artist: &'a str,
         genre: &'a str,
         date: &'a str,
+        composer: &'a str,
+        label: &'a str,
+        catalog_number: &'a str,
         disc: Option<u32>,
         number: Option<u32>,
     }
@@ -2743,6 +2912,9 @@ mod tests {
         album_artist: "",
         genre: "",
         date: "",
+        composer: "",
+        label: "",
+        catalog_number: "",
         disc: None,
         number: None,
     };
@@ -2774,14 +2946,17 @@ mod tests {
             .0
             .lock()
             .execute(
-                "UPDATE documents SET album_artist = ?2, genre = ?3, date = ?4, disc_number = ?5, track_number = ?6 WHERE id = ?1",
+                "UPDATE documents SET album_artist = ?2, genre = ?3, date = ?4, disc_number = ?5, track_number = ?6, composer = ?7, label = ?8, catalog_number = ?9 WHERE id = ?1",
                 params![
                     track.id as i64,
                     tagged.album_artist,
                     tagged.genre,
                     tagged.date,
                     tagged.disc,
-                    tagged.number
+                    tagged.number,
+                    tagged.composer,
+                    tagged.label,
+                    tagged.catalog_number
                 ],
             )
             .expect("tags");
@@ -3314,8 +3489,7 @@ mod tests {
     }
 
     #[test]
-    fn an_album_artist_is_asked_apart_from_the_songs_artist_and_credits_the_phone_lacks_hold_nothing()
-     {
+    fn an_album_artist_is_asked_apart_from_the_songs_artist() {
         let catalog = catalog();
 
         for tagged in [
@@ -3359,11 +3533,158 @@ mod tests {
         assert_eq!(asked("-albumartist:solo"), ["Guested", "Single"]);
         assert_eq!(asked("artist:lantern"), ["Guested"]);
         assert_eq!(searched(&catalog, "albumartist:lantern").albums.len(), 1);
+    }
 
-        for key in ["composer", "label", "catalogue", "catno"] {
-            assert_eq!(asked(&format!("{key}:solo")), Vec::<String>::new(), "{key}");
-            assert_eq!(asked(&format!("-{key}:solo")).len(), 3, "{key}");
+    #[test]
+    fn composer_label_and_catalogue_answer_by_word_phrase_whole_name_and_denial() {
+        let catalog = catalog();
+
+        for tagged in [
+            Tagged {
+                title: "Fugue",
+                artist: "Chamber Ensemble",
+                album: "Baroque Works",
+                composer: "Johann Sebastian Bach; Antonio Vivaldi",
+                label: "Blue Note Records",
+                catalog_number: "SHVL 804",
+                ..UNTAGGED
+            },
+            Tagged {
+                title: "Prelude",
+                artist: "Chamber Ensemble",
+                album: "Baroque Works",
+                composer: "Johann Sebastian Bach; Antonio Vivaldi",
+                label: "Blue Note Records",
+                catalog_number: "SHVL 804",
+                ..UNTAGGED
+            },
+            Tagged {
+                title: "Nocturne",
+                artist: "Solo Piano",
+                album: "Evening Studies",
+                composer: "Frédéric Chopin",
+                label: "Warp Records",
+                catalog_number: "WARPCD-042",
+                ..UNTAGGED
+            },
+            Tagged {
+                title: "Loose Single",
+                artist: "Solo Piano",
+                composer: "Clara Schumann",
+                label: "Blue Note Records",
+                catalog_number: "SHVL 804",
+                ..UNTAGGED
+            },
+        ] {
+            song(&catalog, tagged);
         }
+
+        let asked = |query: &str| {
+            let mut titles: Vec<String> = searched(&catalog, query)
+                .tracks
+                .into_iter()
+                .map(|track| track.title)
+                .collect();
+
+            titles.sort_unstable();
+            titles
+        };
+
+        assert_eq!(asked("composer:bach"), ["Fugue", "Prelude"]);
+        assert_eq!(asked("composer:seb"), ["Fugue", "Prelude"]);
+        assert_eq!(asked("composer:ach"), Vec::<String>::new());
+        assert_eq!(asked("composer:\"johann sebastian\""), ["Fugue", "Prelude"]);
+        assert_eq!(asked("composer:\"johann seb\""), Vec::<String>::new());
+        assert_eq!(
+            asked("composer:=\"Johann Sebastian Bach\""),
+            ["Fugue", "Prelude"]
+        );
+        assert_eq!(asked("composer:=\"Antonio Vivaldi\""), ["Fugue", "Prelude"]);
+        assert_eq!(asked("composer:=bach"), Vec::<String>::new());
+        assert_eq!(asked("composer:frederic"), ["Nocturne"]);
+        assert_eq!(asked("composer:schumann"), ["Loose Single"]);
+        assert_eq!(asked("-composer:bach"), ["Loose Single", "Nocturne"]);
+
+        assert_eq!(asked("label:blue"), ["Fugue", "Prelude"]);
+        assert_eq!(asked("label:rec"), ["Fugue", "Nocturne", "Prelude"]);
+        assert_eq!(asked("label:arp"), Vec::<String>::new());
+        assert_eq!(asked("label:\"blue note\""), ["Fugue", "Prelude"]);
+        assert_eq!(asked("label:\"blue not\""), Vec::<String>::new());
+        assert_eq!(asked("label:=\"Blue Note Records\""), ["Fugue", "Prelude"]);
+        assert_eq!(asked("label:=\"Blue Note\""), Vec::<String>::new());
+        assert_eq!(asked("-label:blue"), ["Loose Single", "Nocturne"]);
+
+        for key in ["catalogue", "catalog", "catno"] {
+            assert_eq!(asked(&format!("{key}:shvl")), ["Fugue", "Prelude"], "{key}");
+            assert_eq!(asked(&format!("{key}:804")), ["Fugue", "Prelude"], "{key}");
+            assert_eq!(asked(&format!("{key}:hvl")), Vec::<String>::new(), "{key}");
+            assert_eq!(
+                asked(&format!("{key}:\"shvl 804\"")),
+                ["Fugue", "Prelude"],
+                "{key}"
+            );
+            assert_eq!(
+                asked(&format!("{key}:=\"SHVL 804\"")),
+                ["Fugue", "Prelude"],
+                "{key}"
+            );
+            assert_eq!(
+                asked(&format!("{key}:=shvl")),
+                Vec::<String>::new(),
+                "{key}"
+            );
+            assert_eq!(asked(&format!("{key}:warpcd")), ["Nocturne"], "{key}");
+            assert_eq!(
+                asked(&format!("-{key}:shvl")),
+                ["Loose Single", "Nocturne"],
+                "{key}"
+            );
+        }
+
+        for bare in ["bach", "vivaldi", "schumann", "warp", "blue", "shvl", "804"] {
+            assert_eq!(asked(bare), Vec::<String>::new(), "bare {bare}");
+        }
+
+        let searching = Searching::default();
+        let index = searching.index(&catalog).expect("an index");
+
+        assert_eq!(index.listed.len(), 7);
+    }
+
+    #[test]
+    fn did_you_mean_corrects_a_composer_and_a_label_but_never_a_catalogue_number() {
+        let catalog = catalog();
+
+        song(
+            &catalog,
+            Tagged {
+                title: "Winter",
+                artist: "Chamber Ensemble",
+                album: "The Seasons",
+                composer: "Johann Sebastian Bach; Antonio Vivaldi",
+                label: "Deutsche Grammophon",
+                catalog_number: "DG-477-8091",
+                ..UNTAGGED
+            },
+        );
+
+        assert_eq!(
+            searched(&catalog, "composer:Vivladi")
+                .did_you_mean
+                .as_deref(),
+            Some("composer:Vivaldi")
+        );
+        assert_eq!(
+            searched(&catalog, "label:Grammophn")
+                .did_you_mean
+                .as_deref(),
+            Some("label:Grammophon")
+        );
+        assert_eq!(
+            searched(&catalog, "catalogue:DG-477-8092").did_you_mean,
+            None
+        );
+        assert_eq!(searched(&catalog, "catno:DG-477-8092").did_you_mean, None);
     }
 
     #[test]

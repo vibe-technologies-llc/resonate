@@ -1323,12 +1323,15 @@ and taken up with the shuffle, so each zone reopens repeating as it was left
 (`a_shuffled_repeating_zone_reopens_as_it_was_and_its_neighbour_neither_shuffled_nor_repeating`). The phones change nothing: the
 snapshot's `shuffle`, `repeat`, `next_first` and `next_count` already follow the engine.
 
-**Each document keeps its composer and label for filing**: step 56
-(`DOCUMENTS_KEEP_THEIR_COMPOSER_AND_LABEL`) gave `documents` `composer` and `label`, both filled
-from the file's tags as it is read, and `INDEXING_REVISION` moved so every file is read once again.
-`Catalog::credited` answers them to `organise`, which keeps them out of `Track`
-(`a_phone_files_a_song_by_the_genre_composer_label_and_codec_its_file_carries`,
-`a_layout_another_device_told_before_optional_parts_names_the_folder_with_its_brackets`).
+**Each document keeps its composer, label and catalogue number**: step 56
+(`DOCUMENTS_KEEP_THEIR_COMPOSER_AND_LABEL`) gave `documents` `composer` and `label`, and step 58
+(`DOCUMENTS_KEEP_THEIR_CATALOGUE_NUMBER`) gave it `catalog_number`, all three filled from the file's
+tags (`TagSet::catalog_number` for the last) as it is read, with `INDEXING_REVISION` moved so every
+file is read once again. `Catalog::credited` answers `composer` and `label` to `organise`, which
+keeps them out of `Track`, and `search.rs` interns all three for `composer:`, `label:` and
+`catalogue:` (`a_phone_files_a_song_by_the_genre_composer_label_and_codec_its_file_carries`,
+`a_layout_another_device_told_before_optional_parts_names_the_folder_with_its_brackets`,
+`a_catalog_from_before_catalogue_numbers_migrates_reads_stamped_songs_again_and_answers_search`).
 
 **Each zone's volume is kept beside its device**, as the desktop's: the catalog's step 19
 (`ZONES_KEEP_THEIR_VOLUME`) gave `zones` a `volume` (0 to 1, full by default). `save` keeps a zone's

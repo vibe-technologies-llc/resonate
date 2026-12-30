@@ -1,8 +1,12 @@
 use std::{env, fs, process};
 
-use rusqlite::{Connection, functions::FunctionFlags};
+use rusqlite::{Connection, functions::FunctionFlags, params};
 
 use super::{Catalog, MIGRATIONS, refolding_on};
+use crate::{
+    harness::{CatalogFile, FOLDER, Harness},
+    stamp::INDEXING_REVISION,
+};
 
 const STEPS_RELEASED: &[(&str, u64)] = &[
     ("V1", 0x08c04e42ffe635a3),
@@ -491,4 +495,184 @@ fn keys_received_and_deleted_under_the_earlier_fold_are_refolded_and_one_song_ke
         deleted,
         [(identified.to_owned(), 7), (refolded.to_owned(), 9)]
     );
+}
+
+fn id3_synchsafe(value: u32) -> [u8; 4] {
+    [
+        ((value >> 21) & 0x7f) as u8,
+        ((value >> 14) & 0x7f) as u8,
+        ((value >> 7) & 0x7f) as u8,
+        (value & 0x7f) as u8,
+    ]
+}
+
+fn id3_text(id: &[u8; 4], value: &str) -> Vec<u8> {
+    let mut body = vec![3_u8];
+
+    body.extend_from_slice(value.as_bytes());
+
+    let mut frame = id.to_vec();
+
+    frame.extend_from_slice(&id3_synchsafe(body.len() as u32));
+    frame.extend_from_slice(&[0, 0]);
+    frame.extend_from_slice(&body);
+    frame
+}
+
+fn id3_user_text(description: &str, value: &str) -> Vec<u8> {
+    let mut body = vec![3_u8];
+
+    body.extend_from_slice(description.as_bytes());
+    body.push(0);
+    body.extend_from_slice(value.as_bytes());
+
+    let mut frame = b"TXXX".to_vec();
+
+    frame.extend_from_slice(&id3_synchsafe(body.len() as u32));
+    frame.extend_from_slice(&[0, 0]);
+    frame.extend_from_slice(&body);
+    frame
+}
+
+fn tagged_wave(
+    title: &str,
+    artist: &str,
+    album: &str,
+    composer: &str,
+    label: &str,
+    catalog_number: &str,
+) -> Vec<u8> {
+    let rate = 44_100_u32;
+    let bytes_a_frame = 2_u32;
+
+    let data = vec![0_u8; (rate * bytes_a_frame) as usize];
+
+    let mut format = Vec::new();
+
+    format.extend_from_slice(&1_u16.to_le_bytes());
+    format.extend_from_slice(&1_u16.to_le_bytes());
+    format.extend_from_slice(&rate.to_le_bytes());
+    format.extend_from_slice(&(rate * bytes_a_frame).to_le_bytes());
+    format.extend_from_slice(&(bytes_a_frame as u16).to_le_bytes());
+    format.extend_from_slice(&16_u16.to_le_bytes());
+
+    let mut body = b"WAVE".to_vec();
+
+    body.extend_from_slice(b"fmt ");
+    body.extend_from_slice(&(format.len() as u32).to_le_bytes());
+    body.extend_from_slice(&format);
+    body.extend_from_slice(b"data");
+    body.extend_from_slice(&(data.len() as u32).to_le_bytes());
+    body.extend_from_slice(&data);
+
+    let mut tags = Vec::new();
+
+    tags.extend(id3_text(b"TIT2", title));
+    tags.extend(id3_text(b"TPE1", artist));
+    tags.extend(id3_text(b"TALB", album));
+    tags.extend(id3_text(b"TCOM", composer));
+    tags.extend(id3_text(b"TPUB", label));
+    tags.extend(id3_user_text("CATALOGNUMBER", catalog_number));
+
+    let mut file = b"ID3\x04\x00\x00".to_vec();
+
+    file.extend_from_slice(&id3_synchsafe(tags.len() as u32));
+    file.extend_from_slice(&tags);
+    file.extend_from_slice(b"RIFF");
+    file.extend_from_slice(&(body.len() as u32).to_le_bytes());
+    file.extend_from_slice(&body);
+    file
+}
+
+#[test]
+fn a_catalog_from_before_catalogue_numbers_migrates_reads_stamped_songs_again_and_answers_search() {
+    let catalog_file = CatalogFile::new();
+    let before = MIGRATIONS
+        .iter()
+        .position(|step| *step == super::DOCUMENTS_KEEP_THEIR_CATALOGUE_NUMBER)
+        .expect("the catalogue number step");
+
+    let wav = tagged_wave(
+        "Migrated Song",
+        "Chamber Ensemble",
+        "Baroque Pressings",
+        "Antonio Vivaldi",
+        "Harvest",
+        "SHVL 804",
+    );
+    let size = wav.len() as i64;
+    let modified = 1_700_000_000_000_i64;
+    let uri = format!("{FOLDER}migrated.wav");
+
+    let laid = Connection::open(catalog_file.path()).expect("a catalog");
+
+    laid.create_scalar_function(
+        "folded",
+        1,
+        FunctionFlags::SQLITE_UTF8 | FunctionFlags::SQLITE_DETERMINISTIC,
+        |context| Ok(resonate_core::folded_letters(&context.get::<String>(0)?)),
+    )
+    .expect("the fold");
+    refolding_on(&laid).expect("the refold");
+
+    for step in &MIGRATIONS[..before] {
+        laid.execute_batch(step).expect("an earlier step");
+    }
+
+    laid.execute(
+        "INSERT INTO documents (id, uri, name, title, artist, album, duration_ms, rate, codec, size, modified, indexed_by)
+         VALUES (7, ?1, 'migrated.wav', 'Migrated Song', 'Chamber Ensemble', 'Baroque Pressings', 1000, 44100, 'WAV', ?2, ?3, ?4)",
+        params![uri, size, modified, INDEXING_REVISION - 1],
+    )
+    .expect("a song stamped under the previous revision");
+    laid.pragma_update(
+        None,
+        "user_version",
+        u32::try_from(before).expect("a count"),
+    )
+    .expect("the stamp");
+    drop(laid);
+
+    let harness = Harness::over_the_catalog_in(&catalog_file);
+
+    fs::write(harness.folder.join("migrated.wav"), &wav).expect("a tagged wave");
+
+    let scanned = harness
+        .player
+        .scan_document(uri, "migrated.wav".into(), size as u64, modified)
+        .expect("a rescan after the revision moved");
+
+    assert_eq!(scanned.id, 7);
+
+    let indexed_by: Option<i64> = harness
+        .player
+        .catalog
+        .0
+        .lock()
+        .query_row("SELECT indexed_by FROM documents WHERE id = 7", [], |row| {
+            row.get(0)
+        })
+        .expect("the updated revision");
+
+    assert_eq!(indexed_by, Some(INDEXING_REVISION));
+
+    for query in [
+        "catalogue:shvl",
+        "catalog:804",
+        "catno:=\"SHVL 804\"",
+        "composer:vivaldi",
+        "label:harvest",
+    ] {
+        let found = harness
+            .player
+            .search_library(query.into(), 10)
+            .expect("a search");
+        let titles: Vec<&str> = found
+            .tracks
+            .iter()
+            .map(|track| track.title.as_str())
+            .collect();
+
+        assert_eq!(titles, ["Migrated Song"], "{query}");
+    }
 }

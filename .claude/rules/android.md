@@ -1573,10 +1573,17 @@ genre, never lyrics; `title:`, `artist:` (artist or album artist), `album:`, `ge
 scope; quotes ask a run of whole words inside one name; `artist:=Kestrel` asks the whole name (not
 *Airiel*); `-` denies one token; `or` alternates. `albumartist:` (`Field::AlbumArtist`) reads the
 album artist a row's tags declare, else the song's artist where it has an album, as the desktop owns
-an album. `composer:`, `label:` and `catalogue:` reach no field, so they hold nothing and their denial
-everything: a document keeps its composer and label for filing alone (`mobile.md`), which the search
-does not read, and no catalogue number
-(`an_album_artist_is_asked_apart_from_the_songs_artist_and_credits_the_phone_lacks_hold_nothing`). Terms answered: `year:`, `length:`, `rate:`,
+an album. `composer:`, `label:` and `catalogue:` (and `catalog:`, `catno:`) narrow without ranking
+or matching inside a word, matching the desktop: a word begins any word of the value, a quoted
+phrase asks consecutive whole words, `:=` asks a whole name (splitting listed composers on
+`LISTED_APART_BY`), a bare word reaches none of the three, `label:` and `catalogue:` are album facts
+held on `AlbumGroup` (so a song with no album holds neither), a denial holds every song holding
+none, and `did_you_mean` corrects `composer:` and `label:` but never `catalogue:`; distinct values
+are interned once in `Index::listed` as `Listed` entries indexed by `Interned` (`Option<NonZeroU32>`)
+(`an_album_artist_is_asked_apart_from_the_songs_artist`,
+`composer_label_and_catalogue_answer_by_word_phrase_whole_name_and_denial`,
+`did_you_mean_corrects_a_composer_and_a_label_but_never_a_catalogue_number`,
+`the_desktops_sql_and_the_phones_memory_answer_composer_label_and_catalogue_alike`). Terms answered: `year:`, `length:`, `rate:`,
 `depth:` (`bits`), `codec:`, `plays:` (with `@` windows over listens), `played:`, `is:` lossless,
 lossy, mono, stereo, multichannel, hires, favourite. `added:` (a row's `added` second, `Row::added`; an undated row answers neither way), and `is:fake`/`suspect` (the
 `studies` verdict, read apart from the index as `Studied`, stamped by the counts and id sums of its

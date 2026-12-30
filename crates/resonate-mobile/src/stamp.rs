@@ -5,7 +5,7 @@ use crate::{
     catalog::{Catalog, read},
 };
 
-pub(crate) const INDEXING_REVISION: i64 = 3;
+pub(crate) const INDEXING_REVISION: i64 = 4;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct DocumentStamp {

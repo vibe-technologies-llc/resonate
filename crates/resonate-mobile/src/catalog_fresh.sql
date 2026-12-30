@@ -32,7 +32,7 @@ CREATE TABLE documents (
     size          INTEGER,
     modified      INTEGER,
     indexed_by    INTEGER
-, added INTEGER, packets INTEGER, frames INTEGER, downloaded INTEGER, withdrawn INTEGER NOT NULL DEFAULT 0, composer TEXT NOT NULL DEFAULT '', label TEXT NOT NULL DEFAULT '') STRICT;
+, added INTEGER, packets INTEGER, frames INTEGER, downloaded INTEGER, withdrawn INTEGER NOT NULL DEFAULT 0, composer TEXT NOT NULL DEFAULT '', label TEXT NOT NULL DEFAULT '', catalog_number TEXT NOT NULL DEFAULT '') STRICT;
 
 CREATE TABLE resume (
     id          INTEGER PRIMARY KEY CHECK (id = 1),
