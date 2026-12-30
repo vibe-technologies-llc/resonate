@@ -11,14 +11,10 @@ ordering are in [ROADMAP.md](ROADMAP.md).
 
 ## Playback
 
-- [M · 0.27.0] Every Opus link after the first of a chained Ogg file plays its pre-skip, 312 frames
-  (6.5 ms) of priming, and loses as many frames of music at its end, sought into or not: the reader
-  names a later link's pre-skip as its track's delay and puts no leading trim on a packet
-- [M · 0.27.0] A seek near the head of a later link of a chained Ogg Vorbis file lands wrong: within
-  312 frames of it 128 frames are lost, and 1,000 frames in it lands 448 off, where 30,000 in is
-  exact. Measured on a two-link file ffmpeg wrote
-- [S · 0.27.0] A seek into a later link of a chained Ogg Opus file whose timestamps start above zero
-  lands 24 frames from where it was asked
+- [S · 0.27.1] An unchained Ogg file whose timestamps start above zero counts that offset toward its
+  length, and an Opus one plays as many frames too many at its end (24 in the file measured)
+- [S · 0.27.1] A seek into a 48 kHz link of a chained Ogg file that opens at 44.1 kHz lands 1 or 2
+  frames off, positions being counted on the first link's rate
 
 ## Window
 
