@@ -241,12 +241,11 @@ pub fn read_response(bytes: &[u8]) -> Result<Reading> {
         }
     }
 
-    let found = points.len();
     let response = Response::from_points(points).ok_or(Error::NoMeasuredPoints)?;
 
     if response.points().len() < POINTS_AT_LEAST {
         return Err(Error::TooFewMeasuredPoints {
-            found,
+            found: response.points().len(),
             least: POINTS_AT_LEAST,
         });
     }
@@ -473,6 +472,19 @@ mod tests {
     fn a_file_of_fewer_points_than_a_response_needs_is_refused_with_how_many_it_held() {
         assert!(matches!(
             read_response(b"100 1\n200 2\n400 3\n"),
+            Err(Error::TooFewMeasuredPoints {
+                found: 3,
+                least: POINTS_AT_LEAST
+            })
+        ));
+    }
+
+    #[test]
+    fn a_refusal_for_too_few_points_counts_the_frequencies_kept_and_not_their_repeats() {
+        let repeated = "100 1\n200 2\n400 3\n".repeat(POINTS_AT_LEAST);
+
+        assert!(matches!(
+            read_response(repeated.as_bytes()),
             Err(Error::TooFewMeasuredPoints {
                 found: 3,
                 least: POINTS_AT_LEAST
