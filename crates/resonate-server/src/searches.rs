@@ -52,7 +52,9 @@ impl Searches {
     }
 
     pub fn remember(&self, target: &str, content_type: Option<&str>, body: &[u8]) {
-        if self.kept_for.is_zero() || body.len() > self.bytes_at_most {
+        let weight = weight(target, content_type, body);
+
+        if self.kept_for.is_zero() || weight > self.bytes_at_most {
             return;
         }
 
@@ -60,7 +62,7 @@ impl Searches {
 
         kept.forget(target);
 
-        while kept.bytes + body.len() > self.bytes_at_most {
+        while kept.bytes + weight > self.bytes_at_most {
             let Some(oldest) = kept.order.front().cloned() else {
                 break;
             };
@@ -68,7 +70,7 @@ impl Searches {
             kept.forget(&oldest);
         }
 
-        kept.bytes += body.len();
+        kept.bytes += weight;
         kept.order.push_back(target.to_owned());
         kept.answers.insert(
             target.to_owned(),
@@ -91,10 +93,20 @@ impl Searches {
     }
 }
 
+fn weight(target: &str, content_type: Option<&str>, body: &[u8]) -> usize {
+    let target_kept_twice = target.len().saturating_mul(2);
+
+    target_kept_twice
+        .saturating_add(content_type.map_or(0, str::len))
+        .saturating_add(body.len())
+}
+
 impl Kept {
     fn forget(&mut self, target: &str) {
         if let Some(forgotten) = self.answers.remove(target) {
-            self.bytes -= forgotten.answer.body.len();
+            let answer = &forgotten.answer;
+
+            self.bytes -= weight(target, answer.content_type.as_deref(), &answer.body);
             self.order.retain(|ordered| ordered != target);
         }
     }
@@ -142,7 +154,7 @@ mod tests {
 
     #[test]
     fn the_oldest_answers_go_first_when_the_bytes_are_spent() {
-        let searches = Searches::new(HOUR, 10);
+        let searches = Searches::new(HOUR, 12);
 
         searches.remember("a", None, b"1234");
         searches.remember("b", None, b"1234");
@@ -165,6 +177,30 @@ mod tests {
         assert_eq!(body_of(&searches, "a"), Some(b"5678".to_vec()));
         assert_eq!(body_of(&searches, "b"), None);
         assert_eq!(searches.len(), 1);
+    }
+
+    #[test]
+    fn the_target_and_the_content_type_spend_the_budget_as_the_body_does() {
+        let target = "a".repeat(10);
+        let weighed = 2 * target.len() + JSON.len() + 1;
+        let searches = Searches::new(HOUR, 2 * weighed - 1);
+
+        searches.remember(&target, Some(JSON), b"1");
+        searches.remember(&"b".repeat(10), Some(JSON), b"2");
+
+        let kept_after_two = searches.len();
+        let too_small = Searches::new(HOUR, weighed - 1);
+
+        too_small.remember(&target, Some(JSON), b"1");
+        searches
+            .recalled(&"b".repeat(10))
+            .expect("the later one is kept");
+        searches.remember(&"b".repeat(10), None, b"2");
+        searches.remember("c", Some(JSON), b"3");
+
+        assert_eq!(kept_after_two, 1);
+        assert!(too_small.is_empty());
+        assert_eq!(searches.len(), 2);
     }
 
     #[test]

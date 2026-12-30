@@ -449,7 +449,9 @@ admitted: the key check comes first, so a stranger reads nothing from either.
   several ranges, a malformed one, or any range of a track whose length the upstream did not give is
   answered whole, which `resonate_fetch::Ranged` reads on (`ranges.rs` holds the grammar).
 - **Searches, in memory** (`--search-minutes`, 10; 0 keeps none): a `200` to a `GET /search/` is
-  remembered by its target, at most 8 MiB in all, the oldest first out. Only searches: a
+  remembered by its target, at most 8 MiB in all, the oldest first out, each answer weighed
+  with its target (kept twice, as the key and in the order) and its content type beside its body
+  (`the_target_and_the_content_type_spend_the_budget_as_the_body_does`). Only searches: a
   `/playback/requests/` answer is a queue's state and is never kept, nor is a non-200.
 
 ## The web socket listener (`web.rs`, `serve_web`)

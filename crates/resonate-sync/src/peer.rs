@@ -2796,7 +2796,8 @@ mod tests {
         .encoded()
         .len();
 
-        assert!(HOLDINGS_CEILING.items >= 2_000_000);
+        const { assert!(HOLDINGS_CEILING.items >= 2_000_000) };
+
         assert!(item * 2_000_000 <= HOLDINGS_CEILING.bytes, "{item}");
     }
 
