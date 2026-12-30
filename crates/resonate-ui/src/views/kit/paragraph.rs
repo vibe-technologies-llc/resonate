@@ -696,7 +696,7 @@ pub(crate) mod drawn {
 
     pub(crate) fn shaped_as_on_screen(cx: &TestAppContext) -> TestAppContext {
         TestAppContext::builder()
-            .with_scheduler(cx.scheduler().clone())
+            .with_driver(cx.driver().clone())
             .with_text_system(gpui_platform::current_platform(true).text_system())
             .build()
     }

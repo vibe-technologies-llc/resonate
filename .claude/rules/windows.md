@@ -129,7 +129,7 @@ no workspace crate, and hands out a safe API over the `windows` crate:
   `console_input_mode` (`GetConsoleMode` of `CONIN$`).
 - **COM is the caller's**: `EndpointVolume::of` makes its enumerator with `CoCreateInstance`, so
   the thread must already be in an apartment (the WASAPI threads enter the multithreaded one
-  through `wasapi::initialize_mta`); one in none is refused `CO_E_NOTINITIALIZED` as an `Error`.
+  through `windows_core::init_mta`); one in none is refused `CO_E_NOTINITIALIZED` as an `Error`.
 - Errors are `Error::{Windows, WindowsOnFile} { op: Op, source: HResult }` (the code the call
   returned, printed as eight hex digits with the system's message beside it on Windows), `Io` for a
   stream copied through `std`, `NulInName`, `CounterStandsStill`, but for `ClientPipe`, a stream,
@@ -182,7 +182,7 @@ no workspace crate, and hands out a safe API over the `windows` crate:
   `fill_buffer` shifts each word left by eight (`wire_of`: S16 is 16/16, S24 32/24, S32 32/32, F32
   32/32 float).
 - **A stream is a thread of its own** (`resonate-wasapi-stream`): every COM object is made on it
-  (`initialize_mta` first), opens are answered through a one-slot channel within five seconds, and
+  (`enter_the_apartment` first), opens are answered through a one-slot channel within five seconds, and
   orders arrive on a channel the loop reads between events (`Order`: a `StreamCommand`, or a
   reshape taken). `SetActive(true)` fills the buffer once and starts the client (and is nothing on a
   stream already streaming, as the engine sends it after every reshape), `SetActive(false)` stops
@@ -670,12 +670,13 @@ PipeWire sink is `admit`) and `endpoints.rs` (naming, the listing, the choice of
 projections (`Windows.UI.Notifications`, `Windows.Data.Xml.Dom`, `Windows.Networking.Connectivity`;
 the features `Data_Xml_Dom`, `Foundation`, `Networking_Connectivity` and `UI_Notifications`;
 the media transport below adds `Media`, `Media_Playback`, `Storage` and `Storage_Streams`, and
-nothing else is enabled). `RoInitialize` and `CoInitializeEx` are `unsafe fn`s there, so a thread enters the
-multithreaded apartment through the `wasapi` crate's safe `initialize_mta` (`apartment.rs`'s
-`enter_the_apartment`), as the render and capture threads do, and never leaves it: since wasapi
-0.28 leaving (`deinitialize`) is an `unsafe fn`, and the system lets the apartment
-go with the thread; a Windows Runtime call on a thread
-in no apartment fails `CO_E_NOTINITIALIZED`. Errors are `Error::Windows { op: WindowsOp, source }`.
+nothing else is enabled). `RoInitialize` and `CoInitializeEx` are `unsafe fn`s there, so the
+multithreaded apartment is entered through `windows-core`'s safe `init_mta` (`apartment.rs`'s
+`enter_the_apartment`), as the render and capture threads do. It keeps the process's one
+multithreaded apartment alive until the process ends (a hold on it that is never given back), so
+every thread that chose no apartment of its own is in it and a single-threaded one is left as it is;
+each call takes another hold, so `resonate-wasapi`, which asks at every survey, asks once. A Windows
+Runtime call in a process with no apartment fails `CO_E_NOTINITIALIZED`. Errors are `Error::Windows { op: WindowsOp, source }`.
 
 - **A toast is the song-change notification of Linux, word for word** (`mpris.md`: `Shown`,
   `Telling::of(attended, notifies)`, so the `notify` setting and the held-back-while-the-window-is-

@@ -97,7 +97,7 @@ clone, `library.md`) and, on iOS, `resonate-mobile` alone.
 
 `resonate-win32` takes the `windows` crate (the `Win32_*` features it calls, listed in its manifest,
 `Win32_System_Console` only under its `console` feature) and `windows-core` (`std`, for
-`#[implement]` and `HSTRING`), at the `wasapi` crate's versions, so no second copy is built: `wasapi`,
+`#[implement]` and `HSTRING`), at the `wasapi` crate's versions, so our own crates build one copy of them: `wasapi`,
 `windows` (no features) and `windows-core` are written once in `[workspace.dependencies]`, and each
 crate adds the features it calls, so a bump moves every user together. It
 reaches no workspace crate and is reached by `resonate-wasapi`, `resonate-codec`, `resonate-mpris`, `resonate-discord` and the binary
@@ -109,7 +109,7 @@ in its errors.
 Everywhere else Windows reaches its COM and Win32 calls through safe wrapper crates: `wasapi`
 (`resonate-wasapi`'s device enumeration, endpoint notifications, render client and audio clock;
 `resonate-listen`'s capture endpoints, loopback capture and measuring playback), `thread-priority`
-(the fallback where MMCSS refuses the stream thread), `interprocess` (the window's named pipe, `resonate-mpris`, and the fake Discord `resonate-discord`'s Windows tests serve), `keepawake` (the machine awake while playing), `windows` (`resonate-mpris`'s toasts, connection cost and media transport through the Windows Runtime's safe projections, eight features: `Data_Xml_Dom`, `Foundation`, `Media`, `Media_Playback`, `Networking_Connectivity`, `Storage`, `Storage_Streams`, `UI_Notifications`; the `wasapi` crate again for its safe apartment), `ctrlc` and `crossterm` (the binary's interrupts and key reading), `fs4` (the spool's free space), `trash` (the
+(the fallback where MMCSS refuses the stream thread), `interprocess` (the window's named pipe, `resonate-mpris`, and the fake Discord `resonate-discord`'s Windows tests serve), `keepawake` (the machine awake while playing), `windows` (`resonate-mpris`'s toasts, connection cost and media transport through the Windows Runtime's safe projections, eight features: `Data_Xml_Dom`, `Foundation`, `Media`, `Media_Playback`, `Networking_Connectivity`, `Storage`, `Storage_Streams`, `UI_Notifications`; `windows-core` in `resonate-wasapi` and `resonate-listen` for its safe apartment), `ctrlc` and `crossterm` (the binary's interrupts and key reading), `fs4` (the spool's free space), `trash` (the
 recycle bin), `same-file` (core's same-entry test). Each is a `cfg(windows)` target dependency, so
 none is built elsewhere, but for three a Mac takes as well, `cfg(any(windows, target_os = "macos"))`:
 `keepawake` (an IOKit power assertion, idle sleep alone), `trash` (Finder's Trash through
@@ -468,6 +468,10 @@ here, add it there.
   0.11: `ape-decoder` and `flacenc` take it; **`miniz_oxide` 0.8** beside 0.9: `png`
   (under `image`) takes it while `flate2` takes 0.9. None is ours to move; each goes
   when its dependent moves.
+- **`windows` and `windows-core` 0.62** (with their `windows-*` family) beside the workspace's 0.101, on
+  Windows alone: gpui's Windows platform and renderer, AccessKit's Windows adapter, `keepawake`, `trash` and
+  `thread-priority` take 0.62, while `wasapi` 0.29 is on 0.101. No value of one crosses to the other;
+  the copy goes when the last of them moves.
 - **gpui's rev brings its own older lines**: `rand` 0.9 and `getrandom` 0.3 beside the newer ones;
   they go when gpui moves. Its `jiff` and `ashpd` are the workspace's lines (1.1 and 0.14).
 - **`if-addrs` is held at 0.15, `mdns-sd`'s line**: `mdns-sd` 0.23.1, the latest, takes 0.15, and

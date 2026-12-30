@@ -1,5 +1,6 @@
 use std::io;
 
+use parking_lot::Once;
 use resonate_audio::{Error, HardwareVolume, Operation, Plugged, SinkPort, SinkResult, gain_of};
 use resonate_core::{ChannelCount, ChannelLayout, SampleFormat, SampleRate};
 use resonate_win32::EndpointVolume;
@@ -36,7 +37,11 @@ pub(crate) fn status_of(error: &WasapiError) -> Option<Status> {
 }
 
 pub(crate) fn enter_the_apartment() {
-    let _ = wasapi::initialize_mta();
+    static ENTERED: Once = Once::new();
+
+    ENTERED.call_once(|| {
+        let _ = windows_core::init_mta();
+    });
 }
 
 pub(crate) fn wave_of(format: SampleFormat, rate: SampleRate, layout: ChannelLayout) -> WaveFormat {

@@ -4,7 +4,7 @@ use resonate_audio::{Error, Operation};
 use wasapi::WasapiError;
 
 pub(crate) fn enter_the_apartment() {
-    let _ = wasapi::initialize_mta();
+    let _ = windows_core::init_mta();
 }
 
 pub(crate) fn backend_error(op: Operation, source: WasapiError) -> Error {

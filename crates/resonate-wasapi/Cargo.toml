@@ -18,6 +18,7 @@ tracing.workspace = true
 resonate-win32.workspace = true
 thread-priority = { version = "3.1.1", default-features = false }
 wasapi.workspace = true
+windows-core.workspace = true
 
 [lints]
 workspace = true

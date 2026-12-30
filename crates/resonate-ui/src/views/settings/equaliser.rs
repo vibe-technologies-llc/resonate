@@ -928,6 +928,7 @@ impl RootView {
             files: true,
             directories: false,
             multiple: false,
+            starting_directory: None,
             prompt: Some(SharedString::new_static(prompt)),
         });
 
@@ -2084,6 +2085,7 @@ impl RootView {
             files: true,
             directories: false,
             multiple: false,
+            starting_directory: None,
             prompt: Some(words::settings_equaliser::import_2().into()),
         });
 
@@ -2657,6 +2659,7 @@ impl RootView {
             files: true,
             directories: false,
             multiple: false,
+            starting_directory: None,
             prompt: Some(SharedString::new_static(words::settings_equaliser::choose())),
         });
 
@@ -2888,6 +2891,7 @@ fn speaker_options(label: &'static str) -> PathPromptOptions {
         files: true,
         directories: false,
         multiple: false,
+        starting_directory: None,
         prompt: Some(SharedString::new_static(label)),
     }
 }

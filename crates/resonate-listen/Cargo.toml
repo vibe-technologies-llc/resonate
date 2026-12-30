@@ -22,6 +22,7 @@ resonate-pipewire.workspace = true
 [target.'cfg(windows)'.dependencies]
 resonate-audio.workspace = true
 wasapi.workspace = true
+windows-core.workspace = true
 
 [target.'cfg(target_os = "macos")'.dependencies]
 resonate-apple.workspace = true

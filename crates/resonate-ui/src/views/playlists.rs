@@ -1543,6 +1543,7 @@ impl RootView {
             files: true,
             directories: false,
             multiple: true,
+            starting_directory: None,
             prompt: Some(SharedString::new_static(words::playlists::import())),
         });
 

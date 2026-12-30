@@ -33,10 +33,10 @@ window = [
     "dep:rustix",
     "dep:smallvec",
     "dep:socket2",
-    "dep:subtle",
     "dep:thiserror",
     "dep:tracing",
     "dep:tracing-subscriber",
+    "dep:typenum",
     "dep:zstd",
     "resonate-ui/lab"
 ]
@@ -66,8 +66,8 @@ mio = { workspace = true, optional = true }
 percent-encoding = { version = "2.3.2", optional = true }
 rustix = { workspace = true, features = ["system"], optional = true }
 socket2 = { workspace = true, features = ["all"], optional = true }
-subtle = {
-    version = "2.6.1",
+typenum = {
+    version = "1.20.1",
     default-features = false,
     features = ["const-generics"],
     optional = true

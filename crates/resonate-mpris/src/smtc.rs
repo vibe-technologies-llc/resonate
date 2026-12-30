@@ -252,7 +252,7 @@ fn answer(controls: &SystemMediaTransportControls, shared: &Arc<Shared>) -> Resu
                 .and_then(|arguments| arguments.RequestedPlaybackPosition().ok());
 
             if let Some(asked) = asked {
-                refused(moved_to(&seeking, asked.Duration));
+                refused(moved_to(&seeking, asked.duration));
             }
             Ok(())
         }))
@@ -353,7 +353,7 @@ fn cover(art: &str) -> Result<RandomAccessStreamReference> {
 }
 
 const fn span(ticks: i64) -> TimeSpan {
-    TimeSpan { Duration: ticks }
+    TimeSpan { duration: ticks }
 }
 
 fn report(outcome: Result<()>) {

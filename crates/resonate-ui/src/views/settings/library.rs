@@ -627,6 +627,7 @@ impl RootView {
             files: false,
             directories: true,
             multiple: true,
+            starting_directory: None,
             prompt: Some(SharedString::new_static(words::settings_library::add())),
         });
 
@@ -1881,6 +1882,7 @@ impl RootView {
             files: false,
             directories: true,
             multiple: false,
+            starting_directory: None,
             prompt: Some(SharedString::new_static(words::settings_library::choose())),
         });
 

@@ -167,5 +167,5 @@ fn key_pressed(arguments: &IInspectable) -> Option<String> {
         .ok()?
         .Arguments()
         .ok()
-        .map(|key| key.to_string())
+        .map(|key| key.to_string_lossy())
 }

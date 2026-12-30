@@ -2655,7 +2655,7 @@ mod tests {
     fn names_that_fit_stay_whole_and_long_names_end_in_an_ellipsis(cx: &mut gpui::TestAppContext) {
         let platform = gpui_platform::current_platform(true);
         let mut real = gpui::TestAppContext::builder()
-            .with_scheduler(cx.scheduler().clone())
+            .with_driver(cx.driver().clone())
             .with_text_system(platform.text_system())
             .build();
 

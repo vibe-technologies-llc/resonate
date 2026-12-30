@@ -204,7 +204,7 @@ fn an_artists_picture_stands_at_its_side_from_the_first_frame_its_page_draws(
         driven.root.update(&mut driven.cx, |root, cx| {
             root.opened(Selection::Artist(artist), cx);
         });
-        driven.cx.update(|window, cx| window.draw(cx).clear(cx));
+        driven.cx.update(|window, cx| window.draw(cx));
 
         let first = driven.cx.debug_bounds(kit::HERO_ART);
 
