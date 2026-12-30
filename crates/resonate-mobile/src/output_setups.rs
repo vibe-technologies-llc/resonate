@@ -1,18 +1,18 @@
 use std::collections::BTreeMap;
 
-use resonate_core::{SetupName, Setups};
+use resonate_core::{Balance, SetupName, Setups};
 use rusqlite::{Connection, OptionalExtension, Row, params};
 
 use crate::{
     ChannelFold, EqualiserCurve, Error, GainMode, LossyRestoration, MobilePlayer,
-    PlaybackPreferences, ResamplingPhase, ResamplingQuality, Result, StoreOp,
+    PlaybackPreferences, Polarity, ResamplingPhase, ResamplingQuality, Result, StoreOp,
     equaliser::{equaliser_text, parse_eq_profile},
     playback::CrossfeedLevel,
 };
 
 const THE_SETUPS_OF_A_ROUTE: &str = "
 SELECT name, curve, curve_name, replay_gain, quality, phase, restoration, crossfeed,
-       room_correction, channels
+       room_correction, channels, balance, swap_channels, invert_polarity
   FROM output_setups
  WHERE route = ?1";
 
@@ -23,8 +23,8 @@ const FORGET_THE_SETUPS: &str = "DELETE FROM output_setups WHERE route = ?1";
 const KEEP_A_SETUP: &str = "
 INSERT INTO output_setups
     (route, name, curve, curve_name, replay_gain, quality, phase, restoration, crossfeed,
-     room_correction, channels)
-VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)";
+     room_correction, channels, balance, swap_channels, invert_polarity)
+VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14)";
 
 const CHOOSE_A_SETUP: &str = "INSERT INTO output_setups_chosen (route, name) VALUES (?1, ?2)";
 
@@ -37,6 +37,9 @@ struct PhoneSetup {
     restoration: LossyRestoration,
     crossfeed: CrossfeedLevel,
     channel_fold: ChannelFold,
+    balance: i8,
+    swap_channels: bool,
+    invert_polarity: Polarity,
     room_correction: bool,
 }
 
@@ -50,6 +53,9 @@ impl PhoneSetup {
             restoration: preferences.restoration,
             crossfeed: preferences.crossfeed,
             channel_fold: preferences.channel_fold,
+            balance: Balance::clamped(preferences.balance).hundredths(),
+            swap_channels: preferences.swap_channels,
+            invert_polarity: preferences.invert_polarity,
             room_correction,
         }
     }
@@ -63,6 +69,9 @@ impl PhoneSetup {
             restoration: self.restoration,
             crossfeed: self.crossfeed,
             channel_fold: self.channel_fold,
+            balance: self.balance,
+            swap_channels: self.swap_channels,
+            invert_polarity: self.invert_polarity,
             ..standard
         }
     }
@@ -78,6 +87,9 @@ impl PhoneSetup {
         let crossfeed = spelt(&row.get::<_, String>(7)?, CROSSFEEDS);
         let room_correction = row.get(8)?;
         let channel_fold = spelt(&row.get::<_, String>(9)?, FOLDS);
+        let balance = Balance::clamped(row.get::<_, i8>(10)?).hundredths();
+        let swap_channels = row.get(11)?;
+        let invert_polarity = spelt(&row.get::<_, String>(12)?, POLARITIES);
 
         let read = parse_eq_profile(curve.into_bytes(), curve_name).map(|read| Self {
             equaliser: read.curve,
@@ -87,6 +99,9 @@ impl PhoneSetup {
             restoration,
             crossfeed,
             channel_fold,
+            balance,
+            swap_channels,
+            invert_polarity,
             room_correction,
         });
 
@@ -131,6 +146,13 @@ const FOLDS: &[(ChannelFold, &str)] = &[
     (ChannelFold::Source, "source"),
     (ChannelFold::Stereo, "stereo"),
     (ChannelFold::Mono, "mono"),
+];
+
+const POLARITIES: &[(Polarity, &str)] = &[
+    (Polarity::Normal, "none"),
+    (Polarity::InvertLeft, "left"),
+    (Polarity::InvertRight, "right"),
+    (Polarity::InvertBoth, "both"),
 ];
 
 fn spelt<T: Copy + Default>(text: &str, spellings: &[(T, &str)]) -> T {
@@ -239,6 +261,9 @@ fn write_setups(
                     spelling(setup.crossfeed, CROSSFEEDS),
                     setup.room_correction,
                     spelling(setup.channel_fold, FOLDS),
+                    setup.balance,
+                    setup.swap_channels,
+                    spelling(setup.invert_polarity, POLARITIES),
                 ],
             )?;
         }

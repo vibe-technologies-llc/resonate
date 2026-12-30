@@ -8,7 +8,7 @@ import Testing
     private static let compactDisc = SignalFormat(rate: 44_100, bits: 16, float: false, channels: 2)
     private static let everyStage: [SignalStage] = [
         .remix, .speed, .restoration, .singAlong, .resample, .roomCorrection, .crossfeed, .equaliser,
-        .replayGain, .volume, .peakGuard, .dither, .rounding,
+        .replayGain, .volume, .balance, .peakGuard, .dither, .rounding,
     ]
 
     private static func route(_ kind: RouteKind?, _ name: String?, _ format: SignalFormat = compactDisc) -> SignalRoute {
@@ -17,7 +17,7 @@ import Testing
 
     @Test func theCompactLineSaysTheSourceAndWhatReachesTheOutput() {
         let untouched = SignalPath(
-            source: Self.flac, stages: [], foldedThrough: nil, mode: .bitPerfect, route: Self.route(.usb, "FiiO K5")
+            source: Self.flac, stages: [], foldedThrough: nil, balance: nil, mode: .bitPerfect, route: Self.route(.usb, "FiiO K5")
         )
 
         #expect(SignalWords.compact(untouched) == "FLAC · 44.1 kHz · 16-bit · Bit-perfect")
@@ -30,6 +30,7 @@ import Testing
             source: surround,
             stages: [.remix, .resample, .equaliser, .dither],
             foldedThrough: nil,
+            balance: nil,
             mode: .converted,
             route: Self.route(nil, nil, SignalFormat(rate: 48_000, bits: 16, float: false, channels: 2))
         )
@@ -41,18 +42,45 @@ import Testing
 
     @Test func aRemixThroughAFoldSaysTheLayoutItFoldedThroughBetweenTheTwo() {
         let throughMono = SignalPath(
-            source: Self.flac, stages: [.remix], foldedThrough: 1, mode: .converted, route: Self.route(nil, nil)
+            source: Self.flac, stages: [.remix], foldedThrough: 1, balance: nil, mode: .converted, route: Self.route(nil, nil)
         )
         let throughThePair = SignalPath(
             source: SignalSource(codec: "FLAC", lossless: true, rate: 48_000, bits: 24, channels: 6),
             stages: [.remix],
             foldedThrough: 2,
+            balance: nil,
             mode: .converted,
             route: Self.route(nil, nil, SignalFormat(rate: 48_000, bits: 24, float: false, channels: 6))
         )
 
         #expect(SignalWords.stageDetail(.remix, of: throughMono) == "stereo to mono to stereo")
         #expect(SignalWords.stageDetail(.remix, of: throughThePair) == "6 channels to stereo to 6 channels")
+    }
+
+    @Test func aBalanceStageNamesEachActiveAdjustment() {
+        let shifted = SignalPath(
+            source: Self.flac,
+            stages: [.balance],
+            foldedThrough: nil,
+            balance: SignalBalance(balance: -30, swapChannels: false, invertPolarity: .normal),
+            mode: .converted,
+            route: Self.route(nil, nil)
+        )
+        let combined = SignalPath(
+            source: Self.flac,
+            stages: [.balance],
+            foldedThrough: nil,
+            balance: SignalBalance(balance: 20, swapChannels: true, invertPolarity: .invertBoth),
+            mode: .converted,
+            route: Self.route(nil, nil)
+        )
+
+        #expect(SignalWords.stage(.balance) == "Balance")
+        #expect(SignalWords.stageDetail(.balance, of: shifted) == "Balance 30% L")
+        #expect(
+            SignalWords.stageDetail(.balance, of: combined)
+                == "Balance 20% R · Channels swapped · Both polarities inverted"
+        )
     }
 
     @Test func everyStageAndModeIsSaidInWordsOfItsOwn() {

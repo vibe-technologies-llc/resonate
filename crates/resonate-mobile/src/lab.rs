@@ -898,6 +898,9 @@ mod tests {
             "dsdLikePcm": preferences.dsd_like_pcm,
             "crossfeed": format!("{:?}", preferences.crossfeed),
             "channelFold": format!("{:?}", preferences.channel_fold),
+            "balance": preferences.balance,
+            "swapChannels": preferences.swap_channels,
+            "invertPolarity": format!("{:?}", preferences.invert_polarity),
             "carriesTheQueueOver": preferences.carries_the_queue_over,
             "skipRepeatsTheQueue": preferences.skip_repeats_the_queue,
             "previousRestarts": preferences.previous_restarts,
@@ -1053,6 +1056,11 @@ mod tests {
                 .map(|stage| format!("{stage:?}"))
                 .collect::<Vec<_>>(),
             "foldedThrough": path.folded_through,
+            "balance": path.balance.map(|balance| json!({
+                "balance": balance.balance,
+                "swapChannels": balance.swap_channels,
+                "invertPolarity": format!("{:?}", balance.invert_polarity),
+            })),
             "mode": format!("{:?}", path.mode),
             "route": {
                 "kind": path.route.kind.map(|kind| format!("{kind:?}")),

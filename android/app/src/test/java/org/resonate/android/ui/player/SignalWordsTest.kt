@@ -9,7 +9,9 @@ import org.junit.Test
 import org.resonate.android.Bidi
 import org.resonate.android.English
 import org.resonate.android.nativecore.OutputPath
+import org.resonate.android.nativecore.Polarity
 import org.resonate.android.nativecore.RouteKind
+import org.resonate.android.nativecore.SignalBalance
 import org.resonate.android.nativecore.SignalFormat
 import org.resonate.android.nativecore.SignalMode
 import org.resonate.android.nativecore.SignalPath
@@ -33,7 +35,8 @@ class SignalWordsTest {
         route: SignalRoute = route(RouteKind.USB, "FiiO K5"),
         source: SignalSource = flac,
         foldedThrough: UInt? = null,
-    ) = SignalPath(source, stages, foldedThrough, mode, route)
+        balance: SignalBalance? = null,
+    ) = SignalPath(source, stages, foldedThrough, balance, mode, route)
 
     @Test
     fun theCompactLineSaysTheSourceAndWhatReachesTheOutput() {
@@ -88,6 +91,29 @@ class SignalWordsTest {
         assertEquals(
             "6 channels to stereo to 6 channels",
             SignalWords.stageDetail(English, SignalStage.REMIX, throughThePair),
+        )
+    }
+
+    @Test
+    fun aBalanceStageNamesEachActiveAdjustment() {
+        val shifted =
+            path(
+                SignalMode.CONVERTED,
+                listOf(SignalStage.BALANCE),
+                balance = SignalBalance((-30).toByte(), false, Polarity.NORMAL),
+            )
+        val combined =
+            path(
+                SignalMode.CONVERTED,
+                listOf(SignalStage.BALANCE),
+                balance = SignalBalance(20.toByte(), true, Polarity.INVERT_BOTH),
+            )
+
+        assertEquals("Balance", SignalWords.stage(English, SignalStage.BALANCE))
+        assertEquals("Balance 30% L", SignalWords.stageDetail(English, SignalStage.BALANCE, shifted))
+        assertEquals(
+            "Balance 20% R · Channels swapped · Both polarities inverted",
+            SignalWords.stageDetail(English, SignalStage.BALANCE, combined),
         )
     }
 

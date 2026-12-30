@@ -70,6 +70,8 @@ import org.resonate.android.nativecore.SignalMode
 import org.resonate.android.nativecore.SignalPath
 import org.resonate.android.nativecore.SignalRoute
 import org.resonate.android.nativecore.SignalSource
+import org.resonate.android.nativecore.Polarity
+import org.resonate.android.nativecore.SignalBalance
 import org.resonate.android.nativecore.SignalStage
 import org.resonate.android.nativecore.SizedSong
 import org.resonate.android.nativecore.SongFeel
@@ -854,8 +856,16 @@ class LabScene(
                 source = getJSONObject("source").signalSource(),
                 stages = getJSONArray("stages").signalStages(),
                 foldedThrough = count("foldedThrough"),
+                balance = optJSONObject("balance")?.signalBalance(),
                 mode = SignalMode.valueOf(getString("mode").screaming()),
                 route = getJSONObject("route").signalRoute(),
+            )
+
+        private fun JSONObject.signalBalance() =
+            SignalBalance(
+                balance = getInt("balance").toByte(),
+                swapChannels = getBoolean("swapChannels"),
+                invertPolarity = entry<Polarity>("invertPolarity"),
             )
 
         private fun JSONObject.signalSource() =
@@ -922,6 +932,9 @@ class LabScene(
                 dsdLikePcm = getBoolean("dsdLikePcm"),
                 crossfeed = entry<CrossfeedLevel>("crossfeed"),
                 channelFold = entry<ChannelFold>("channelFold"),
+                balance = getInt("balance").toByte(),
+                swapChannels = getBoolean("swapChannels"),
+                invertPolarity = entry<Polarity>("invertPolarity"),
                 carriesTheQueueOver = getBoolean("carriesTheQueueOver"),
                 skipRepeatsTheQueue = getBoolean("skipRepeatsTheQueue"),
                 previousRestarts = getBoolean("previousRestarts"),

@@ -1252,7 +1252,8 @@ the output's or the whole program's.
   the setup of a device it names.
 - **The phones keep theirs in the catalog**, per output route (`mobile.md`'s *Setups of an output*):
   a setup there holds the curve, ReplayGain's mode, quality, phase, restoration, crossfeed, the
-  channels asked of the output and whether room correction is on; the phones have no dither or levelling setting, and one room
+  channels asked of the output, balance, channel swap, polarity inversion and whether room correction
+  is on; the phones have no dither or levelling setting, and one room
   response is kept for the phone.
 
 ## The formats

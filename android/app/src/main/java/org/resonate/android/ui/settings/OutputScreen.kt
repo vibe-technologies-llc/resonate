@@ -63,6 +63,8 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import org.resonate.android.AudioOutput
+import org.resonate.android.BALANCE_LEAST
+import org.resonate.android.BALANCE_MOST
 import org.resonate.android.Bidi
 import org.resonate.android.OutputRoute
 import org.resonate.android.R
@@ -70,7 +72,11 @@ import org.resonate.android.nativecore.ChannelFold
 import org.resonate.android.nativecore.OutputSetupsHeld
 import org.resonate.android.nativecore.OutputStream
 import org.resonate.android.nativecore.PlaybackPreferences
+import org.resonate.android.nativecore.Polarity
+import org.resonate.android.snappedBalance
 import org.resonate.android.ui.Resonate
+import org.resonate.android.ui.components.CommitSlider
+import org.resonate.android.ui.components.LeftToRight
 import org.resonate.android.ui.components.Page
 import org.resonate.android.ui.components.SectionHeader
 import org.resonate.android.ui.components.Sizes
@@ -110,6 +116,14 @@ class OutputViewModel(resonate: Resonate) : ViewModel() {
     fun followSongRate(follows: Boolean) = library.followSongRate(follows)
 
     fun channelFold(fold: ChannelFold) = library.updatePreferences { it.copy(channelFold = fold) }
+
+    fun previewBalance(balance: Byte) = library.previewBalance(balance)
+
+    fun commitBalance(balance: Byte) = library.commitBalance(balance)
+
+    fun swapChannels(swapped: Boolean) = library.updatePreferences { it.copy(swapChannels = swapped) }
+
+    fun invertPolarity(polarity: Polarity) = library.updatePreferences { it.copy(invertPolarity = polarity) }
 
     fun shareCatalog(on: Boolean) = features.catalogOffering.share(on)
 
@@ -187,6 +201,14 @@ interface OutputPresses {
 
     fun chooseChannelFold(fold: ChannelFold)
 
+    fun previewBalance(balance: Byte)
+
+    fun commitBalance(balance: Byte)
+
+    fun swapChannels(swapped: Boolean)
+
+    fun choosePolarity(polarity: Polarity)
+
     fun shareCatalog(on: Boolean)
 
     fun nameCatalog(typed: String)
@@ -208,6 +230,14 @@ private class ModelOutputPresses(private val model: OutputViewModel) : OutputPre
     override fun followSongRate(follows: Boolean) = model.followSongRate(follows)
 
     override fun chooseChannelFold(fold: ChannelFold) = model.channelFold(fold)
+
+    override fun previewBalance(balance: Byte) = model.previewBalance(balance)
+
+    override fun commitBalance(balance: Byte) = model.commitBalance(balance)
+
+    override fun swapChannels(swapped: Boolean) = model.swapChannels(swapped)
+
+    override fun choosePolarity(polarity: Polarity) = model.invertPolarity(polarity)
 
     override fun shareCatalog(on: Boolean) = model.shareCatalog(on)
 
@@ -320,7 +350,10 @@ fun OutputPage(state: OutputState, presses: OutputPresses) {
                     modifier = Modifier.testTag("follow-song-rate"),
                 )
             }
-            state.preferences?.let { current -> channels(current.channelFold, presses) }
+            state.preferences?.let { current ->
+                channels(current.channelFold, presses)
+                balanceControls(current, presses)
+            }
             clampedSamplesWords(state.clamped)?.let { count ->
                 item(key = "clamped") {
                     SettingRow(
@@ -421,6 +454,106 @@ private fun LazyListScope.channels(fold: ChannelFold, presses: OutputPresses) {
         )
     }
     item(key = "channels-note") { Footnote(stringResource(R.string.output_channels_note)) }
+}
+
+private fun LazyListScope.balanceControls(
+    preferences: PlaybackPreferences,
+    presses: OutputPresses,
+) {
+    item(key = "balance") {
+        val words = words()
+        var draft by remember { mutableStateOf<Byte?>(null) }
+        val shown = draft ?: preferences.balance
+        Column(
+            Modifier.fillMaxWidth()
+                .padding(horizontal = Sizes.gutter, vertical = 8.dp)
+                .testTag("balance-section")
+        ) {
+            Row(
+                Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        stringResource(R.string.output_balance),
+                        style = MaterialTheme.typography.bodyLarge,
+                    )
+                    Text(
+                        balanceWords(words, shown),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.testTag("balance-reading"),
+                    )
+                }
+                TextButton(
+                    onClick = {
+                        draft = null
+                        presses.commitBalance(0)
+                    },
+                    enabled = shown != 0.toByte(),
+                    modifier = Modifier.testTag("balance-centre"),
+                ) {
+                    Text(stringResource(R.string.output_balance_centre))
+                }
+            }
+            LeftToRight {
+                Row(
+                    Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        stringResource(R.string.output_balance_left_mark),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    CommitSlider(
+                        value = shown.toFloat(),
+                        onCommit = { moved ->
+                            val settled = snappedBalance(moved)
+                            draft = null
+                            presses.commitBalance(settled)
+                        },
+                        onDraft = { moved ->
+                            val snapped = moved?.let(::snappedBalance)
+                            draft = snapped
+                            if (snapped != null) presses.previewBalance(snapped)
+                        },
+                        range = BALANCE_LEAST.toFloat()..BALANCE_MOST.toFloat(),
+                        centred = true,
+                        trackHeight = 4.dp,
+                        stateText = { balanceWords(words, snappedBalance(it)) },
+                        modifier = Modifier.weight(1f).padding(horizontal = 8.dp).testTag("balance-slider"),
+                    )
+                    Text(
+                        stringResource(R.string.output_balance_right_mark),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        }
+    }
+    item(key = "swap-channels") {
+        SwitchRow(
+            title = stringResource(R.string.output_swap_channels),
+            icon = Icons.Rounded.SwapHoriz,
+            checked = preferences.swapChannels,
+            onCheckedChange = presses::swapChannels,
+            supporting = stringResource(R.string.output_swap_channels_detail),
+            modifier = Modifier.testTag("swap-channels"),
+        )
+    }
+    item(key = "invert-polarity") {
+        ChoiceRow(
+            title = stringResource(R.string.output_polarity),
+            icon = Icons.Rounded.Tune,
+            choices = polarityChoices,
+            selected = preferences.invertPolarity,
+            onChoose = presses::choosePolarity,
+            modifier = Modifier.testTag("invert-polarity"),
+        )
+    }
+    item(key = "balance-note") { Footnote(stringResource(R.string.output_balance_note)) }
 }
 
 private fun LazyListScope.outputSetups(

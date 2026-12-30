@@ -2,8 +2,8 @@ use std::{sync::Arc, time::Duration};
 
 use resonate_core::eq::Profile;
 use resonate_engine::{
-    Command, Crossfeed, Equalisation, FilterPhase, PreviousRestarts, Quality, ReplayGainMode,
-    Restoration, SkipUnderRepeat, SmartShuffle, Until,
+    Balance, ChannelSwap, Command, Crossfeed, Equalisation, FilterPhase, PreviousRestarts, Quality,
+    ReplayGainMode, Restoration, SkipUnderRepeat, SmartShuffle, Until,
 };
 
 use crate::{
@@ -76,6 +76,37 @@ impl From<ChannelFold> for resonate_engine::ChannelFold {
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, uniffi::Enum)]
+pub enum Polarity {
+    #[default]
+    Normal,
+    InvertLeft,
+    InvertRight,
+    InvertBoth,
+}
+
+impl From<Polarity> for resonate_engine::Polarity {
+    fn from(polarity: Polarity) -> Self {
+        match polarity {
+            Polarity::Normal => Self::Normal,
+            Polarity::InvertLeft => Self::InvertLeft,
+            Polarity::InvertRight => Self::InvertRight,
+            Polarity::InvertBoth => Self::InvertBoth,
+        }
+    }
+}
+
+impl From<resonate_engine::Polarity> for Polarity {
+    fn from(polarity: resonate_engine::Polarity) -> Self {
+        match polarity {
+            resonate_engine::Polarity::Normal => Self::Normal,
+            resonate_engine::Polarity::InvertLeft => Self::InvertLeft,
+            resonate_engine::Polarity::InvertRight => Self::InvertRight,
+            resonate_engine::Polarity::InvertBoth => Self::InvertBoth,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, uniffi::Enum)]
 pub enum LossyRestoration {
     #[default]
     Off,
@@ -114,6 +145,9 @@ pub struct PlaybackPreferences {
     pub dsd_like_pcm: bool,
     pub crossfeed: CrossfeedLevel,
     pub channel_fold: ChannelFold,
+    pub balance: i8,
+    pub swap_channels: bool,
+    pub invert_polarity: Polarity,
     pub carries_the_queue_over: bool,
     pub skip_repeats_the_queue: bool,
     pub previous_restarts: bool,
@@ -137,6 +171,9 @@ impl Default for PlaybackPreferences {
             dsd_like_pcm: false,
             crossfeed: CrossfeedLevel::Off,
             channel_fold: ChannelFold::Source,
+            balance: Balance::CENTER.hundredths(),
+            swap_channels: false,
+            invert_polarity: Polarity::Normal,
             carries_the_queue_over: true,
             skip_repeats_the_queue: true,
             previous_restarts: true,
@@ -267,6 +304,22 @@ impl PlaybackPreferences {
 
         if self.channel_fold != previous.channel_fold {
             commands.push(Command::SetChannelFold(self.channel_fold.into()));
+        }
+
+        let balance = Balance::clamped(self.balance);
+
+        if balance != Balance::clamped(previous.balance) {
+            commands.push(Command::SetBalance(balance));
+        }
+
+        if self.swap_channels != previous.swap_channels {
+            commands.push(Command::SetChannelSwap(ChannelSwap::from_bool(
+                self.swap_channels,
+            )));
+        }
+
+        if self.invert_polarity != previous.invert_polarity {
+            commands.push(Command::SetPolarity(self.invert_polarity.into()));
         }
 
         if self.skip_repeats_the_queue != previous.skip_repeats_the_queue {
@@ -470,6 +523,87 @@ mod tests {
                 [Command::SetChannelFold(
                     resonate_engine::ChannelFold::Source
                 )]
+            );
+        }
+    }
+
+    #[test]
+    fn balance_swap_and_polarity_are_sent_where_they_moved_and_read_neutral_until_chosen() {
+        let previous = PlaybackPreferences::default();
+
+        let unmoved = previous.commands(&previous).expect("no commands");
+
+        assert_eq!(previous.balance, 0);
+        assert!(!previous.swap_channels);
+        assert_eq!(previous.invert_polarity, Polarity::Normal);
+        assert!(unmoved.is_empty());
+
+        let shifted = PlaybackPreferences {
+            balance: -35,
+            ..previous.clone()
+        };
+
+        assert_eq!(
+            shifted.commands(&previous).expect("shifted"),
+            [Command::SetBalance(Balance::clamped(-35))]
+        );
+        assert!(shifted.commands(&shifted).expect("same").is_empty());
+        assert_eq!(
+            previous.commands(&shifted).expect("centred"),
+            [Command::SetBalance(Balance::CENTER)]
+        );
+
+        let past_edge = PlaybackPreferences {
+            balance: 120,
+            ..previous.clone()
+        };
+        let at_edge = PlaybackPreferences {
+            balance: 100,
+            ..previous.clone()
+        };
+
+        assert_eq!(
+            past_edge.commands(&previous).expect("clamped"),
+            [Command::SetBalance(Balance::RIGHT)]
+        );
+        assert!(past_edge.commands(&at_edge).expect("same edge").is_empty());
+
+        let swapped = PlaybackPreferences {
+            swap_channels: true,
+            ..previous.clone()
+        };
+
+        assert_eq!(
+            swapped.commands(&previous).expect("swapped"),
+            [Command::SetChannelSwap(ChannelSwap::Swapped)]
+        );
+        assert!(swapped.commands(&swapped).expect("same").is_empty());
+        assert_eq!(
+            previous.commands(&swapped).expect("unswapped"),
+            [Command::SetChannelSwap(ChannelSwap::Normal)]
+        );
+
+        for (polarity, engine) in [
+            (Polarity::InvertLeft, resonate_engine::Polarity::InvertLeft),
+            (
+                Polarity::InvertRight,
+                resonate_engine::Polarity::InvertRight,
+            ),
+            (Polarity::InvertBoth, resonate_engine::Polarity::InvertBoth),
+        ] {
+            let inverted = PlaybackPreferences {
+                invert_polarity: polarity,
+                ..previous.clone()
+            };
+
+            assert_eq!(
+                inverted.commands(&previous).expect("inverted"),
+                [Command::SetPolarity(engine)]
+            );
+            assert!(inverted.commands(&inverted).expect("same").is_empty());
+            assert_eq!(
+                previous.commands(&inverted).expect("restored"),
+                [Command::SetPolarity(resonate_engine::Polarity::Normal)]
             );
         }
     }

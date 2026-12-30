@@ -1016,7 +1016,8 @@ every route change (a pair of headphones at the same rate included), not from th
   · 16-bit · Bit-perfect*) beside the route's symbol (`SignalWords.symbol`), spoken with the route
   (`SignalWords.described`), a button opening `SignalPathSheet` (*Source*, *Processing* in the
   chain's order with what a resample, remix or dither went from and to, a remix through a fold
-  naming the fold between, *stereo to mono to stereo*, `signal.from-through-to`, *Output*: the route's name,
+  naming the fold between, *stereo to mono to stereo*, `signal.from-through-to`, and a balance stage
+  naming each active adjustment through `SignalWords.balanceDetail`, *Output*: the route's name,
   the negotiated format and the mode with a sentence of what it means), which reads the library so
   it moves while open. The words are `ResonateLogic`'s `SignalWords` over the `signal.*` strings
   (`SignalWordsTests`). The route is described to the boundary by `NowPlaying.report` with every
@@ -2657,7 +2658,13 @@ the plain ground when the background is off, so the background chosen is seen at
   (`Library.roomKeptInSetup`). *Channels* sits under *Match the song's sample rate* (`OutputView`, a picker of *The file's own
   channels*, *Fold to stereo* and *Fold to mono*, its footer saying what the choice does), stored as
   `channel-fold` in the `playback` suite and changed through `Library.updatePreferences`, so a setup
-  chosen keeps its own (`mobile.md`'s *Playback behaviour*).
+  chosen keeps its own (`mobile.md`'s *Playback behaviour*). Below it sit *Balance* (a
+  `CommittingSlider` kept `.leftToRight` with a centre detent in `BalanceControls.snapped`, a
+  *Centre* button, VoiceOver's `BalanceControls.words`, live `Library.previewBalance` during a drag
+  and `Library.commitBalance` on release), *Swap left and right* and *Invert polarity*, stored as
+  `balance`, `swap-channels` and `invert-polarity` (`PlaybackPreferencesStore`, `StoresTests`).
+  `BalanceHold` keeps a balance still being dragged into the setup it was dragged under before an
+  output route or setup change applies the next one (`Library.keepHeldBalance`, `BalanceTests`).
 - **A measurement of the listener's own is fitted on its page** (`MicrophoneMeasurementView`,
   `MeasuredCorrection.swift`), in Android's sections: *Target* holds a *Fit toward* picker of the
   boundary's built-in targets (`measurementOffers()`, read once, the recommended one chosen first)

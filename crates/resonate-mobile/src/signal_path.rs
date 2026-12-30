@@ -4,7 +4,7 @@ use resonate_core::StreamSpec;
 use resonate_engine::{OutputMode, OutputStatus, Player, PlayerState, SinkInfo, Stage};
 
 use crate::{
-    MobilePlayer,
+    MobilePlayer, Polarity,
     output::{OutputPath, OutputStream},
     zoning::Zoned,
 };
@@ -21,6 +21,7 @@ pub enum SignalStage {
     Equaliser,
     ReplayGain,
     Volume,
+    Balance,
     PeakGuard,
     Dither,
     Rounding,
@@ -39,7 +40,7 @@ impl SignalStage {
             Stage::Equaliser => Some(Self::Equaliser),
             Stage::ReplayGain => Some(Self::ReplayGain),
             Stage::Volume => Some(Self::Volume),
-            Stage::Balance => None,
+            Stage::Balance => Some(Self::Balance),
             Stage::TruePeak => Some(Self::PeakGuard),
             Stage::Dither => Some(Self::Dither),
             Stage::Rounding => Some(Self::Rounding),
@@ -140,11 +141,19 @@ pub struct SignalRoute {
     pub path: Option<OutputPath>,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq, uniffi::Record)]
+pub struct SignalBalance {
+    pub balance: i8,
+    pub swap_channels: bool,
+    pub invert_polarity: Polarity,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
 pub struct SignalPath {
     pub source: SignalSource,
     pub stages: Vec<SignalStage>,
     pub folded_through: Option<u32>,
+    pub balance: Option<SignalBalance>,
     pub mode: SignalMode,
     pub route: SignalRoute,
 }
@@ -221,6 +230,11 @@ fn path_of(info: &MediaInfo, output: &OutputStatus, named: Named) -> SignalPath 
             .stages
             .folded_through()
             .map(|layout| u32::from(layout.count().get())),
+        balance: output.stages.balance().map(|config| SignalBalance {
+            balance: config.balance.hundredths(),
+            swap_channels: config.swap.is_swapped(),
+            invert_polarity: config.polarity.into(),
+        }),
         mode: SignalMode::of(output.mode, path),
         route: SignalRoute {
             kind: named.kind,
@@ -353,6 +367,7 @@ mod tests {
                 },
                 stages: Vec::new(),
                 folded_through: None,
+                balance: None,
                 mode: SignalMode::BitPerfect,
                 route: SignalRoute {
                     kind: Some(RouteKind::Wired),
@@ -431,6 +446,43 @@ mod tests {
         assert_eq!(folded.mode, SignalMode::Converted);
         assert_eq!(unfolded.folded_through, None);
         assert_eq!(unfolded.mode, SignalMode::BitPerfect);
+    }
+
+    #[test]
+    fn a_stereo_song_with_balance_swap_or_polarity_names_the_stage_and_what_is_in_force() {
+        let harness = Harness::sounding();
+
+        harness
+            .player
+            .configure_playback(PlaybackPreferences {
+                balance: -25,
+                swap_channels: true,
+                invert_polarity: Polarity::InvertLeft,
+                ..PlaybackPreferences::default()
+            })
+            .expect("balance stage");
+        harness.resumed("a", 0, 0);
+        harness.player.play().expect("played");
+
+        let balanced = path_when(&harness, |path| path.stages.contains(&SignalStage::Balance));
+
+        assert_eq!(
+            balanced.stages,
+            [
+                SignalStage::Balance,
+                SignalStage::PeakGuard,
+                SignalStage::Dither,
+            ]
+        );
+        assert_eq!(
+            balanced.balance,
+            Some(SignalBalance {
+                balance: -25,
+                swap_channels: true,
+                invert_polarity: Polarity::InvertLeft,
+            })
+        );
+        assert_eq!(balanced.mode, SignalMode::Converted);
     }
 
     #[test]

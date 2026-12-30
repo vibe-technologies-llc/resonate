@@ -3,14 +3,14 @@ use std::{
     time::{SystemTime, UNIX_EPOCH},
 };
 
-use resonate_engine::{Command, Crossfeed, Quality, ReplayGainMode};
+use resonate_engine::{Balance, ChannelSwap, Command, Crossfeed, Quality, ReplayGainMode};
 use rusqlite::{Connection, functions::FunctionFlags};
 
 use super::*;
 use crate::{
     catalog::{
-        Catalog, MIGRATIONS, OUTPUT_SETUPS_KEEP_THEIR_CHANNELS, OUTPUTS_KEEP_NAMED_SETUPS,
-        refolding_on,
+        Catalog, MIGRATIONS, OUTPUT_SETUPS_KEEP_THEIR_BALANCE_SWAP_AND_POLARITY,
+        OUTPUT_SETUPS_KEEP_THEIR_CHANNELS, OUTPUTS_KEEP_NAMED_SETUPS, refolding_on,
     },
     equaliser::ten_band_curve,
     playlists::tests::player,
@@ -358,5 +358,119 @@ fn two_setups_apart_only_in_their_channels_switch_by_that_one_command() {
         [Command::SetChannelFold(
             resonate_engine::ChannelFold::Stereo
         )]
+    );
+}
+
+#[test]
+fn a_setup_kept_before_setups_held_their_balance_swap_and_polarity_reads_neutral_and_keeps_the_rest()
+ {
+    let (path, connection, before) =
+        laid_before(OUTPUT_SETUPS_KEEP_THEIR_BALANCE_SWAP_AND_POLARITY);
+    let curve = equaliser_text(speakers().equaliser).expect("a curve");
+
+    connection
+        .execute(
+            "INSERT INTO output_setups
+                 (route, name, curve, curve_name, replay_gain, quality, phase, restoration,
+                  crossfeed, room_correction, channels)
+             VALUES (?1, 'Speakers', ?2, 'Room', 'album', 'very-high', 'minimum', 'repair',
+                     'moderate', 1, 'stereo')",
+            rusqlite::params![HEADPHONE_JACK, curve],
+        )
+        .expect("a setup of the older shape");
+    connection
+        .execute(
+            "INSERT INTO output_setups_chosen (route, name) VALUES (?1, 'Speakers')",
+            rusqlite::params![HEADPHONE_JACK],
+        )
+        .expect("chosen");
+    stamped(connection, before);
+
+    let opened = Catalog::open(&path).expect("migrated");
+    let setups = read_setups(&opened.0.lock(), HEADPHONE_JACK).expect("read");
+
+    drop(opened);
+
+    let _ = std::fs::remove_file(&path);
+
+    let name = SetupName::new("Speakers").expect("a name");
+    let kept = setups.chosen().expect("the setup chosen before");
+
+    assert_eq!(setups.chosen_name(), Some(&name));
+    assert_eq!(kept.balance, 0);
+    assert!(!kept.swap_channels);
+    assert_eq!(kept.invert_polarity, Polarity::Normal);
+    assert_eq!(kept.channel_fold, ChannelFold::Stereo);
+    assert_eq!(kept.replay_gain, GainMode::Album);
+    assert_eq!(kept.quality, ResamplingQuality::VeryHigh);
+    assert_eq!(kept.phase, ResamplingPhase::Minimum);
+    assert_eq!(kept.restoration, LossyRestoration::Repair);
+    assert_eq!(kept.crossfeed, CrossfeedLevel::Moderate);
+    assert_eq!(kept.equaliser.name, "Room");
+    assert!(kept.room_correction);
+}
+
+#[test]
+fn two_setups_apart_only_in_balance_swap_or_polarity_switch_by_only_those_commands() {
+    let player = player();
+
+    *player.preferences.lock() = speakers();
+    player
+        .save_output_setup(HEADPHONE_JACK.into(), "Speakers".into(), false)
+        .expect("kept");
+    *player.preferences.lock() = PlaybackPreferences {
+        balance: -30,
+        swap_channels: true,
+        invert_polarity: Polarity::InvertRight,
+        ..speakers()
+    };
+    player
+        .save_output_setup(HEADPHONE_JACK.into(), "Headphones".into(), false)
+        .expect("kept");
+
+    let headphones = player
+        .worn_output_setup(Some(HEADPHONE_JACK.into()), PlaybackPreferences::default())
+        .expect("worn");
+
+    player
+        .choose_output_setup(HEADPHONE_JACK.into(), Some("Speakers".into()))
+        .expect("chosen");
+
+    let speakers_worn = player
+        .worn_output_setup(Some(HEADPHONE_JACK.into()), PlaybackPreferences::default())
+        .expect("worn");
+    let to_speakers = speakers_worn
+        .preferences
+        .commands(&headphones.preferences)
+        .expect("commands");
+    let to_headphones = headphones
+        .preferences
+        .commands(&speakers_worn.preferences)
+        .expect("commands");
+
+    assert_eq!(headphones.preferences.balance, -30);
+    assert!(headphones.preferences.swap_channels);
+    assert_eq!(
+        headphones.preferences.invert_polarity,
+        Polarity::InvertRight
+    );
+    assert_eq!(speakers_worn.preferences.balance, 0);
+    assert!(!speakers_worn.preferences.swap_channels);
+    assert_eq!(speakers_worn.preferences.invert_polarity, Polarity::Normal);
+    assert_eq!(
+        to_speakers,
+        [
+            Command::SetBalance(Balance::CENTER),
+            Command::SetChannelSwap(ChannelSwap::Normal),
+            Command::SetPolarity(resonate_engine::Polarity::Normal),
+        ]
+    );
+    assert_eq!(
+        to_headphones,
+        [
+            Command::SetBalance(Balance::clamped(-30)),
+            Command::SetChannelSwap(ChannelSwap::Swapped),
+            Command::SetPolarity(resonate_engine::Polarity::InvertRight),
+        ]
     );
 }

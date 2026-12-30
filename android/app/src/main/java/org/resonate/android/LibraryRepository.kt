@@ -732,13 +732,43 @@ class LibraryRepository(
         }
     }
 
+    private val balanceHold = BalanceHold()
+
     fun updatePreferences(change: (PlaybackPreferences) -> PlaybackPreferences) {
         request { native ->
+            balanceHold.clear()
             val next = change(native.playbackPreferences())
             native.configurePlayback(next)
             mutablePreferences.value = next
             keep(native, next)
         }
+    }
+
+    fun previewBalance(balance: Byte) {
+        request { native ->
+            balanceHold.preview(balance)
+            val current = native.playbackPreferences()
+            if (current.balance == balance) return@request
+            val next = current.copy(balance = balance)
+            native.configurePlayback(next)
+            mutablePreferences.value = next
+        }
+    }
+
+    fun commitBalance(balance: Byte) {
+        request { native ->
+            balanceHold.clear()
+            val next = native.playbackPreferences().copy(balance = balance)
+            native.configurePlayback(next)
+            mutablePreferences.value = next
+            keep(native, next)
+        }
+    }
+
+    private fun keepHeldBalance(native: MobilePlayer) {
+        val held = balanceHold.take() ?: return
+        val next = native.playbackPreferences().copy(balance = held)
+        keep(native, next)
     }
 
     private fun keep(native: MobilePlayer, preferences: PlaybackPreferences) {
@@ -771,6 +801,7 @@ class LibraryRepository(
     private fun changeSetups(change: (MobilePlayer, OutputRoute) -> OutputSetupsHeld) {
         request { native ->
             val route = mutableRoute.value ?: return@request
+            keepHeldBalance(native)
             mutableOutputSetups.value = change(native, route)
             followRoute(native)
         }
@@ -782,6 +813,7 @@ class LibraryRepository(
     fun outputRouteChanged(now: OutputRoute?) {
         request { native ->
             if (now == mutableRoute.value) return@request
+            keepHeldBalance(native)
             mutableRoute.value = now
             followRoute(native)
         }
@@ -810,7 +842,10 @@ class LibraryRepository(
             if (bound) store.bind(route, native.playbackPreferences().equaliser)
             else store.unbind(route)
             mutableBoundRoutes.value = store.boundRoutes()
-            if (!bound) followRoute(native)
+            if (!bound) {
+                keepHeldBalance(native)
+                followRoute(native)
+            }
         }
     }
 
@@ -819,7 +854,10 @@ class LibraryRepository(
             val store = preferencesStore()
             store.unbind(forgotten)
             mutableBoundRoutes.value = store.boundRoutes()
-            if (forgotten.id == mutableRoute.value?.id) followRoute(native)
+            if (forgotten.id == mutableRoute.value?.id) {
+                keepHeldBalance(native)
+                followRoute(native)
+            }
             notice(R.string.equaliser_curve_forgotten, forgotten.name)
         }
     }

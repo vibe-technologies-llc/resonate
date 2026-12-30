@@ -424,6 +424,7 @@ struct CommittingSlider<Value: BinaryFloatingPoint & Sendable>: View where Value
     let step: Value.Stride
     @Binding var editing: Value?
     let spoken: (Value) -> String
+    var onMove: ((Value) -> Void)?
     let commit: (Value) -> Void
     @State private var dragging = false
     @State private var settling: Task<Void, Never>?
@@ -446,6 +447,7 @@ struct CommittingSlider<Value: BinaryFloatingPoint & Sendable>: View where Value
 
     private func moved(_ chosen: Value) {
         editing = chosen
+        onMove?(chosen)
         settling?.cancel()
         guard !dragging else { return }
         settling = Task {
@@ -633,6 +635,7 @@ struct PlaybackView: View {
 struct OutputView: View {
     @Environment(Library.self) private var library
     @State private var buffer: Double?
+    @State private var balanceDraft: Double?
     @State private var catalogName = ""
     @AppStorage(NowPlaying.followsSongRateKey, store: NowPlaying.playbackSettings) private var followsSongRate = true
 
@@ -687,6 +690,61 @@ struct OutputView: View {
                 } footer: {
                     Text(said("output.channels.footer", Self.foldMeaning(settings.channelFold)))
                 }
+                Section {
+                    let shownBalance = balanceDraft.map(BalanceControls.snapped) ?? settings.balance
+                    VStack(alignment: .leading, spacing: 8) {
+                        HStack {
+                            VStack(alignment: .leading) {
+                                Text("output.balance")
+                                Text(BalanceControls.words(shownBalance))
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                            }
+                            Spacer()
+                            Button("output.balance.centre") {
+                                balanceDraft = nil
+                                library.commitBalance(0)
+                            }
+                            .buttonStyle(.borderless)
+                            .disabled(shownBalance == 0)
+                        }
+                        HStack {
+                            Text("output.balance.left-mark")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                            CommittingSlider(
+                                title: said("output.balance"),
+                                value: Double(settings.balance),
+                                range: Double(BalanceControls.least)...Double(BalanceControls.most),
+                                step: 1,
+                                editing: $balanceDraft,
+                                spoken: { BalanceControls.words(BalanceControls.snapped($0)) },
+                                onMove: { library.previewBalance(BalanceControls.snapped($0)) }
+                            ) { chosen in
+                                library.commitBalance(BalanceControls.snapped(chosen))
+                            }
+                            Text("output.balance.right-mark")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                        .environment(\.layoutDirection, .leftToRight)
+                    }
+                    Toggle("output.swap-channels", isOn: Binding(
+                        get: { settings.swapChannels },
+                        set: { swapped in library.updatePreferences { var next = $0; next.swapChannels = swapped; return next } }
+                    ))
+                    Picker("output.polarity", selection: Binding(
+                        get: { settings.invertPolarity },
+                        set: { polarity in library.updatePreferences { var next = $0; next.invertPolarity = polarity; return next } }
+                    )) {
+                        Text("output.polarity.normal").tag(Polarity.normal)
+                        Text("output.polarity.left").tag(Polarity.invertLeft)
+                        Text("output.polarity.right").tag(Polarity.invertRight)
+                        Text("output.polarity.both").tag(Polarity.invertBoth)
+                    }
+                } footer: {
+                    Text(said("output.balance.footer", Self.polarityMeaning(settings.invertPolarity)))
+                }
             }
             Section {
                 Toggle("output.catalog.share", isOn: Binding(get: { library.catalogShared }, set: { library.shareCatalog($0) }))
@@ -732,6 +790,15 @@ struct OutputView: View {
         case .source: said("output.channels.source.meaning")
         case .stereo: said("output.channels.stereo.meaning")
         case .mono: said("output.channels.mono.meaning")
+        }
+    }
+
+    private static func polarityMeaning(_ polarity: Polarity) -> String {
+        switch polarity {
+        case .normal: said("output.polarity.normal.meaning")
+        case .invertLeft: said("output.polarity.left.meaning")
+        case .invertRight: said("output.polarity.right.meaning")
+        case .invertBoth: said("output.polarity.both.meaning")
         }
     }
 }

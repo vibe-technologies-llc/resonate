@@ -43,6 +43,12 @@ extension ChannelFold {
     public static func named(_ name: String?) -> ChannelFold? { every.first { $0.name == name } }
 }
 
+extension Polarity {
+    public static let every: [Polarity] = [.normal, .invertLeft, .invertRight, .invertBoth]
+    public var name: String { "\(self)" }
+    public static func named(_ name: String?) -> Polarity? { every.first { $0.name == name } }
+}
+
 extension ShuffleStyle {
     public static let every: [ShuffleStyle] = [.random, .smart, .albums]
     public var name: String { "\(self)" }

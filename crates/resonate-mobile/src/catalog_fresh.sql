@@ -474,7 +474,7 @@ CREATE TABLE output_setups (
     phase             TEXT NOT NULL,
     restoration       TEXT NOT NULL,
     crossfeed         TEXT NOT NULL,
-    room_correction   INTEGER NOT NULL CHECK (room_correction IN (0, 1)), channels TEXT NOT NULL DEFAULT 'source',
+    room_correction   INTEGER NOT NULL CHECK (room_correction IN (0, 1)), channels TEXT NOT NULL DEFAULT 'source', balance INTEGER NOT NULL DEFAULT 0 CHECK (balance BETWEEN -100 AND 100), swap_channels INTEGER NOT NULL DEFAULT 0 CHECK (swap_channels IN (0, 1)), invert_polarity TEXT NOT NULL DEFAULT 'none',
     PRIMARY KEY (route, name)
 ) STRICT;
 

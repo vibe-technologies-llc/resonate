@@ -12,6 +12,9 @@ public struct PlaybackPreferencesStore: Sendable {
     private static let routeNamesKey = "equaliser-route-names"
     private static let resumeKey = "resume"
     private static let channelFoldKey = "channel-fold"
+    private static let balanceKey = "balance"
+    private static let swapChannelsKey = "swap-channels"
+    private static let invertPolarityKey = "invert-polarity"
     private static let skipRepeatsQueueKey = "skip-repeats-queue"
     private static let previousRestartsKey = "previous-restarts"
     private static let shuffleStyleKey = "shuffle-style"
@@ -108,6 +111,14 @@ public struct PlaybackPreferencesStore: Sendable {
         preferences.crossfeed = CrossfeedLevel.named(storage.string(forKey: "crossfeed")) ?? preferences.crossfeed
         preferences.channelFold =
             ChannelFold.named(storage.string(forKey: Self.channelFoldKey)) ?? preferences.channelFold
+        if let raw = storage.object(forKey: Self.balanceKey) as? Int {
+            preferences.balance = Int8(min(max(raw, BalanceControls.least), BalanceControls.most))
+        }
+        if let swapped = storage.object(forKey: Self.swapChannelsKey) as? Bool {
+            preferences.swapChannels = swapped
+        }
+        preferences.invertPolarity =
+            Polarity.named(storage.string(forKey: Self.invertPolarityKey)) ?? preferences.invertPolarity
         preferences.shuffle = ShuffleStyle.named(storage.string(forKey: Self.shuffleStyleKey)) ?? preferences.shuffle
         let switches: [(String, WritableKeyPath<PlaybackPreferences, Bool>)] = [
             (Self.resumeKey, \.carriesTheQueueOver),
@@ -146,6 +157,12 @@ public struct PlaybackPreferencesStore: Sendable {
         storage.set(preferences.restoration.name, forKey: "restoration")
         storage.set(preferences.crossfeed.name, forKey: "crossfeed")
         storage.set(preferences.channelFold.name, forKey: Self.channelFoldKey)
+        storage.set(
+            min(max(Int(preferences.balance), BalanceControls.least), BalanceControls.most),
+            forKey: Self.balanceKey
+        )
+        storage.set(preferences.swapChannels, forKey: Self.swapChannelsKey)
+        storage.set(preferences.invertPolarity.name, forKey: Self.invertPolarityKey)
         storage.set(preferences.carriesTheQueueOver, forKey: Self.resumeKey)
         storage.set(preferences.skipRepeatsTheQueue, forKey: Self.skipRepeatsQueueKey)
         storage.set(preferences.previousRestarts, forKey: Self.previousRestartsKey)

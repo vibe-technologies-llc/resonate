@@ -2278,6 +2278,7 @@
   "party": null,
   "playlists": [],
   "preferences": {
+    "balance": 0,
     "bufferMs": 500,
     "carriesTheQueueOver": true,
     "channelFold": "Source",
@@ -2289,6 +2290,7 @@
       "preampDb": 0.0
     },
     "equaliserEnabled": false,
+    "invertPolarity": "Normal",
     "phase": "Linear",
     "previousRestarts": true,
     "quality": "High",
@@ -2299,6 +2301,7 @@
     "shuffleSpreadsAlbums": true,
     "shuffleSpreadsArtists": true,
     "skipRepeatsTheQueue": true,
+    "swapChannels": false,
     "truePeak": true
   },
   "queue": {
@@ -2941,6 +2944,7 @@
     ]
   },
   "signalPath": {
+    "balance": null,
     "foldedThrough": null,
     "mode": "Converted",
     "route": {

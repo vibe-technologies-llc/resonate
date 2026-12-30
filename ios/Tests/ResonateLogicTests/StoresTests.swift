@@ -213,6 +213,9 @@ let interactionNotAllowed: Int32 = -25308
         chosen.dsdLikePcm = !chosen.dsdLikePcm
         chosen.crossfeed = .moderate
         chosen.channelFold = .mono
+        chosen.balance = -35
+        chosen.swapChannels = true
+        chosen.invertPolarity = .invertLeft
         chosen.bufferMs = 750
 
         store.write(chosen, for: nil)
@@ -227,6 +230,9 @@ let interactionNotAllowed: Int32 = -25308
         #expect(read.dsdLikePcm == chosen.dsdLikePcm)
         #expect(read.crossfeed == .moderate)
         #expect(read.channelFold == .mono)
+        #expect(read.balance == -35)
+        #expect(read.swapChannels)
+        #expect(read.invertPolarity == .invertLeft)
         #expect(read.bufferMs == 750)
     }
 
@@ -241,12 +247,18 @@ let interactionNotAllowed: Int32 = -25308
         defaults.first.set("louder", forKey: "replay-gain")
         defaults.first.set("ultra", forKey: "quality")
         defaults.first.set("quad", forKey: "channel-fold")
+        defaults.first.set("not-a-number", forKey: "balance")
+        defaults.first.set("not-a-bool", forKey: "swap-channels")
+        defaults.first.set("phase", forKey: "invert-polarity")
 
         let read = store.read(for: nil)
 
         #expect(read.replayGain == defaultPlaybackPreferences().replayGain)
         #expect(read.quality == defaultPlaybackPreferences().quality)
         #expect(read.channelFold == .source)
+        #expect(read.balance == 0)
+        #expect(!read.swapChannels)
+        #expect(read.invertPolarity == .normal)
     }
 
     @Test func aCurveIsKeptAsTextAndKeepsItsNameAndBands() {

@@ -317,6 +317,9 @@ public enum SettingsPlace: String, CaseIterable, Identifiable, Sendable {
             [
                 said("settings.output.inner.route"),
                 said("output.channels"),
+                said("output.balance"),
+                said("output.swap-channels"),
+                said("output.polarity"),
                 said("settings.output.inner.bluetooth"),
                 "AirPlay",
                 said("settings.output.inner.usb-dac"),

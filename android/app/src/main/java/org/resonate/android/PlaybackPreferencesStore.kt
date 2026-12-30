@@ -9,6 +9,7 @@ import org.resonate.android.nativecore.CrossfeedLevel
 import org.resonate.android.nativecore.GainMode
 import org.resonate.android.nativecore.LossyRestoration
 import org.resonate.android.nativecore.PlaybackPreferences
+import org.resonate.android.nativecore.Polarity
 import org.resonate.android.nativecore.ResamplingPhase
 import org.resonate.android.nativecore.ResamplingQuality
 import org.resonate.android.nativecore.ShuffleStyle
@@ -39,6 +40,11 @@ class PlaybackPreferencesStore(private val storage: SharedPreferences, private v
             channelFold =
                 ChannelFold.entries.find { it.name == storage.getString(CHANNEL_FOLD, null) }
                     ?: defaults.channelFold,
+            balance = storedBalance(defaults.balance),
+            swapChannels = storedBoolean(SWAP_CHANNELS, defaults.swapChannels),
+            invertPolarity =
+                Polarity.entries.find { it.name == storage.getString(INVERT_POLARITY, null) }
+                    ?: defaults.invertPolarity,
             restoration =
                 LossyRestoration.entries.find { it.name == storage.getString("restoration", null) }
                     ?: defaults.restoration,
@@ -125,6 +131,9 @@ class PlaybackPreferencesStore(private val storage: SharedPreferences, private v
             .putBoolean("true-peak", preferences.truePeak)
             .putString("crossfeed", preferences.crossfeed.name)
             .putString(CHANNEL_FOLD, preferences.channelFold.name)
+            .putInt(BALANCE, preferences.balance.toInt().coerceIn(BALANCE_LEAST, BALANCE_MOST))
+            .putBoolean(SWAP_CHANNELS, preferences.swapChannels)
+            .putString(INVERT_POLARITY, preferences.invertPolarity.name)
             .putString("restoration", preferences.restoration.name)
             .putBoolean(RESUME, preferences.carriesTheQueueOver)
             .putBoolean(SKIP_REPEATS_QUEUE, preferences.skipRepeatsTheQueue)
@@ -148,6 +157,20 @@ class PlaybackPreferencesStore(private val storage: SharedPreferences, private v
         val name = storage.getString(ROUTE_CURVE_NAMES + route.id, "").orEmpty()
         return parsedCurve(text, name)
     }
+
+    private fun storedBalance(default: Byte): Byte =
+        try {
+            storage.getInt(BALANCE, default.toInt()).coerceIn(BALANCE_LEAST, BALANCE_MOST).toByte()
+        } catch (_: ClassCastException) {
+            default
+        }
+
+    private fun storedBoolean(key: String, default: Boolean): Boolean =
+        try {
+            storage.getBoolean(key, default)
+        } catch (_: ClassCastException) {
+            default
+        }
 
     private fun storedQuality(): ResamplingQuality? {
         val stored = storage.getString("quality", null)
@@ -179,6 +202,9 @@ class PlaybackPreferencesStore(private val storage: SharedPreferences, private v
         const val QUALITY_ONCE_CALLED_FAST = "FAST"
         const val RESUME = "resume"
         const val CHANNEL_FOLD = "channel-fold"
+        const val BALANCE = "balance"
+        const val SWAP_CHANNELS = "swap-channels"
+        const val INVERT_POLARITY = "invert-polarity"
         const val SKIP_REPEATS_QUEUE = "skip-repeats-queue"
         const val PREVIOUS_RESTARTS = "previous-restarts"
         const val SHUFFLE_STYLE = "shuffle-style"

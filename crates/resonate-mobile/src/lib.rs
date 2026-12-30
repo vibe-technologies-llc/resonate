@@ -129,7 +129,7 @@ pub use crate::{
         measurement_sweep,
     },
     playback::{
-        ChannelFold, GainMode, LossyRestoration, PlaybackPreferences, ResamplingPhase,
+        ChannelFold, GainMode, LossyRestoration, PlaybackPreferences, Polarity, ResamplingPhase,
         ResamplingQuality, SleepTimer, default_playback_preferences,
     },
     rendering::{NetworkRenderer, RendererKind},
@@ -140,8 +140,8 @@ pub use crate::{
     },
     scenes::{LabScene, lab_scenes},
     signal_path::{
-        OutputDevice, RouteKind, SignalFormat, SignalMode, SignalPath, SignalRoute, SignalSource,
-        SignalStage,
+        OutputDevice, RouteKind, SignalBalance, SignalFormat, SignalMode, SignalPath, SignalRoute,
+        SignalSource, SignalStage,
     },
     sounding::HeardElsewhere,
     together::{

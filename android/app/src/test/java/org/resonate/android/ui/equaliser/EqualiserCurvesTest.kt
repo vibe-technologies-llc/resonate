@@ -17,6 +17,7 @@ import org.resonate.android.nativecore.EqualiserPreset
 import org.resonate.android.nativecore.GainMode
 import org.resonate.android.nativecore.LossyRestoration
 import org.resonate.android.nativecore.PlaybackPreferences
+import org.resonate.android.nativecore.Polarity
 import org.resonate.android.nativecore.ResamplingPhase
 import org.resonate.android.nativecore.ResamplingQuality
 import org.resonate.android.nativecore.ShuffleStyle
@@ -62,6 +63,9 @@ class EqualiserCurvesTest {
             dsdLikePcm = false,
             crossfeed = CrossfeedLevel.OFF,
             channelFold = ChannelFold.SOURCE,
+            balance = 0,
+            swapChannels = false,
+            invertPolarity = Polarity.NORMAL,
             carriesTheQueueOver = true,
             skipRepeatsTheQueue = true,
             previousRestarts = true,

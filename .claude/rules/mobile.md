@@ -958,6 +958,15 @@ Smart shuffles as Random until they do (`audio.md`'s *Shuffle orders by kin*).
 in a named setup (*Setups of an output*). Each phone stores it as `channel-fold` beside `crossfeed`,
 a missing or unknown value reading `Source`, and offers it on its output page.
 
+**Left/right balance, channel swap and polarity inversion follow the same shape**:
+`PlaybackPreferences`' `balance` (`i8` hundredths `-100..=100`, 0 by default, clamped with
+`Balance::clamped`), `swap_channels` (`false` by default) and `invert_polarity` (the boundary's
+`Polarity`: `Normal`, `InvertLeft`, `InvertRight`, `InvertBoth`, `Normal` by default) are sent as
+`SetBalance`, `SetChannelSwap` and `SetPolarity` only where each moved
+(`balance_swap_and_polarity_are_sent_where_they_moved_and_read_neutral_until_chosen`) and kept in a
+named setup. Each phone stores them as `balance`, `swap-channels` and `invert-polarity` beside
+`channel-fold`, a missing or unreadable value reading neutral.
+
 ## An A-B loop and the places kept in a song
 
 **The loop is the engine's, on the zone shown, in milliseconds at the boundary** (`looping.rs`,
@@ -1031,7 +1040,11 @@ restoration and crossfeed spelt as words, and whether room correction is on) and
 `output_setups_chosen` (a route's chosen setup, gone with it); Step 54
 (`OUTPUT_SETUPS_KEEP_THEIR_CHANNELS`) added `channels`, the setup's `ChannelFold` spelt as the
 desktop's `channels` key is (`source`, `stereo`, `mono`), a setup kept before it reading `source`
-(`a_setup_kept_before_setups_held_their_channels_plays_the_files_own_and_keeps_the_rest`). A curve
+(`a_setup_kept_before_setups_held_their_channels_plays_the_files_own_and_keeps_the_rest`), and
+Step 57 (`OUTPUT_SETUPS_KEEP_THEIR_BALANCE_SWAP_AND_POLARITY`) added `balance` (integer hundredths
+`-100..=100`, default 0), `swap_channels` (`0` or `1`, default `0`) and `invert_polarity` (`none`,
+`left`, `right`, `both`, default `none`), a setup kept before it reading neutral
+(`a_setup_kept_before_setups_held_their_balance_swap_and_polarity_reads_neutral_and_keeps_the_rest`). A curve
 or name that will not read passes the setup over and a word no build knows reads as its default
 (`a_catalog_laid_before_setups_opens_with_its_data_and_none_kept`). `output_setups.rs` is the
 boundary, every rule of a name being core's `Setups`: `output_setups(route)`,
@@ -1045,6 +1058,7 @@ change, but for the setup's values, which stay the standard's). A switch is `con
 with what `worn_output_setup` answers, so `PlaybackPreferences::commands` sends only what moved
 (`a_second_setup_kept_for_a_route_is_worn_over_the_standard_and_its_switch_sends_what_moved`,
 `two_setups_apart_only_in_their_channels_switch_by_that_one_command`,
+`two_setups_apart_only_in_balance_swap_or_polarity_switch_by_only_those_commands`,
 `a_setting_changed_while_a_setup_is_chosen_is_kept_in_it_and_the_standard_keeps_its_own`,
 `a_setup_is_renamed_refused_a_clashing_name_and_forgotten`). Each phone follows its route through
 it (`android.md`, `ios.md`): a phone with no setup kept plays its stored preferences as before.
@@ -1157,7 +1171,9 @@ drops a stage (`OutputChanged`, `audio.md`'s *The stages a plan runs are publish
 row's `StreamDigest`, so it is `None` until the digest names the row the engine plays), the
 `SignalStage`s the plan runs in the chain's order (`OutputStatus::stages`), `folded_through` (the
 channel count a remix folded through, `Stages::folded_through`, `None` for a direct remix or none:
-`a_stereo_song_folded_to_mono_for_a_stereo_route_names_the_fold_its_remix_passes_through`), a `SignalMode` and the
+`a_stereo_song_folded_to_mono_for_a_stereo_route_names_the_fold_its_remix_passes_through`), `balance`
+(the `SignalBalance` in force when `SignalStage::Balance` runs, `Stages::balance`, `None` when
+neutral: `a_stereo_song_with_balance_swap_or_polarity_names_the_stage_and_what_is_in_force`), a `SignalMode` and the
 `SignalRoute`: its `RouteKind` and name where known, the negotiated `SignalFormat` (rate, valid bits,
 float, channels) and Android's `OutputPath` while an Oboe stream is open. **The mode is the engine's
 unless the system mixes**: an Android stream opened `Mixed` is `SignalMode::Mixed` whatever the plan

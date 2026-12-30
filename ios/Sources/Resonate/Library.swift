@@ -1617,7 +1617,10 @@ final class Library {
         }
     }
 
+    private var balanceHold = BalanceHold()
+
     func updatePreferences(_ change: @escaping @Sendable (PlaybackPreferences) -> PlaybackPreferences) {
+        balanceHold.clear()
         let store = preferencesStore
         let route = route
         request({ native in
@@ -1630,6 +1633,43 @@ final class Library {
             }
             return next
         }) { [self] next in preferences = next }
+    }
+
+    func previewBalance(_ balance: Int8) {
+        balanceHold.preview(balance)
+        request({ native in
+            var next = native.playbackPreferences()
+            guard next.balance != balance else { return nil as PlaybackPreferences? }
+            next.balance = balance
+            try native.configurePlayback(preferences: next)
+            return next
+        }) { [self] next in
+            if let next { preferences = next }
+        }
+    }
+
+    func commitBalance(_ balance: Int8) {
+        updatePreferences {
+            var next = $0
+            next.balance = balance
+            return next
+        }
+    }
+
+    private func keepHeldBalance() {
+        guard let held = balanceHold.take() else { return }
+        let store = preferencesStore
+        let previousRoute = route
+        request({ native in
+            var next = native.playbackPreferences()
+            next.balance = held
+            try native.configurePlayback(preferences: next)
+            if try native.keepInOutputSetup(route: previousRoute?.id, preferences: next, roomCorrection: nil) {
+                store.write(standardBesideASetup(changed: next, standard: store.read(for: previousRoute)), for: previousRoute)
+            } else {
+                store.write(next, for: previousRoute)
+            }
+        }) { _ in }
     }
 
     nonisolated static func setups(of route: OutputRoute?, in native: MobilePlayer) throws -> OutputSetupsHeld {
@@ -1661,6 +1701,7 @@ final class Library {
 
     private func changeSetups(_ change: @escaping @Sendable (MobilePlayer, OutputRoute) throws -> OutputSetupsHeld) {
         guard let route else { return }
+        keepHeldBalance()
         request({ native in try change(native, route) }) { [self] setups in
             outputSetups = setups
             followRoute()
@@ -1674,6 +1715,7 @@ final class Library {
 
     func outputRouteChanged(_ now: OutputRoute?) {
         guard now != route else { return }
+        keepHeldBalance()
         route = now
         followRoute()
     }
@@ -1693,7 +1735,10 @@ final class Library {
             }
             guard let self, let routes else { return }
             boundRoutes = routes
-            if !bound { followRoute() }
+            if !bound {
+                keepHeldBalance()
+                followRoute()
+            }
         }
     }
 
@@ -1707,7 +1752,10 @@ final class Library {
             }
             guard let self, let (kept, routes) = read else { return }
             boundRoutes = routes
-            if forgotten.id == route?.id { followRoute() }
+            if forgotten.id == route?.id {
+                keepHeldBalance()
+                followRoute()
+            }
             guard let kept else { return }
             forgottenEqualiser = ForgottenEqualiser(route: forgotten, curve: kept)
             show(said("equaliser.route.forgotten", forgotten.name), as: .notice, offering: .restoreEqualiser)

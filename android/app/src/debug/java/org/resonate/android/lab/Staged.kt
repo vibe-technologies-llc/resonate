@@ -60,6 +60,7 @@ import org.resonate.android.nativecore.ArtistHit
 import org.resonate.android.nativecore.AutoEqDevice
 import org.resonate.android.nativecore.Bookmark
 import org.resonate.android.nativecore.ChannelFold
+import org.resonate.android.nativecore.Polarity
 import org.resonate.android.nativecore.CollectionOrder
 import org.resonate.android.nativecore.CrossfeedLevel
 import org.resonate.android.nativecore.DevicePlatform
@@ -1697,6 +1698,14 @@ object Unpressed :
     override fun followSongRate(follows: Boolean) {}
 
     override fun chooseChannelFold(fold: ChannelFold) {}
+
+    override fun previewBalance(balance: Byte) {}
+
+    override fun commitBalance(balance: Byte) {}
+
+    override fun swapChannels(swapped: Boolean) {}
+
+    override fun choosePolarity(polarity: Polarity) {}
 
     override fun shareCatalog(on: Boolean) {}
 

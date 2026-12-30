@@ -36,6 +36,7 @@ public enum SignalWords {
         case .equaliser: said("signal.stage.equaliser")
         case .replayGain: said("signal.stage.replay-gain")
         case .volume: said("signal.stage.volume")
+        case .balance: said("signal.stage.balance")
         case .peakGuard: said("signal.stage.peak-guard")
         case .dither: said("signal.stage.dither")
         case .rounding: said("signal.stage.rounding")
@@ -57,11 +58,33 @@ public enum SignalWords {
             } else {
                 said("signal.from-to", channels(path.source.channels), channels(path.route.format.channels))
             }
+        case .balance:
+            path.balance.flatMap(balanceDetail)
         case .dither, .rounding:
             said("signal.to", depth(path.route.format))
         default:
             nil
         }
+    }
+
+    public static func balanceDetail(_ balance: SignalBalance) -> String? {
+        var parts: [String] = []
+        let hundredths = Int(balance.balance)
+        if hundredths < 0 {
+            parts.append(said("signal.balanced.left", abs(hundredths)))
+        } else if hundredths > 0 {
+            parts.append(said("signal.balanced.right", hundredths))
+        }
+        if balance.swapChannels {
+            parts.append(said("signal.channels-swapped"))
+        }
+        switch balance.invertPolarity {
+        case .normal: break
+        case .invertLeft: parts.append(said("signal.polarity.left"))
+        case .invertRight: parts.append(said("signal.polarity.right"))
+        case .invertBoth: parts.append(said("signal.polarity.both"))
+        }
+        return parts.isEmpty ? nil : parts.joined(separator: separator)
     }
 
     public static func kilohertz(_ rate: UInt32) -> String {

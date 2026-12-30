@@ -435,7 +435,14 @@ pub(crate) const MIGRATIONS: &[&str] = &[
     OUTPUT_SETUPS_KEEP_THEIR_CHANNELS,
     QUEUES_KEEP_THEIR_REPEAT,
     DOCUMENTS_KEEP_THEIR_COMPOSER_AND_LABEL,
+    OUTPUT_SETUPS_KEEP_THEIR_BALANCE_SWAP_AND_POLARITY,
 ];
+
+pub(crate) const OUTPUT_SETUPS_KEEP_THEIR_BALANCE_SWAP_AND_POLARITY: &str = "
+ALTER TABLE output_setups ADD COLUMN balance INTEGER NOT NULL DEFAULT 0 CHECK (balance BETWEEN -100 AND 100);
+ALTER TABLE output_setups ADD COLUMN swap_channels INTEGER NOT NULL DEFAULT 0 CHECK (swap_channels IN (0, 1));
+ALTER TABLE output_setups ADD COLUMN invert_polarity TEXT NOT NULL DEFAULT 'none';
+";
 
 const DOCUMENTS_KEEP_THEIR_COMPOSER_AND_LABEL: &str = "
 ALTER TABLE documents ADD COLUMN composer TEXT NOT NULL DEFAULT '';
@@ -917,7 +924,7 @@ struct KeptTrack {
 
 const FRESH: &str = include_str!("catalog_fresh.sql");
 
-const FRESH_FOR_VERSION: usize = 56;
+const FRESH_FOR_VERSION: usize = 57;
 
 const ROWS_READ_PER_HOLD: usize = 256;
 

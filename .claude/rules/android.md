@@ -653,7 +653,9 @@ route's icon (`SignalWords.icon`: phone, headphones, USB, Bluetooth, HDMI, car, 
 says the route too to TalkBack (`SignalWords.described`); a press opens `SignalPathSheet`, which reads
 the same flow so it moves while open: *Source* (codec, rate, depth, channels), *Processing* (each
 stage in the chain's order, a resample or remix saying what it went from and to (a remix through a
-fold naming the fold between, *stereo to mono to stereo*, `signal_from_through_to`) and a dither or
+fold naming the fold between, *stereo to mono to stereo*, `signal_from_through_to`), a balance
+stage naming each active adjustment (`SignalWords.balanceDetail`: side and percent, swapped
+channels, inverted polarity) and a dither or
 rounding the depth it went to, or *Nothing is done to the signal*), *Output* (the route's name under
 its kind where the two differ, `SignalWords.kindAbove`, the negotiated format, the Oboe path in the
 output settings' words where it passes the mixer by, `SignalWords.way` and `outputPathWords`, since a
@@ -987,6 +989,16 @@ the left in a Hebrew layout). Created, chosen, renamed, removed and kept over a 
 own channels*, *Fold to stereo*, *Fold to mono*, `channelFoldChoices`), stored as `channel-fold` in
 `playback` and changed through `updatePreferences`, so with a named setup chosen the choice is kept
 in that setup and switching setups sends it (`mobile.md`'s *Playback behaviour*).
+
+**Balance, channel swap and polarity inversion sit under Channels** (`OutputScreen`, `balanceControls`):
+a centred `CommitSlider` wrapped in `LeftToRight` (so left stays on the left in Hebrew) with a
+centre detent (`snappedBalance`, `BALANCE_CENTRE_DETENT`), a *Centre* button and TalkBack's spoken
+reading (`balanceWords`), a *Swap left and right* `SwitchRow` and an *Invert polarity* `ChoiceRow`
+(`polarityChoices`). Stored as `balance`, `swap-channels` and `invert-polarity` in `playback`
+(`PlaybackPreferencesStore`). Dragging the slider previews live through `LibraryRepository.previewBalance`
+without writing the store or setup, and settling commits through `LibraryRepository.commitBalance`;
+`BalanceHold` remembers a drag still in progress so `keepHeldBalance` writes it into the setup it
+was dragged under before an output route or setup change applies the next one (`BalanceControlsTest`).
 
 **A measurement of the listener's own is fitted on *Measure with a microphone*** (`MeasurementScreen`,
 its own `MeasurementViewModel`, `MeasurementAim.kt`): *Fit toward* is a row opening a `ChoiceDialog`

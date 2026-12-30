@@ -31,11 +31,14 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlin.math.abs
 import org.resonate.android.Bidi
 import org.resonate.android.R
 import org.resonate.android.Words
 import org.resonate.android.nativecore.OutputPath
+import org.resonate.android.nativecore.Polarity
 import org.resonate.android.nativecore.RouteKind
+import org.resonate.android.nativecore.SignalBalance
 import org.resonate.android.nativecore.SignalFormat
 import org.resonate.android.nativecore.SignalMode
 import org.resonate.android.nativecore.SignalPath
@@ -89,6 +92,7 @@ object SignalWords {
                 SignalStage.EQUALISER -> R.string.signal_stage_equaliser
                 SignalStage.REPLAY_GAIN -> R.string.signal_stage_replay_gain
                 SignalStage.VOLUME -> R.string.signal_stage_volume
+                SignalStage.BALANCE -> R.string.signal_stage_balance
                 SignalStage.PEAK_GUARD -> R.string.signal_stage_peak_guard
                 SignalStage.DITHER -> R.string.signal_stage_dither
                 SignalStage.ROUNDING -> R.string.signal_stage_rounding
@@ -111,10 +115,27 @@ object SignalWords {
                     else -> words.string(R.string.signal_from_through_to, from, channels(words, folded), to)
                 }
             }
+            SignalStage.BALANCE -> path.balance?.let { balanceDetail(words, it) }
             SignalStage.DITHER,
             SignalStage.ROUNDING -> words.string(R.string.signal_to, depth(words, path.route.format))
             else -> null
         }
+
+    fun balanceDetail(words: Words, balance: SignalBalance): String? {
+        val parts = buildList {
+            val hundredths = balance.balance.toInt()
+            if (hundredths < 0) add(words.string(R.string.signal_balanced_left, abs(hundredths)))
+            else if (hundredths > 0) add(words.string(R.string.signal_balanced_right, hundredths))
+            if (balance.swapChannels) add(words.string(R.string.signal_channels_swapped))
+            when (balance.invertPolarity) {
+                Polarity.NORMAL -> Unit
+                Polarity.INVERT_LEFT -> add(words.string(R.string.signal_polarity_left))
+                Polarity.INVERT_RIGHT -> add(words.string(R.string.signal_polarity_right))
+                Polarity.INVERT_BOTH -> add(words.string(R.string.signal_polarity_both))
+            }
+        }
+        return Bidi.joined(parts).takeIf { it.isNotEmpty() }
+    }
 
     fun depth(words: Words, format: SignalFormat): String =
         if (format.float) words.string(R.string.output_depth_32_float)

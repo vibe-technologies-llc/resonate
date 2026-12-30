@@ -20,6 +20,7 @@ import org.resonate.android.nativecore.EqualiserFilter
 import org.resonate.android.nativecore.GainMode
 import org.resonate.android.nativecore.LossyRestoration
 import org.resonate.android.nativecore.MobilePlayer
+import org.resonate.android.nativecore.Polarity
 import org.resonate.android.nativecore.ResamplingPhase
 import org.resonate.android.nativecore.ResamplingQuality
 import org.resonate.android.nativecore.SleepTimer
@@ -60,6 +61,9 @@ class PlaybackPreferencesTest {
                         restoration = LossyRestoration.REPAIR,
                         crossfeed = CrossfeedLevel.MODERATE,
                         channelFold = ChannelFold.MONO,
+                        balance = (-35).toByte(),
+                        swapChannels = true,
+                        invertPolarity = Polarity.INVERT_LEFT,
                     )
             player.configurePlayback(settings)
             store.write(settings)
@@ -106,10 +110,16 @@ class PlaybackPreferencesTest {
                 .edit()
                 .putString("quality", "unknown-future-quality")
                 .putString("channel-fold", "unknown-future-fold")
+                .putString("balance", "not-a-number")
+                .putString("swap-channels", "not-a-bool")
+                .putString("invert-polarity", "unknown-future-polarity")
                 .remove("equaliser-curve")
                 .commit()
             assertEquals(ResamplingQuality.HIGH, store.read().quality)
             assertEquals(ChannelFold.SOURCE, store.read().channelFold)
+            assertEquals(0.toByte(), store.read().balance)
+            assertFalse(store.read().swapChannels)
+            assertEquals(Polarity.NORMAL, store.read().invertPolarity)
             assertEquals(defaultPlaybackPreferences().equaliser, store.read().equaliser)
             assertTrue(store.read().equaliserEnabled)
         } finally {

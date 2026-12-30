@@ -1,6 +1,7 @@
 package org.resonate.android.ui.settings
 
 import androidx.compose.runtime.Composable
+import kotlin.math.abs
 import kotlin.math.roundToInt
 import org.resonate.android.R
 import org.resonate.android.Words
@@ -8,6 +9,7 @@ import org.resonate.android.nativecore.ChannelFold
 import org.resonate.android.nativecore.CrossfeedLevel
 import org.resonate.android.nativecore.GainMode
 import org.resonate.android.nativecore.LossyRestoration
+import org.resonate.android.nativecore.Polarity
 import org.resonate.android.nativecore.ResamplingPhase
 import org.resonate.android.nativecore.ResamplingQuality
 import org.resonate.android.ui.decibelsReading
@@ -161,6 +163,42 @@ fun channelFoldChoices(words: Words): List<Choice<ChannelFold>> =
 
 val channelFoldChoices: List<Choice<ChannelFold>>
     @Composable get() = channelFoldChoices(words())
+
+fun polarityChoices(words: Words): List<Choice<Polarity>> =
+    listOf(
+        Choice(
+            Polarity.NORMAL,
+            words.string(R.string.output_polarity_normal),
+            words.string(R.string.output_polarity_normal_detail),
+        ),
+        Choice(
+            Polarity.INVERT_LEFT,
+            words.string(R.string.output_polarity_left),
+            words.string(R.string.output_polarity_left_detail),
+        ),
+        Choice(
+            Polarity.INVERT_RIGHT,
+            words.string(R.string.output_polarity_right),
+            words.string(R.string.output_polarity_right_detail),
+        ),
+        Choice(
+            Polarity.INVERT_BOTH,
+            words.string(R.string.output_polarity_both),
+            words.string(R.string.output_polarity_both_detail),
+        ),
+    )
+
+val polarityChoices: List<Choice<Polarity>>
+    @Composable get() = polarityChoices(words())
+
+fun balanceWords(words: Words, balance: Byte): String {
+    val hundredths = balance.toInt()
+    return when {
+        hundredths < 0 -> words.string(R.string.output_balance_left, abs(hundredths))
+        hundredths > 0 -> words.string(R.string.output_balance_right, hundredths)
+        else -> words.string(R.string.output_balance_centre)
+    }
+}
 
 fun restorationChoices(words: Words): List<Choice<LossyRestoration>> =
     listOf(
