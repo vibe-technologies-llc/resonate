@@ -233,12 +233,16 @@ codec are dev-dependencies, for the end-to-end tests.
   The token and the lane are an `Offer`, as UPnP's: dropped without its `Watch` having run (the
   thread failing to start) it still closes the feed, withdraws the token and lets go of the lane
   (`a_stream_whose_thread_cannot_start_withdraws_its_offer_and_frees_its_receiver`).
-- **The receiver's clock is read**: every `STATUS_ASKED_EVERY` (500 ms) while streaming, a media
-  `GET_STATUS`'s `currentTime` (fractional seconds, through `Duration::try_from_secs_f64`, so an oversized figure is no reading) against the frames served is the delay
+- **The receiver's clock is read**: every `STATUS_ASKED_EVERY` (2 s, so as not to
+  poll needlessly) while streaming, a media `GET_STATUS`'s `currentTime` (fractional seconds, through `Duration::try_from_secs_f64`, so an oversized figure is no reading) against the frames served is the delay
   published through `Feed::heard_through` as `PositionRead::Exact` (a point, even on a whole
   second, never the whole-second span a UPnP renderer's `RelTime` may be, `upnp.md`;
-  `a_position_a_receiver_says_on_a_whole_second_is_read_as_exact`); `STATUS_FAILURES_AT_MOST` (6) unanswered in a row is
-  the receiver gone. The same `MEDIA_STATUS` arriving unasked is read the same way.
+  `a_position_a_receiver_says_on_a_whole_second_is_read_as_exact`); `STATUS_FAILURES_AT_MOST` (6)
+  unanswered in a row is the receiver gone: after about 12 s where each ask is answered at once
+  with nothing readable, and about 32 s where the link lives and `GET_STATUS` is never answered,
+  each ask waiting out `ANSWERED_WITHIN` (5 s) and the next following at once. A receiver that
+  says nothing at all is gone sooner, its link ending after `SILENT_AT_MOST`. The same
+  `MEDIA_STATUS` arriving unasked is read the same way.
 - **A drain is told once**: after `Drain` the feed marks the end, and `Drained` is sent when the
   receiver reports the session `IDLE` with `idleReason` `FINISHED`, or `currentTime` within
   `HEARD_WITHIN` (250 ms) of the end, or the session gone once the feed has ended. The session
