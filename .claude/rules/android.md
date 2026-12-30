@@ -782,6 +782,13 @@ a searchable multi-song picker over the batched add seam, opened from an *Add so
 delete and undo are the native calls. A row plays its list from the position tapped
 (`Playback.play(tracks, index)`), so a repeated song selects the row pressed.
 
+**A playlist is written to a file and read from one** with the system's document pickers
+(`PlaylistFiles`): *Export playlist* in a playlist's menu asks for M3U8, PLS or XSPF, writes
+`export_playlist`'s text and then asks where with `CreateDocument`, a half written file deleted;
+*Import playlist file* in the *New playlist* menu reads an `OpenDocument` pick off the main thread, no
+more than 8 MiB and a byte (`import_playlist_file` refuses past 8 MiB), opens the playlist made and
+says how many of the listed songs were found. A picker dismissed or absent says nothing.
+
 **Songs are multi-selected from every list of songs** with one helper, `Selection<K>` (`Selection.kt`):
 a set of row keys, `begin`, `toggle`, `selectAll`, `retain` (rows that left the list are dropped, so a
 delete or a filter never leaves a ghost), `picked(items, keyOf)` (the chosen items in the order the

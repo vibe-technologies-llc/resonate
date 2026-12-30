@@ -1558,6 +1558,8 @@ object Unpressed :
 
     override fun pasteALink() {}
 
+    override fun importFile() {}
+
     override fun openPlaylist(playlist: MusicPlaylist) {}
 
     override fun playNext(songs: List<Track>) {}
@@ -1625,6 +1627,8 @@ object Unpressed :
     override fun deletePlaylist() {}
 
     override fun refreshPlaylistLink() {}
+
+    override fun exportPlaylist() {}
 
     override fun openSetting(screen: Screen) {}
 

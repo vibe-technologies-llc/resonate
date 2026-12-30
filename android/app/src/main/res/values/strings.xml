@@ -2768,4 +2768,16 @@
     <string name="signal_route_car">Car audio</string>
     <string name="signal_route_renderer">Network renderer</string>
     <string name="signal_route_cast_receiver">Google Cast receiver</string>
+    <string name="playlist_file_import">Import playlist file</string>
+    <string name="playlist_file_export">Export playlist</string>
+    <string name="playlist_file_unread">That file could not be read</string>
+    <string name="playlist_file_unwritten">That file could not be written</string>
+    <plurals name="playlist_file_imported_all">
+        <item quantity="one">Imported %1$s: %2$,d song</item>
+        <item quantity="other">Imported %1$s: %2$,d songs</item>
+    </plurals>
+    <plurals name="playlist_file_imported_some">
+        <item quantity="one">Imported %1$s: %2$,d of %3$,d song found in your library</item>
+        <item quantity="other">Imported %1$s: %2$,d of %3$,d songs found in your library</item>
+    </plurals>
 </resources>

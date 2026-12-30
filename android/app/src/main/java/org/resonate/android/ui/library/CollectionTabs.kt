@@ -1,5 +1,9 @@
 package org.resonate.android.ui.library
 
+import android.content.ActivityNotFoundException
+import android.util.Log
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -27,6 +31,7 @@ import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.Groups
 import androidx.compose.material.icons.rounded.Link
+import androidx.compose.material.icons.rounded.UploadFile
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -46,6 +51,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import org.resonate.android.PlaylistFiles
 import org.resonate.android.R
 import org.resonate.android.TogetherWords
 import org.resonate.android.nativecore.AlbumHit
@@ -257,18 +263,23 @@ interface PlaylistsPresses {
 
     fun pasteALink()
 
+    fun importFile()
+
     fun openPlaylist(playlist: MusicPlaylist)
 }
 
 private class ModelPlaylistsPresses(
     private val navigator: Navigator,
     private val paste: () -> Unit,
+    private val choose: () -> Unit,
 ) : PlaylistsPresses {
     override fun openFavourites() = navigator.open(Screen.Favourites)
 
     override fun openParty() = navigator.open(Screen.Party)
 
     override fun pasteALink() = paste()
+
+    override fun importFile() = choose()
 
     override fun openPlaylist(playlist: MusicPlaylist) = navigator.open(playlist.screen)
 }
@@ -282,7 +293,26 @@ fun PlaylistsTab(model: LibraryViewModel, padding: PaddingValues) {
     val sharedLists by model.sharedLists.collectAsStateWithLifecycle()
     val party by resonate.features.together.party.collectAsStateWithLifecycle()
     val paste = rememberPasteALink()
-    val presses = remember(navigator, paste) { ModelPlaylistsPresses(navigator, paste) }
+    val importing =
+        rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+            uri?.let(resonate.features::importPlaylistFile)
+        }
+    val presses =
+        remember(navigator, paste, importing) {
+            ModelPlaylistsPresses(navigator, paste) {
+                try {
+                    importing.launch(PlaylistFiles.OPENED_TYPES.toTypedArray())
+                } catch (refused: ActivityNotFoundException) {
+                    Log.w("Resonate", "No document picker answered", refused)
+                }
+            }
+        }
+    val imported by resonate.features.playlistImported.collectAsStateWithLifecycle()
+    LaunchedEffect(imported, playlists) {
+        val opened = playlists.firstOrNull { it.id == imported } ?: return@LaunchedEffect
+        resonate.features.openedImportedPlaylist()
+        navigator.open(opened.screen)
+    }
     LaunchedEffect(Unit) { model.refreshPlaylists() }
     PlaylistsShelf(PlaylistsState(playlists, favourites, sharedLists, party), padding, presses)
 }
@@ -299,7 +329,10 @@ fun PlaylistsShelf(state: PlaylistsState, padding: PaddingValues, presses: Playl
             val playlists = state.playlists.size
             LibraryBand(
                 facts = pluralStringResource(R.plurals.count_playlists, playlists, playlists),
-                lead = { if (library != null) MakePlaylist(library::newPlaylist, presses::pasteALink) },
+                lead = {
+                    if (library != null)
+                        MakePlaylist(library::newPlaylist, presses::pasteALink, presses::importFile)
+                },
             )
         },
     ) { under ->
@@ -308,7 +341,7 @@ fun PlaylistsShelf(state: PlaylistsState, padding: PaddingValues, presses: Playl
 }
 
 @Composable
-private fun MakePlaylist(onNew: () -> Unit, onPaste: () -> Unit) {
+private fun MakePlaylist(onNew: () -> Unit, onPaste: () -> Unit, onImport: () -> Unit) {
     var open by remember { mutableStateOf(false) }
     Box {
         RoundAction(
@@ -325,6 +358,9 @@ private fun MakePlaylist(onNew: () -> Unit, onPaste: () -> Unit) {
                 listOf(
                     MenuEntry.Action(stringResource(R.string.library_new_playlist), Icons.Rounded.Add) { onNew() },
                     MenuEntry.Action(stringResource(R.string.library_paste_a_link), Icons.Rounded.Link) { onPaste() },
+                    MenuEntry.Action(stringResource(R.string.playlist_file_import), Icons.Rounded.UploadFile) {
+                        onImport()
+                    },
                 )
             ),
         )

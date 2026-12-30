@@ -1,12 +1,19 @@
 package org.resonate.android.ui.library
 
+import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.withContext
+import org.resonate.android.PlaylistFileKind
+import org.resonate.android.PlaylistFiles
 import org.resonate.android.R
 import org.resonate.android.nativecore.MusicPlaylist
 import org.resonate.android.nativecore.SavedSearch
@@ -20,6 +27,10 @@ data class PlaylistSyncView(val kept: Boolean, val missing: UInt, val devices: L
 
 fun reachableDevices(devices: List<SyncedDevice>): List<SyncedDevice> =
     devices.filter { !it.thisDevice && (it.online || it.nearby) }
+
+class PlaylistExport(val suggestedName: String, val text: String) {
+    var asked = false
+}
 
 class PlaylistViewModel(private val resonate: Resonate, private val id: ULong) : ViewModel() {
     private val features = resonate.features
@@ -114,6 +125,21 @@ class PlaylistViewModel(private val resonate: Resonate, private val id: ULong) :
         features.editPlaylist { native ->
             if (!native.undoPlaylist()) resonate.library.notice(R.string.library_playlist_nothing_to_undo)
         }
+
+    private val mutableExport = MutableStateFlow<PlaylistExport?>(null)
+    val export: StateFlow<PlaylistExport?> = mutableExport.asStateFlow()
+
+    fun export(kind: PlaylistFileKind, name: String) =
+        resonate.attempt(viewModelScope) { native ->
+            val text = withContext(Dispatchers.IO) { native.exportPlaylist(id, kind.format) }
+            mutableExport.value = PlaylistExport(PlaylistFiles.suggestedName(name, kind), text)
+        }
+
+    fun exportTo(uri: Uri?) {
+        val written = mutableExport.value ?: return
+        mutableExport.value = null
+        if (uri != null) features.writePlaylistFile(uri, written.text)
+    }
 
     fun undoDeletion() = features.editPlaylist { it.undoPlaylist() }
 

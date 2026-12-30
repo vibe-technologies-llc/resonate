@@ -13,6 +13,7 @@ import android.os.SystemClock
 import android.provider.DocumentsContract
 import android.provider.Settings
 import android.util.LruCache
+import java.io.IOException
 import java.util.TimeZone
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicLong
@@ -35,6 +36,7 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -1701,6 +1703,55 @@ class LibraryFeatures(private val context: Context, private val library: Library
     fun refreshArtwork() {
         seenPictures.clear()
         artworkGeneration.value++
+    }
+
+    private val mutablePlaylistImported = MutableStateFlow<ULong?>(null)
+    val playlistImported: StateFlow<ULong?> = mutablePlaylistImported.asStateFlow()
+
+    fun openedImportedPlaylist() {
+        mutablePlaylistImported.value = null
+    }
+
+    fun importPlaylistFile(uri: Uri) = work { native ->
+        val file =
+            try {
+                context.contentResolver.readUpTo(uri, PlaylistFiles.BYTES_AT_MOST.toULong())
+            } catch (failure: IOException) {
+                android.util.Log.w("Resonate", "A playlist file could not be read", failure)
+                null
+            } catch (failure: SecurityException) {
+                android.util.Log.w("Resonate", "A playlist file could not be read", failure)
+                null
+            }
+        if (file == null) {
+            library.notice(R.string.playlist_file_unread)
+            return@work
+        }
+        val imported = native.importPlaylistFile(file.bytes, file.name)
+        playlists.value = native.playlists()
+        library.notice(PlaylistFiles.told(library.words, imported))
+        mutablePlaylistImported.value = imported.id
+    }
+
+    fun writePlaylistFile(uri: Uri, text: String) = work {
+        try {
+            val output = context.contentResolver.openOutputStream(uri, "wt") ?: throw IOException()
+            output.use { it.write(text.toByteArray()) }
+        } catch (failure: IOException) {
+            unwritten(uri, failure)
+        } catch (failure: SecurityException) {
+            unwritten(uri, failure)
+        }
+    }
+
+    private fun unwritten(uri: Uri, failure: Exception) {
+        android.util.Log.w("Resonate", "A playlist file could not be written", failure)
+        try {
+            DocumentsContract.deleteDocument(context.contentResolver, uri)
+        } catch (kept: Exception) {
+            android.util.Log.w("Resonate", "A half written playlist file was left", kept)
+        }
+        library.notice(R.string.playlist_file_unwritten)
     }
 
     fun artworkChangedFor(songs: List<ULong>) {

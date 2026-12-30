@@ -1,6 +1,10 @@
 package org.resonate.android.ui.library
 
+import android.content.ActivityNotFoundException
+import android.util.Log
 import androidx.activity.compose.LocalActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -8,6 +12,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -26,6 +31,7 @@ import androidx.compose.material.icons.rounded.HighQuality
 import androidx.compose.material.icons.rounded.LinkOff
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.SaveAlt
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Sync
 import androidx.compose.material3.AlertDialog
@@ -35,6 +41,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.SwipeToDismissBox
@@ -63,6 +70,8 @@ import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.resonate.android.LinkedPlaylistWords
+import org.resonate.android.PlaylistFileKind
+import org.resonate.android.PlaylistFiles
 import org.resonate.android.R
 import org.resonate.android.TogetherWords
 import org.resonate.android.Words
@@ -81,6 +90,8 @@ import org.resonate.android.ui.components.LocalSheets
 import org.resonate.android.ui.components.PlaylistCover
 import org.resonate.android.ui.components.RowSelection
 import org.resonate.android.ui.components.SelectionRemoval
+import org.resonate.android.ui.components.SheetRow
+import org.resonate.android.ui.components.SheetTitle
 import org.resonate.android.ui.components.Sheets
 import org.resonate.android.ui.components.TrackRow
 import org.resonate.android.ui.components.rememberArtwork
@@ -125,6 +136,7 @@ interface PlaylistPresses : CollectionPresses {
     fun forgetPlaylistLink()
     fun deletePlaylist()
     fun refreshPlaylistLink()
+    fun exportPlaylist()
 }
 
 private class ModelPlaylistPresses(
@@ -137,6 +149,7 @@ private class ModelPlaylistPresses(
     private val add: () -> Unit,
     private val findHigher: () -> Unit,
     private val delete: () -> Unit,
+    private val export: () -> Unit,
 ) : PlaylistPresses, CollectionPresses by ModelCollectionPresses(resonate, sheets) {
     override fun retryPlaylist() = model.open()
 
@@ -184,6 +197,8 @@ private class ModelPlaylistPresses(
 
     override fun deletePlaylist() = delete()
 
+    override fun exportPlaylist() = export()
+
     override fun refreshPlaylistLink() {
         model.refreshLink()
     }
@@ -207,6 +222,22 @@ fun PlaylistScreen(screen: Screen.Playlist) {
     var deleting by rememberSaveable { mutableStateOf(false) }
     var sharing by rememberSaveable { mutableStateOf(false) }
     var findingHigher by rememberSaveable { mutableStateOf(false) }
+    var exporting by rememberSaveable { mutableStateOf(false) }
+    val export by model.export.collectAsStateWithLifecycle()
+    val saving =
+        rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(PlaylistFiles.EXPORTED_TYPE)) {
+            model.exportTo(it)
+        }
+    LaunchedEffect(export) {
+        val ready = export?.takeUnless { it.asked } ?: return@LaunchedEffect
+        ready.asked = true
+        try {
+            saving.launch(ready.suggestedName)
+        } catch (refused: ActivityNotFoundException) {
+            Log.w("Resonate", "No document picker answered", refused)
+            model.exportTo(null)
+        }
+    }
     val shared by model.shared.collectAsStateWithLifecycle()
     LaunchedEffect(screen.id) { model.open() }
     val name = playlist?.name ?: screen.name
@@ -222,10 +253,24 @@ fun PlaylistScreen(screen: Screen.Playlist) {
             add = { adding = true },
             findHigher = { findingHigher = true },
             delete = { deleting = true },
+            export = { exporting = true },
         ),
     )
     val deleted = stringResource(R.string.library_playlist_deleted, name)
     val undo = stringResource(R.string.library_undo)
+    if (exporting) {
+        ModalBottomSheet(onDismissRequest = { exporting = false }) {
+            SheetTitle(stringResource(R.string.playlist_file_export))
+            Column(Modifier.navigationBarsPadding().padding(bottom = 16.dp)) {
+                PlaylistFileKind.entries.forEach { kind ->
+                    SheetRow(Icons.Rounded.SaveAlt, kind.title) {
+                        exporting = false
+                        model.export(kind, name)
+                    }
+                }
+            }
+        }
+    }
     if (findingHigher) HigherVersionsSheet(screen.id, name) { findingHigher = false }
     if (sharing) SharingSheet(screen.id, name, sharedHere = playlist?.shared == true) { sharing = false }
     if (adding) {
@@ -327,6 +372,7 @@ fun PlaylistScreen(state: PlaylistScreenState, presses: PlaylistPresses) {
                         fills = search != null,
                         mayEdit = mayEdit,
                         onShare = if (search == null) presses::sharePlaylist else null,
+                        onExport = presses::exportPlaylist,
                         inShare = TogetherWords.inShare(state.shared, playlist?.shared == true),
                         onPlayNext = { presses.playNext(tracks) },
                         onQueue = { presses.addToQueue(tracks) },
@@ -517,6 +563,7 @@ private fun playlistMenu(
     fills: Boolean,
     mayEdit: Boolean,
     onShare: (() -> Unit)?,
+    onExport: () -> Unit,
     inShare: Boolean,
     onPlayNext: () -> Unit,
     onQueue: () -> Unit,
@@ -546,7 +593,8 @@ private fun playlistMenu(
             ),
         ),
         listOfNotNull(
-            onShare?.let { MenuEntry.Action(words.string(R.string.library_share), Icons.Rounded.Share, run = it) }
+            onShare?.let { MenuEntry.Action(words.string(R.string.library_share), Icons.Rounded.Share, run = it) },
+            MenuEntry.Action(words.string(R.string.playlist_file_export), Icons.Rounded.SaveAlt, run = onExport),
         ),
         if (!mayEdit) emptyList()
         else

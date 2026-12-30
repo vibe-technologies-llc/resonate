@@ -2909,4 +2909,18 @@
     <string name="signal_route_car">שמע ברכב</string>
     <string name="signal_route_renderer">נגן ברשת</string>
     <string name="signal_route_cast_receiver">מקלט Google Cast</string>
+    <string name="playlist_file_import">ייבוא קובץ רשימת השמעה</string>
+    <string name="playlist_file_export">ייצוא רשימת ההשמעה</string>
+    <string name="playlist_file_unread">לא ניתן היה לקרוא את הקובץ</string>
+    <string name="playlist_file_unwritten">לא ניתן היה לכתוב את הקובץ</string>
+    <plurals name="playlist_file_imported_all">
+        <item quantity="one">רשימת ההשמעה %1$s יובאה: שיר אחד</item>
+        <item quantity="two">רשימת ההשמעה %1$s יובאה: שני שירים</item>
+        <item quantity="other">רשימת ההשמעה %1$s יובאה: %2$,d שירים</item>
+    </plurals>
+    <plurals name="playlist_file_imported_some">
+        <item quantity="one">רשימת ההשמעה %1$s יובאה: %2$,d מתוך שיר אחד נמצאו בספרייה שלך</item>
+        <item quantity="two">רשימת ההשמעה %1$s יובאה: %2$,d מתוך שני שירים נמצאו בספרייה שלך</item>
+        <item quantity="other">רשימת ההשמעה %1$s יובאה: %2$,d מתוך %3$,d שירים נמצאו בספרייה שלך</item>
+    </plurals>
 </resources>
