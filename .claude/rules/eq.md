@@ -1210,7 +1210,10 @@ the output's or the whole program's.
   speakers, and the curve is the whole `SetEqualisation` the engine already resolves per sink
   (`a_setup_switched_to_sends_the_command_of_every_setting_it_moves_and_no_other`,
   `two_setups_apart_only_in_their_channels_switch_by_that_one_command`,
-  `two_setups_apart_only_in_balance_swap_or_polarity_switch_by_only_those_commands`).
+  `two_setups_apart_only_in_balance_swap_or_polarity_switch_by_only_those_commands`). A balance still
+  held on its rail as a zone's output or setup moves is first kept in the setup it was dragged under
+  (`keep_the_balance_under`), so what is worn next never puts it back
+  (`a_balance_still_held_as_the_output_is_learnt_is_kept_and_not_put_back`).
 - **`config.toml`: `[output-setups."<node.name>"]`** holds `chosen` and a `setups` table of named
   tables, each taking the keys the standard settings take (`equaliser-profile` for its binding,
   `""` for none; `quality`, `filter-phase`, `dither`, `noise-shaping`, `restore-lossy`, `crossfeed`,

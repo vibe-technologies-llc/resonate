@@ -34,11 +34,16 @@ impl RootView {
         let held = &cx.global::<ResonateApp>().setups;
 
         let wearing = held.worn_by(zone, started_on.as_ref());
-        let target = held.target(output.as_ref());
 
-        if wearing.is_of(&target) {
+        if wearing.is_of(&held.target(output.as_ref())) {
             return;
         }
+
+        if zone == self.zone_shown(cx) {
+            self.keep_the_balance_under(wearing.output.as_ref(), cx);
+        }
+
+        let target = cx.global::<ResonateApp>().setups.target(output.as_ref());
 
         tracing::debug!(
             %zone,

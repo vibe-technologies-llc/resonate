@@ -1,9 +1,9 @@
-use gpui::{App, Context};
+use gpui::{App, BorrowAppContext, Context};
 use resonate_core::{Balance, Volume, ZoneId};
-use resonate_engine::Command;
+use resonate_engine::{Command, NodeName};
 
 use super::{RootView, VOLUME_SETTLE};
-use crate::{Setting, SettingChange};
+use crate::{ResonateApp, Setting, SettingChange};
 
 impl RootView {
     pub(crate) fn volume_by(&mut self, delta: f32, cx: &mut Context<Self>) {
@@ -142,6 +142,23 @@ impl RootView {
         if let Some(balance) = self.balance_to_keep(cx) {
             self.store(&Setting::Balance(balance), cx);
         }
+    }
+
+    pub(super) fn keep_the_balance_under(
+        &mut self,
+        output: Option<&NodeName>,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(balance) = self.balance_to_keep(cx) else {
+            return;
+        };
+
+        let written = cx.update_global::<ResonateApp, _>(|global, _| {
+            global.setups.stored(output, &Setting::Balance(balance))
+        });
+
+        self.forget_the_aimed_balance(cx);
+        self.write_unredirected(&written, cx);
     }
 
     pub(crate) fn forget_the_aimed_balance(&mut self, cx: &mut App) {

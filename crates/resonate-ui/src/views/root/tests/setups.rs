@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use gpui::TestAppContext;
+use gpui::{BorrowAppContext, TestAppContext};
 use resonate_core::{
     Balance, ChannelFold, ChannelLayout, ChannelSwap, Polarity, SampleFormat, SampleRate, SetupName,
 };
@@ -336,4 +336,66 @@ fn the_balance_controls_lay_out_and_keep_physical_left_and_right_in_english_and_
     }
 
     resonate_words::speak(resonate_words::Language::English);
+}
+
+#[gpui::test]
+fn a_balance_still_held_as_the_output_is_learnt_is_kept_and_not_put_back(cx: &mut TestAppContext) {
+    let mut driven = Driven::hearing(
+        cx,
+        Arc::new(Library::open_in_memory().expect("a catalog in memory")),
+        vec![a_surround_dac()],
+    );
+
+    driven.until(|root, cx| root.output_shown(cx).is_some());
+    driven.root.update(&mut driven.cx, |root, cx| {
+        root.set_pane(Pane::Settings, cx);
+        root.settings_pane
+            .update(cx, |pane, _| pane.shown.category = SettingsCategory::Output);
+        cx.notify();
+    });
+    driven.settle();
+    driven.click("find-a-setting");
+    driven.cx.simulate_input("balance");
+    driven.settle();
+
+    let rail = driven.bounds_of("balance");
+    let left_quarter = gpui::point(
+        rail.origin.x + rail.size.width * 0.25,
+        rail.origin.y + rail.size.height * 0.5,
+    );
+
+    driven.hover(left_quarter);
+    driven.cx.simulate_mouse_down(
+        left_quarter,
+        gpui::MouseButton::Left,
+        gpui::Modifiers::none(),
+    );
+    driven.until(|root, cx| root.player.read(cx).output_settings().balance.hundredths() < 0);
+
+    let held = driven.read(|root, cx| root.player.read(cx).output_settings().balance);
+
+    driven.root.update(&mut driven.cx, |root, cx| {
+        let zone = root.zone_shown(cx);
+
+        cx.update_global::<ResonateApp, _>(|global, _| global.setups.let_go_of(zone));
+        root.wear_the_setup_of(zone, cx);
+        root.send(Command::SetChannelSwap(ChannelSwap::Swapped), cx);
+    });
+    driven.until(|root, cx| {
+        root.player.read(cx).output_settings().channel_swap == ChannelSwap::Swapped
+    });
+
+    let (playing, standard) = driven.read(|root, cx| {
+        (
+            root.player.read(cx).output_settings().balance,
+            cx.global::<ResonateApp>()
+                .setups
+                .standard()
+                .processing
+                .balance,
+        )
+    });
+
+    assert_eq!(playing, held);
+    assert_eq!(standard, held);
 }

@@ -11130,8 +11130,13 @@ mod tests {
 
     #[gpui::test]
     fn every_choice_and_switch_of_the_output_category_reaches_the_engine(cx: &mut TestAppContext) {
+        const SHOWS_THE_WHOLE_PAGE: f32 = 3_200.0;
+
         let mut driven = Driven::open(cx, catalog());
 
+        driven
+            .cx
+            .simulate_resize(size(px(WIDE), px(SHOWS_THE_WHOLE_PAGE)));
         showing_settings(&mut driven, SettingsCategory::Output);
 
         pressed_until(&mut driven, "sample-rate", 1, |settings| {
