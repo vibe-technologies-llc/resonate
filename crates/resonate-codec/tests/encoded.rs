@@ -5968,6 +5968,45 @@ fn a_seek_into_a_later_link_of_a_chained_opus_hears_what_decoding_through_hears_
     );
 }
 
+const FROM_THE_HEAD_OF_A_LINK: [i64; 7] = [-100, 0, 1, 100, 312, 1_000, 2_880];
+
+#[test]
+fn a_seek_to_the_head_of_a_later_link_of_a_chained_opus_hears_every_frame_from_there() {
+    let tree = Tree::new();
+    let links = [STEREO_AT_DAT_RATE, STEREO_A_FIFTH_UP];
+
+    let Some(path) = joined(&tree, "chained.opus", &links, &OPUS_IN_OGG) else {
+        return;
+    };
+    let whole = decode(&path).samples;
+
+    for from_the_head in FROM_THE_HEAD_OF_A_LINK {
+        let (mut decoder, info) = Decoder::open(&Sources::local(), &MediaLocation::local(&path))
+            .expect("a chained ogg opus opens");
+        let channels = usize::from(info.spec.channel_count().get());
+        let second = STEREO_AT_DAT_RATE.frames();
+        let at = Frames(second.saturating_add_signed(from_the_head));
+
+        let landed = decoder.seek(at).expect("a seek about the second link");
+        let heard = drain(&mut decoder, info.spec);
+        let wanted = &whole[at.get() as usize * channels..];
+
+        assert_eq!(landed, at, "{from_the_head} from the head");
+        assert_eq!(
+            heard.len(),
+            wanted.len(),
+            "{from_the_head} from the head of the second link lost or gained samples"
+        );
+
+        let apart = drift(&heard, wanted);
+
+        assert!(
+            apart < 1e-6,
+            "{from_the_head} from the head of the second link landed {apart:e} RMS of full scale away"
+        );
+    }
+}
+
 #[test]
 fn a_seek_to_the_head_of_a_later_link_starting_after_zero_lands_there() {
     let tree = Tree::new();

@@ -142,9 +142,12 @@ ring an `Output` holds), `arms.rs` and `splicing.rs`. A method another file call
   first's: each run of beginning-of-stream pages starts a link, whose Vorbis or Opus identification
   names its rate and whose last granule (less Opus's pre-skip) its length (`Prescan::chain`). The
   chain's length on the opening clock replaces the first link's as `duration` and as the end of
-  `playable`, so the decoder no longer stops at the first link. Links after the first trim their own
-  priming and padding from symphonia's packet trims (`Trims`); the first keeps its window's start
-  and trims its tail. A seek lands by link (`seek_along_the_chain`): into a link behind the reader
+  `playable`, so the decoder no longer stops at the first link. Links after the first trim what symphonia's
+  packet trims name (`Trims`): a Vorbis link its priming and padding, an Opus link its tail alone,
+  since the reader names an Opus link's pre-skip as its track's delay and puts no leading trim on a
+  packet, so a later Opus link's pre-skip is still heard, sought into or not
+  (`a_seek_to_the_head_of_a_later_link_of_a_chained_opus_hears_every_frame_from_there`). The first
+  keeps its window's start and trims its tail. A seek lands by link (`seek_along_the_chain`): into a link behind the reader
   it reopens the reader at the head (`container::reopened`, re-probing the stream symphonia hands
   back; the reader is held by a `Spent` placeholder meanwhile), walks packets without decoding to
   the link, then seeks inside it by the link's own timestamps.
