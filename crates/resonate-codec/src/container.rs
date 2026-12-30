@@ -19,7 +19,7 @@ use symphonia::core::{
                 CODEC_ID_ALAC, CODEC_ID_FLAC, CODEC_ID_MP3, CODEC_ID_OPUS, CODEC_ID_PCM_F32BE,
                 CODEC_ID_PCM_F32BE_PLANAR, CODEC_ID_PCM_F32LE, CODEC_ID_PCM_F32LE_PLANAR,
                 CODEC_ID_PCM_F64BE, CODEC_ID_PCM_F64BE_PLANAR, CODEC_ID_PCM_F64LE,
-                CODEC_ID_PCM_F64LE_PLANAR,
+                CODEC_ID_PCM_F64LE_PLANAR, CODEC_ID_VORBIS,
             },
         },
     },
@@ -753,6 +753,7 @@ fn the_first_cut(sheet: CueSheet) -> Option<CueFile> {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Carrying {
     OpusInOgg,
+    VorbisInOgg,
     OpusInMatroska,
     Anything,
 }
@@ -768,6 +769,7 @@ impl Carrying {
     fn of(format: FormatId, codec: AudioCodecId) -> Self {
         match (Container::from_id(format), codec) {
             (Container::Ogg, CODEC_ID_OPUS) => Self::OpusInOgg,
+            (Container::Ogg, CODEC_ID_VORBIS) => Self::VorbisInOgg,
             (Container::Matroska, CODEC_ID_OPUS) => Self::OpusInMatroska,
             _ => Self::Anything,
         }
@@ -800,7 +802,7 @@ fn priming(
                 })
         }
 
-        Carrying::Anything => None,
+        Carrying::VorbisInOgg | Carrying::Anything => None,
     }
     .or_else(|| priming_the_reader_read(track))
     .or_else(|| prescan.boxes.priming_at(rate))
@@ -841,7 +843,7 @@ pub(crate) fn timeline(track: &Track, info: &MediaInfo) -> Timeline {
 fn music_at(track: &Track, info: &MediaInfo) -> Timestamp {
     match Carrying::of(info.container, info.codec) {
         Carrying::OpusInMatroska => return Timestamp::ZERO,
-        Carrying::OpusInOgg => return after_the_priming(track, info),
+        Carrying::OpusInOgg | Carrying::VorbisInOgg => return after_the_priming(track, info),
         Carrying::Anything if track.delay.is_some() => return Timestamp::ZERO,
         Carrying::Anything => {}
     }

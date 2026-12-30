@@ -151,6 +151,17 @@ ring an `Output` holds), `arms.rs` and `splicing.rs`. A method another file call
   it reopens the reader at the head (`container::reopened`, re-probing the stream symphonia hands
   back; the reader is held by a `Spent` placeholder meanwhile), walks packets without decoding to
   the link, then seeks inside it by the link's own timestamps.
+- **A seek into Ogg Vorbis decodes the packet it lands on and hears nothing of it**
+  (`Decoder::past_the_warm_up`), in a chain or not: a reset decoder has nothing to lap the first
+  packet with, and hands back half of that packet's block where the reader's stamps count a quarter
+  of it and of the block before, so it is neither the music nor its length. The position is the
+  next packet's stamp; symphonia lands half a long block early, so that is never past the frame asked
+  for. Ogg Vorbis music starts at the track's delay after its `start_ts`
+  (`Carrying::VorbisInOgg`), zero but for a stream stamped from above it
+  (`a_seek_into_a_vorbis_hears_what_decoding_from_the_start_hears_there`). **symphonia refuses a
+  timestamp past `start_ts` plus the last granule**, which for Vorbis, starting before zero, is
+  inside the last half block of the music, so such a seek lands at the latest it takes and decodes on
+  (`seek_within`, `past_the_readers_own_end`).
 - **An edit list plays in the order it lists its edits.** `elst` entries continuing one another in
   media time (within a tick) join; zero-length entries and leading or trailing empty edits are
   dropped. One stretch left is the gapless window as ever (`MediaInfo::splices` `None`). More are

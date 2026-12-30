@@ -6007,6 +6007,54 @@ fn a_seek_to_the_head_of_a_later_link_of_a_chained_opus_hears_every_frame_from_t
     }
 }
 
+const VORBIS_IN_OGG_STARTING_AFTER_ZERO: [&str; 8] = [
+    "-c:a",
+    "libvorbis",
+    "-output_ts_offset",
+    "0.01",
+    "-page_duration",
+    "200000",
+    "-f",
+    "ogg",
+];
+
+#[test]
+fn a_seek_into_a_vorbis_hears_what_decoding_from_the_start_hears_there() {
+    let starting = [
+        ("plain.ogg", &VORBIS_IN_OGG[..]),
+        ("offset.ogg", &VORBIS_IN_OGG_STARTING_AFTER_ZERO[..]),
+    ];
+
+    for (name, codec) in starting {
+        let tree = Tree::new();
+        let Some(path) = joined(&tree, name, &[STEREO_AT_DAT_RATE], codec) else {
+            return;
+        };
+        let whole = decode(&path).samples;
+
+        for at in [0, 1, 312, 1_000, 2_880, 30_000, 47_900].map(Frames) {
+            let (mut decoder, info) =
+                Decoder::open(&Sources::local(), &MediaLocation::local(&path))
+                    .expect("an ogg vorbis opens");
+            let skipped = at.get() as usize * usize::from(info.spec.channel_count().get());
+
+            let landed = decoder.seek(at).expect("a seek inside the file");
+            let heard = drain(&mut decoder, info.spec);
+            let wanted = &whole[skipped..];
+
+            assert_eq!(landed, at, "{name}, {at:?}");
+            assert_eq!(heard.len(), wanted.len(), "{name}, {at:?}");
+
+            let apart = drift(&heard, wanted);
+
+            assert!(
+                apart < 1e-6,
+                "{name}, a seek to {at:?} landed {apart:e} RMS of full scale away"
+            );
+        }
+    }
+}
+
 #[test]
 fn a_seek_to_the_head_of_a_later_link_starting_after_zero_lands_there() {
     let tree = Tree::new();

@@ -11,7 +11,9 @@ use resonate_core::{
 };
 use symphonia::core::{
     audio::{AudioSpec, GenericAudioSlice},
-    codecs::audio::{AudioCodecParameters, AudioDecoder, AudioDecoderOptions},
+    codecs::audio::{
+        AudioCodecParameters, AudioDecoder, AudioDecoderOptions, well_known::CODEC_ID_VORBIS,
+    },
     errors::{self, SeekErrorKind},
     formats::{
         FORMAT_ID_NULL, FormatInfo, FormatReader, MediaInfo as ReaderInfo, SeekMode, SeekTo,
@@ -395,6 +397,14 @@ impl Linked {
             ..span
         }
     }
+
+    fn landing(&self, ts: Timestamp, origin: Frames, clock: SampleRate) -> Landing {
+        let within = Landing::on(&self.timeline, ts);
+        Landing {
+            at: origin.saturating_add(within.at.rescaled(self.rate, clock)),
+            short_of_the_music: within.short_of_the_music.rescaled(self.rate, clock),
+        }
+    }
 }
 
 static SPENT: FormatInfo = FormatInfo {
@@ -563,6 +573,26 @@ impl Coded {
 
         self.framing = Some(shape);
         Ok(())
+    }
+
+    fn warm_up(&mut self, location: &MediaLocation) -> Result<Option<Timestamp>> {
+        let Some(packet) = self.next_packet(location)? else {
+            return Ok(None);
+        };
+        let link = self.link();
+
+        match self.decoder.decode(&packet) {
+            Ok(_) | Err(errors::Error::DecodeError(_)) => {}
+            Err(source) => return Err(Error::from_symphonia(source, CodecOp::Decode, location)),
+        }
+
+        self.ahead = self.next_packet(location)?;
+
+        Ok(self
+            .ahead
+            .as_ref()
+            .filter(|_| self.link() == link)
+            .map(|packet| packet.pts))
     }
 
     fn is_last(&mut self, location: &MediaLocation) -> bool {
@@ -1350,9 +1380,45 @@ impl Decoder {
 
     fn restart(&mut self, landed: Landing) -> Result<()> {
         self.reset();
+
+        let landed = self.past_the_warm_up(landed)?;
+
         self.position = landed.at;
         self.skip(landed.short_of_the_music.get())?;
         Ok(())
+    }
+
+    fn past_the_warm_up(&mut self, landed: Landing) -> Result<Landing> {
+        let clock = self.clock();
+        let Self {
+            location,
+            reading,
+            info,
+            timeline,
+            origins,
+            ..
+        } = self;
+        let Held::Coded(coded) = reading else {
+            return Ok(landed);
+        };
+
+        if Container::from_id(info.container) != Container::Ogg
+            || coded.params.codec != CODEC_ID_VORBIS
+        {
+            return Ok(landed);
+        }
+
+        let Some(heard_from) = coded.warm_up(location)? else {
+            return Ok(landed);
+        };
+        Ok(match coded.linked {
+            Some(linked) => {
+                let origin = origins.get(linked.index).copied().unwrap_or(Frames::ZERO);
+                linked.landing(heard_from, origin, clock)
+            }
+
+            None => Landing::on(timeline, heard_from),
+        })
     }
 
     fn output_spec(&self) -> StreamSpec {
@@ -1559,36 +1625,19 @@ impl Decoder {
         };
 
         let into = to.saturating_sub(origin).rescaled(clock, linked.rate);
-        let exact = Timestamp::ZERO
-            .checked_add(Ticks::new(into.get()))
-            .unwrap_or(Timestamp::ZERO);
+        let asked = linked.timeline.timestamp(into).unwrap_or(Timestamp::ZERO);
         let rolled = linked
             .timeline
-            .rolled_back(exact, pre_roll(coded.params.codec));
+            .rolled_back(asked, pre_roll(coded.params.codec));
         let ts = coded
             .reader
             .tracks()
             .iter()
             .find(|track| track.id == coded.track.0)
             .map_or(rolled, |track| rolled.max(track.start_ts));
-        let landed = coded
-            .reader
-            .seek(
-                SeekMode::Accurate,
-                SeekTo::Timestamp {
-                    ts,
-                    track_id: coded.track.0,
-                },
-            )
+        let landed = seek_within(coded.reader.as_mut(), ts, coded.track.0)
             .map_err(|source| Error::from_symphonia(source, CodecOp::Seek, location))?;
-        let short =
-            u64::try_from(Timestamp::ZERO.saturating_delta(landed.actual_ts).get()).unwrap_or(0);
-        let at =
-            u64::try_from(landed.actual_ts.saturating_delta(Timestamp::ZERO).get()).unwrap_or(0);
-        Ok(Landing {
-            at: origin.saturating_add(Frames(at).rescaled(linked.rate, clock)),
-            short_of_the_music: Frames(short).rescaled(linked.rate, clock),
-        })
+        Ok(linked.landing(landed.actual_ts, origin, clock))
     }
 
     fn seek_the_first_link(&mut self, to: Frames) -> Result<Landing> {
@@ -1634,23 +1683,15 @@ impl Decoder {
             None => to.saturating_sub(lead_in),
         };
 
-        let seek_to = match asked {
-            Some(ts) => SeekTo::Timestamp {
-                ts,
-                track_id: coded.track.0,
-            },
-            None => SeekTo::Time {
-                time: timeline.elapsed(to),
-                track_id: Some(coded.track.0),
-            },
-        };
-
-        let landed = match coded.reader.seek(SeekMode::Accurate, seek_to) {
-            Err(errors::Error::SeekError(SeekErrorKind::OutOfRange)) if let Some(ts) = asked => {
-                past_the_readers_own_end(coded.reader.as_mut(), ts, coded.track.0)
-            }
-
-            landed => landed,
+        let landed = match asked {
+            Some(ts) => seek_within(coded.reader.as_mut(), ts, coded.track.0),
+            None => coded.reader.seek(
+                SeekMode::Accurate,
+                SeekTo::Time {
+                    time: timeline.elapsed(to),
+                    track_id: Some(coded.track.0),
+                },
+            ),
         }
         .map_err(|source| Error::from_symphonia(source, CodecOp::Seek, location))?;
 
@@ -1677,6 +1718,20 @@ fn pre_roll(codec: AudioCodecId) -> Frames {
     }
 }
 
+fn seek_within(
+    reader: &mut dyn FormatReader,
+    ts: Timestamp,
+    track_id: u32,
+) -> symphonia::core::errors::Result<SeekedTo> {
+    match reader.seek(SeekMode::Accurate, SeekTo::Timestamp { ts, track_id }) {
+        Err(errors::Error::SeekError(SeekErrorKind::OutOfRange)) => {
+            past_the_readers_own_end(reader, ts, track_id)
+        }
+
+        landed => landed,
+    }
+}
+
 fn past_the_readers_own_end(
     reader: &mut dyn FormatReader,
     ts: Timestamp,
@@ -1687,8 +1742,12 @@ fn past_the_readers_own_end(
         .tracks()
         .iter()
         .find(|track| track.id == track_id)
-        .and_then(|track| track.num_frames)
-        .and_then(|frames| Timestamp::ZERO.checked_add(Ticks::new(frames.checked_sub(1)?)));
+        .and_then(|track| {
+            let frames = track.num_frames?;
+            let last_named = Timestamp::ZERO.checked_add(Ticks::new(frames.checked_sub(1)?))?;
+            let last_taken = track.start_ts.checked_add(Ticks::new(frames))?;
+            Some(last_named.min(last_taken))
+        });
     match last {
         Some(last) if ts > last => {
             tracing::debug!(
@@ -1705,6 +1764,15 @@ fn past_the_readers_own_end(
 struct Landing {
     at: Frames,
     short_of_the_music: Frames,
+}
+
+impl Landing {
+    fn on(timeline: &Timeline, ts: Timestamp) -> Self {
+        Self {
+            at: timeline.frames(ts),
+            short_of_the_music: timeline.short_of_the_music(ts),
+        }
+    }
 }
 
 fn padding_past_an_open_window(info: &MediaInfo) -> usize {
