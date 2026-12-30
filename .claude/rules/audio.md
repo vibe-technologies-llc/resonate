@@ -443,6 +443,18 @@ ring an `Output` holds), `arms.rs` and `splicing.rs`. A method another file call
   one it made, so a seek's fresh stream reads no file again, and a file moved while queued gets a
   new one (`a_seek_opening_a_fresh_stream_reuses_the_cover_already_read`,
   `a_stream_is_asked_for_with_what_its_song_is_shown_by_and_a_cover_read_only_when_asked`).
+  The picture is resolved through `Sources`'s `Covers` seam (`Sources::covered_by`, beside
+  `StandIn` and `Hinting`, keeping the engine blind to any catalog): `Sources::cover` first (the
+  catalog's own cover — `Library::covers` on the desktop, which reads `album_covers` and decodes a
+  vault JXL cover through `Vault::picture`, and `Hinted` on the phones, which reads
+  `Catalog::pictured` — matching the order the window and the phones show a song's cover in), then
+  the file's own embedded picture (`probe_cover_art`), then `Sources::fallback_cover` (on the
+  desktop, a picture beside the local file in the album's folder through `FolderCovers`). A player
+  given no `Covers` reads `probe_cover_art` alone; the seam is asked once per song and off the
+  engine thread, and a failing or slow seam never stops or delays playback
+  (`a_files_own_picture_beats_a_fallback_and_a_catalog_cover_outranks_it`,
+  `a_song_without_a_picture_asks_the_cover_seam_once_and_off_the_engine_thread`,
+  `a_failing_or_slow_cover_seam_never_stops_or_delays_a_song_playing`).
 - **Every track opens off the engine thread.** `Engine::start` hands the row to an `Opening` (a
   `resonate-track-open` thread running `Unwrapped::open`) while the engine answers commands
   (play/pause change whether it plays once landed, seek moves where it starts, stop/load/skip drop

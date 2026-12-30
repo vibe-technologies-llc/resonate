@@ -47,7 +47,7 @@ use std::{
 
 use ahash::AHashMap;
 use parking_lot::{Condvar, Mutex};
-use resonate_codec::{Hinting, MediaProvider, Sources, StandIn};
+use resonate_codec::{Covers, Hinting, MediaProvider, Sources, StandIn};
 use resonate_core::{AlbumId, Frames, Gate, MediaLocation, PlaylistId, RepeatMode, Span, ZoneId};
 use resonate_vault::{Encoding, Kept as VaultKept, VaultFiles};
 use rusqlite::{
@@ -78,6 +78,7 @@ use crate::{
     Result, SavedQuery, Spellings, StoreOp, Suggestion, Track, TrackQuery, Vault,
     arriving::{Arrivals, ArrivingSongs},
     batched::placeholders,
+    covered::Covered,
     deleted::Trashes,
     filed::{AlbumToFile, DeliveryFolder},
     foresight::Foresight,
@@ -1273,6 +1274,10 @@ impl Library {
 
     pub fn hinting(&self) -> Arc<dyn Hinting> {
         Arc::new(Hinted::over(Arc::clone(&self.inner)))
+    }
+
+    pub fn covers(&self) -> Arc<dyn Covers> {
+        Arc::new(Covered::over(Arc::clone(&self.inner)))
     }
 
     fn build(source: Source, vault: Option<Arc<Vault>>) -> Result<Self> {

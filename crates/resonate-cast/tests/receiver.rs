@@ -22,10 +22,10 @@ use resonate_audio::{
     Unplayed, sink_id_of,
 };
 use resonate_cast::{CAST_SERVICE, CastId, Casting, Finding, Found, Given, Searching};
-use resonate_codec::{DecodeStatus, Decoder, Sources};
+use resonate_codec::{CoverArt, Covers, DecodeStatus, Decoder, ImageFormat, Sources};
 use resonate_core::{
-    AudioBuffer, ChannelLayout, Frames, Gain, MediaLocation, SampleFormat, SampleRate, StreamSpec,
-    TrackId, Volume,
+    AudioBuffer, ChannelLayout, FrameSpan, Frames, Gain, MediaLocation, SampleFormat, SampleRate,
+    StreamSpec, TrackId, Volume,
 };
 use resonate_engine::{Command, EngineConfig, Event, NodeName, Player, QueueItem};
 use resonate_upnp::{
@@ -888,13 +888,18 @@ fn pcm_bytes(heard: Duration) -> usize {
 }
 
 fn playing_on(casting: &Arc<Casting>) -> Player {
+    playing_with(casting, Arc::new(Sources::local()))
+}
+
+fn playing_with(casting: &Arc<Casting>, sources: Arc<Sources>) -> Player {
     let played = Arc::clone(casting);
-    Player::with_backend(
+    Player::with_sources_and_backend(
         EngineConfig {
             sink: Some(NodeName::new(format!("cast:{ID}"))),
             buffer: Duration::from_millis(200),
             ..EngineConfig::default()
         },
+        sources,
         move |_| Ok(Box::new(Beside::over(Box::new(NoGraph::new()), played))),
     )
     .expect("a player")
@@ -1324,6 +1329,159 @@ fn a_song_played_through_the_engine_is_loaded_with_the_tags_and_the_cover_its_fi
     assert_eq!(fetched.body, PICTURE);
 
     finished(&player);
+}
+
+const JPEG_PICTURE: &[u8] = b"\xff\xd8\xff\xe0a picture served from the cover seam";
+
+struct SeamCovers {
+    catalog: Option<CoverArt>,
+    fallback: Option<CoverArt>,
+    gate: Option<Receiver<()>>,
+}
+
+impl Covers for SeamCovers {
+    fn cover(&self, _: &MediaLocation, _: Option<FrameSpan>) -> Option<CoverArt> {
+        if let Some(gate) = &self.gate {
+            let _ = gate.recv_timeout(WAITED_AT_MOST);
+        }
+        self.catalog.clone()
+    }
+
+    fn fallback(&self, _: &MediaLocation, _: Option<FrameSpan>) -> Option<CoverArt> {
+        self.fallback.clone()
+    }
+}
+
+#[test]
+fn a_song_without_its_own_picture_is_loaded_with_a_fetched_folder_or_vault_cover_from_the_seam() {
+    let cases = [
+        (
+            "fetched",
+            Some(CoverArt {
+                format: ImageFormat::Jpeg,
+                bytes: JPEG_PICTURE.to_vec(),
+            }),
+            None,
+            ".jpg",
+            "Content-Type: image/jpeg",
+            JPEG_PICTURE,
+        ),
+        (
+            "folder",
+            None,
+            Some(CoverArt {
+                format: ImageFormat::Png,
+                bytes: PICTURE.to_vec(),
+            }),
+            ".png",
+            "Content-Type: image/png",
+            PICTURE,
+        ),
+        (
+            "vault",
+            Some(CoverArt {
+                format: ImageFormat::Png,
+                bytes: PICTURE.to_vec(),
+            }),
+            None,
+            ".png",
+            "Content-Type: image/png",
+            PICTURE,
+        ),
+    ];
+
+    for (label, catalog, fallback, extension, content_type, expected) in cases {
+        let fake = Fake::start();
+        let casting =
+            Arc::new(Casting::start(fake.searching(), FirstSearch::Awaited).expect("reaches"));
+        let _sink = the_receiver(&casting);
+        let tree = Tree::new();
+        let path = tree.write(
+            &format!("{label}.wav"),
+            &wave_file(&music(RATE as usize / 4)),
+        );
+        let sources = Arc::new(Sources::local().covered_by(Arc::new(SeamCovers {
+            catalog,
+            fallback,
+            gate: None,
+        })));
+
+        let player = playing_with(&casting, sources);
+
+        loaded(&player, &path);
+        fake.until("the stream to be loaded", |heard| heard.count("LOAD") == 1);
+
+        let metadata = fake.heard.lock().said("LOAD").expect("a load")["media"]["metadata"].clone();
+        let address = metadata["images"][0]["url"]
+            .as_str()
+            .expect("a picture's address")
+            .to_owned();
+
+        assert!(address.ends_with(extension), "{label}: {address}");
+        assert!(
+            !address.contains(label),
+            "{label}: a disk path reached {address}"
+        );
+
+        let fetched = asked_of("GET", &address);
+
+        assert_eq!(fetched.status, "HTTP/1.1 200 OK", "{label}");
+        assert!(
+            fetched.head.contains(content_type),
+            "{label}: {}",
+            fetched.head
+        );
+        assert_eq!(fetched.body, expected, "{label}");
+
+        finished(&player);
+    }
+}
+
+#[test]
+fn a_slow_cover_seam_never_delays_a_song_playing_on_a_receiver() {
+    let fake = Fake::start();
+    let casting =
+        Arc::new(Casting::start(fake.searching(), FirstSearch::Awaited).expect("reaches"));
+    let _sink = the_receiver(&casting);
+    let tree = Tree::new();
+    let path = tree.write("slow.wav", &wave_file(&music(RATE as usize * 3)));
+    let (release, blocked) = unbounded::<()>();
+    let sources = Arc::new(Sources::local().covered_by(Arc::new(SeamCovers {
+        catalog: Some(CoverArt {
+            format: ImageFormat::Jpeg,
+            bytes: JPEG_PICTURE.to_vec(),
+        }),
+        fallback: None,
+        gate: Some(blocked),
+    })));
+
+    let player = playing_with(&casting, sources);
+
+    loaded(&player, &path);
+    fake.until(
+        "the stream to be loaded while the cover seam waits",
+        |heard| heard.count("LOAD") == 1,
+    );
+
+    let address = fake.heard.lock().said("LOAD").expect("a load")["media"]["metadata"]["images"][0]
+        ["url"]
+        .as_str()
+        .expect("a picture's address")
+        .to_owned();
+
+    drop(release);
+
+    let fetched = asked_of("GET", &address);
+
+    assert_eq!(fetched.status, "HTTP/1.1 200 OK");
+    assert!(
+        fetched.head.contains("Content-Type: image/jpeg"),
+        "{}",
+        fetched.head
+    );
+    assert_eq!(fetched.body, JPEG_PICTURE);
+
+    player.send(Command::Stop).expect("stops");
 }
 
 #[test]

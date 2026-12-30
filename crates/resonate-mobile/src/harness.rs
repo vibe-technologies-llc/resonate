@@ -35,6 +35,7 @@ use crate::{
     documents::{DOCUMENT_NOT_FOUND, DOCUMENT_REFUSED, GrantedFiles, location},
     downloads::Downloads,
     features::Services,
+    hinted::Hinted,
     launch::Launch,
     offering::Offered,
     output::{self, Routing},
@@ -364,16 +365,21 @@ impl Harness {
             told,
             offering,
         } = Fixtures::made();
+        let catalog = Arc::new(Catalog::open(catalog).expect("a catalog"));
         let served = crate::served::Served::default();
         let files = Arc::clone(&documents);
         let together = crate::together::Together::default();
 
-        let sources = Arc::new(together.playing_from(
-            served.sources(Sources::local().and(Arc::new(
-                GrantedFiles::new(documents, "content").expect("a granted provider"),
-            ))),
-            None,
-        ));
+        let sources = Arc::new(
+            together
+                .playing_from(
+                    served.sources(Sources::local().and(Arc::new(
+                        GrantedFiles::new(documents, "content").expect("a granted provider"),
+                    ))),
+                    None,
+                )
+                .covered_by(Arc::new(Hinted::over(Arc::clone(&catalog)))),
+        );
 
         let kinds = rendering.kinds();
         let engines: Box<Engines> = {
@@ -396,7 +402,7 @@ impl Harness {
 
         let player = Arc::new(MobilePlayer {
             playing: Playing::start(engine, Arc::new(Routing::new()), None, engines),
-            catalog: Arc::new(Catalog::open(catalog).expect("a catalog")),
+            catalog,
             sources,
             preferences: Mutex::new(PlaybackPreferences::default()),
             services: Services::default(),

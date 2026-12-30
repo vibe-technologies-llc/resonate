@@ -444,4 +444,474 @@ mod tests {
         assert!(kept.cast.is_some());
         assert!(Kinds::started(&Config::default(), upnp_refused(), cast_refused()).is_none());
     }
+
+    struct LoopbackRenderer {
+        location: Located,
+        sets: Arc<parking_lot::Mutex<Vec<String>>>,
+    }
+
+    impl LoopbackRenderer {
+        fn start() -> Self {
+            let listener = TcpListener::bind("127.0.0.1:0").expect("a loopback listener");
+            let at = listener.local_addr().expect("its address");
+            let sets = Arc::new(parking_lot::Mutex::new(Vec::new()));
+            let recorded = Arc::clone(&sets);
+
+            thread::spawn(move || {
+                for mut stream in listener.incoming().flatten() {
+                    let request = read_http_request(&mut stream);
+                    let response = if request.starts_with("GET /description.xml ") {
+                        http_ok("text/xml", DESCRIPTION)
+                    } else if request.contains("SetAVTransportURI") {
+                        recorded.lock().push(request);
+                        http_ok(
+                            "text/xml",
+                            r#"<?xml version="1.0"?><s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/"><s:Body><u:SetAVTransportURIResponse xmlns:u="urn:schemas-upnp-org:service:AVTransport:1"/></s:Body></s:Envelope>"#,
+                        )
+                    } else if request.contains("Play") {
+                        http_ok(
+                            "text/xml",
+                            r#"<?xml version="1.0"?><s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/"><s:Body><u:PlayResponse xmlns:u="urn:schemas-upnp-org:service:AVTransport:1"/></s:Body></s:Envelope>"#,
+                        )
+                    } else if request.contains("GetPositionInfo") {
+                        http_ok(
+                            "text/xml",
+                            r#"<?xml version="1.0"?><s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/"><s:Body><u:GetPositionInfoResponse xmlns:u="urn:schemas-upnp-org:service:AVTransport:1"><RelTime>0:00:00</RelTime></u:GetPositionInfoResponse></s:Body></s:Envelope>"#,
+                        )
+                    } else if request.contains("GetTransportInfo") {
+                        http_ok(
+                            "text/xml",
+                            r#"<?xml version="1.0"?><s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/"><s:Body><u:GetTransportInfoResponse xmlns:u="urn:schemas-upnp-org:service:AVTransport:1"><CurrentTransportState>PLAYING</CurrentTransportState></u:GetTransportInfoResponse></s:Body></s:Envelope>"#,
+                        )
+                    } else {
+                        http_ok(
+                            "text/xml",
+                            r#"<?xml version="1.0"?><s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/"><s:Body><u:StopResponse xmlns:u="urn:schemas-upnp-org:service:AVTransport:1"/></s:Body></s:Envelope>"#,
+                        )
+                    };
+
+                    let _ = stream.write_all(response.as_bytes());
+                }
+            });
+
+            Self {
+                location: Located::parse(&format!("http://{at}/description.xml")).expect("reads"),
+                sets,
+            }
+        }
+    }
+
+    fn read_http_request(stream: &mut std::net::TcpStream) -> String {
+        let mut held = Vec::new();
+        let mut chunk = [0_u8; 4_096];
+
+        let _ = stream.set_read_timeout(Some(Duration::from_secs(2)));
+
+        let mut head_ends = None;
+        let mut length = 0;
+
+        while let Ok(read) = stream.read(&mut chunk) {
+            if read == 0 {
+                break;
+            }
+
+            held.extend_from_slice(&chunk[..read]);
+
+            if head_ends.is_none()
+                && let Some(end) = held.windows(4).position(|window| window == b"\r\n\r\n")
+            {
+                let head = String::from_utf8_lossy(&held[..end]);
+
+                length = head
+                    .lines()
+                    .find_map(|line| {
+                        let (name, value) = line.split_once(':')?;
+                        name.eq_ignore_ascii_case("content-length")
+                            .then(|| value.trim().parse::<usize>().ok())
+                            .flatten()
+                    })
+                    .unwrap_or(0);
+                head_ends = Some(end + 4);
+            }
+
+            if let Some(start) = head_ends
+                && held.len() >= start + length
+            {
+                break;
+            }
+        }
+
+        String::from_utf8_lossy(&held).into_owned()
+    }
+
+    fn http_ok(kind: &str, body: &str) -> String {
+        format!(
+            "HTTP/1.1 200 OK\r\nContent-Type: {kind}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+            body.len()
+        )
+    }
+
+    fn fetch_cover(address: &str) -> (String, Vec<u8>) {
+        let without = address
+            .strip_prefix("http://")
+            .expect("an HTTP cover address");
+        let (host, rest) = without.split_once('/').expect("a host and path");
+        let mut stream = std::net::TcpStream::connect(host).expect("connects to cover server");
+
+        stream
+            .set_read_timeout(Some(Duration::from_secs(5)))
+            .expect("sets timeout");
+        write!(
+            stream,
+            "GET /{rest} HTTP/1.1\r\nHost: {host}\r\nConnection: close\r\n\r\n"
+        )
+        .expect("writes GET");
+
+        let mut held = Vec::new();
+
+        stream.read_to_end(&mut held).expect("reads response");
+
+        let split = held
+            .windows(4)
+            .position(|window| window == b"\r\n\r\n")
+            .expect("an HTTP header");
+
+        (
+            String::from_utf8_lossy(&held[..split]).into_owned(),
+            held[split + 4..].to_vec(),
+        )
+    }
+
+    fn wave_with_album(title: &str, album: &str) -> Vec<u8> {
+        let mut info = Vec::new();
+
+        for (tag, value) in [(b"INAM", title), (b"IPRD", album), (b"IART", "Wren")] {
+            info.extend_from_slice(tag);
+
+            let mut text = value.as_bytes().to_vec();
+
+            text.push(0);
+            info.extend_from_slice(&(text.len() as u32).to_le_bytes());
+            info.extend_from_slice(&text);
+
+            if text.len() % 2 == 1 {
+                info.push(0);
+            }
+        }
+
+        let mut list = b"INFO".to_vec();
+
+        list.extend_from_slice(&info);
+
+        let pcm = vec![0_u8; 44_100 * 4];
+        let mut riff = Vec::new();
+
+        riff.extend_from_slice(b"RIFF");
+        riff.extend_from_slice(&0_u32.to_le_bytes());
+        riff.extend_from_slice(b"WAVEfmt ");
+        riff.extend_from_slice(&16_u32.to_le_bytes());
+        riff.extend_from_slice(&1_u16.to_le_bytes());
+        riff.extend_from_slice(&2_u16.to_le_bytes());
+        riff.extend_from_slice(&44_100_u32.to_le_bytes());
+        riff.extend_from_slice(&(44_100_u32 * 4).to_le_bytes());
+        riff.extend_from_slice(&4_u16.to_le_bytes());
+        riff.extend_from_slice(&16_u16.to_le_bytes());
+        riff.extend_from_slice(b"LIST");
+        riff.extend_from_slice(&(list.len() as u32).to_le_bytes());
+        riff.extend_from_slice(&list);
+        riff.extend_from_slice(b"data");
+        riff.extend_from_slice(&(pcm.len() as u32).to_le_bytes());
+        riff.extend_from_slice(&pcm);
+
+        let size = (riff.len() - 8) as u32;
+
+        riff[4..8].copy_from_slice(&size.to_le_bytes());
+        riff
+    }
+
+    fn png_bytes(side: u32, shade: u8) -> Vec<u8> {
+        let mut bytes = Vec::new();
+
+        let mut encoder = png::Encoder::new(&mut bytes, side, side);
+
+        encoder.set_color(png::ColorType::Rgba);
+        encoder.set_depth(png::BitDepth::Eight);
+        encoder.set_compression(png::Compression::Fast);
+
+        let mut writer = encoder.write_header().expect("a PNG header");
+        let mut pixels = vec![0_u8; (side * side * 4) as usize];
+
+        for y in 0..side {
+            for x in 0..side {
+                let offset = ((y * side + x) * 4) as usize;
+
+                pixels[offset] = shade.wrapping_add(((x * 7 + y * 13) % 251) as u8);
+                pixels[offset + 1] = shade.wrapping_add(((x * 17 + y * 3) % 251) as u8);
+                pixels[offset + 2] = shade.wrapping_add(((x * 5 + y * 23) % 251) as u8);
+                pixels[offset + 3] = 255;
+            }
+        }
+
+        writer.write_image_data(&pixels).expect("PNG pixels");
+        drop(writer);
+        bytes
+    }
+
+    struct QuietLocal;
+
+    impl resonate_engine::Surveyor for QuietLocal {
+        fn enumerate_sinks(&self, _: Duration) -> resonate_engine::SinkResult<Vec<SinkInfo>> {
+            Ok(Vec::new())
+        }
+    }
+
+    impl resonate_engine::Opener for QuietLocal {
+        fn open(
+            &self,
+            _: &resonate_engine::StreamRequest,
+            _: Box<dyn resonate_engine::AudioSource>,
+        ) -> resonate_engine::SinkResult<resonate_engine::SinkStream> {
+            Err(resonate_engine::SinkError::NoSink)
+        }
+    }
+
+    impl resonate_engine::Backend for QuietLocal {
+        fn surveyor(&self) -> Arc<dyn resonate_engine::Surveyor> {
+            Arc::new(Self)
+        }
+
+        fn opener(&self) -> Arc<dyn resonate_engine::Opener> {
+            Arc::new(Self)
+        }
+
+        fn subscribe_sinks(&self) -> crossbeam_channel::Receiver<resonate_engine::SinkChange> {
+            crossbeam_channel::never()
+        }
+
+        fn set_device_volume(
+            &self,
+            _: resonate_engine::SinkId,
+            _: resonate_core::Gain,
+        ) -> resonate_engine::SinkResult<()> {
+            Ok(())
+        }
+
+        fn set_device_mute(
+            &self,
+            _: resonate_engine::SinkId,
+            _: bool,
+        ) -> resonate_engine::SinkResult<()> {
+            Ok(())
+        }
+
+        fn shutdown(self: Box<Self>) -> resonate_engine::SinkResult<()> {
+            Ok(())
+        }
+    }
+
+    #[test]
+    fn fetched_folder_and_vault_covers_reach_a_upnp_renderer_from_the_desktop_wiring() {
+        use std::{
+            env, fs,
+            num::NonZeroUsize,
+            path::PathBuf,
+            process,
+            sync::atomic::{AtomicU64, Ordering},
+            time::Instant,
+        };
+
+        use resonate_codec::{CoverArt, ImageFormat};
+        use resonate_core::{MediaLocation, TrackId};
+        use resonate_engine::{Command, QueueItem};
+        use resonate_library::{AlbumQuery, Library, ScanOptions};
+        use resonate_vault::Vault;
+
+        static NEXT: AtomicU64 = AtomicU64::new(0);
+
+        let root = env::temp_dir().join(format!(
+            "resonate-rendering-covers-{}-{}",
+            process::id(),
+            NEXT.fetch_add(1, Ordering::Relaxed)
+        ));
+        let music = root.join("music");
+        let vault_root = root.join("vault");
+
+        fs::create_dir_all(music.join("Fetched")).expect("fetched folder");
+        fs::create_dir_all(music.join("FolderArt")).expect("folder art folder");
+        fs::create_dir_all(music.join("Vaulted")).expect("vaulted folder");
+
+        let fetched_track = music.join("Fetched/01.wav");
+        let folder_track = music.join("FolderArt/01.wav");
+        let vaulted_track = music.join("Vaulted/01.wav");
+
+        fs::write(&fetched_track, wave_with_album("First", "Fetched Album")).expect("track");
+        fs::write(&folder_track, wave_with_album("Second", "Folder Album")).expect("track");
+        fs::write(&vaulted_track, wave_with_album("Third", "Vaulted Album")).expect("track");
+
+        let folder_jpeg = b"\xff\xd8\xff\xe0folder-picture-bytes".to_vec();
+
+        fs::write(music.join("FolderArt/cover.jpg"), &folder_jpeg).expect("folder cover");
+
+        let db = root.join("library.sqlite");
+        let fetched_png = png_bytes(32, 40);
+
+        {
+            let plain = Library::open(&db).expect("a plain library");
+
+            plain
+                .scan(ScanOptions {
+                    roots: vec![music.clone()],
+                    incremental: false,
+                    follow_symlinks: false,
+                    extract_cover_art: true,
+                    workers: NonZeroUsize::MIN,
+                })
+                .expect("scan starts")
+                .join()
+                .expect("scan ends");
+
+            let fetched_album = plain
+                .albums(&AlbumQuery::default())
+                .expect("albums")
+                .into_iter()
+                .find(|album| album.title == "Fetched Album")
+                .expect("fetched album");
+
+            assert!(
+                plain
+                    .land_archive_cover(
+                        fetched_album.id,
+                        &CoverArt {
+                            format: ImageFormat::Png,
+                            bytes: fetched_png.clone(),
+                        },
+                    )
+                    .expect("fetched cover lands in album_covers")
+            );
+        }
+
+        let vault = Arc::new(Vault::make(&vault_root).expect("a vault"));
+        let library = Library::open_with_vault(&db, Arc::clone(&vault)).expect("a library");
+        let vaulted_album = library
+            .albums(&AlbumQuery::default())
+            .expect("albums")
+            .into_iter()
+            .find(|album| album.title == "Vaulted Album")
+            .expect("vaulted album");
+        let vault_source = CoverArt {
+            format: ImageFormat::Png,
+            bytes: png_bytes(64, 110),
+        };
+
+        assert!(
+            library
+                .land_archive_cover(vaulted_album.id, &vault_source)
+                .expect("vaulted album cover lands as JXL")
+        );
+        assert!(
+            vault
+                .covers()
+                .expect("vault covers")
+                .iter()
+                .any(|cover| cover.path.extension().and_then(|ext| ext.to_str()) == Some("jxl")),
+            "the vaulted cover was not stored as JXL"
+        );
+
+        let renderer = LoopbackRenderer::start();
+        let upnp = Arc::new(Network::resting(searching_nowhere()).expect("rests"));
+
+        upnp.locate(renderer.location.clone()).expect("located");
+        upnp.look_at_addresses(FirstSearch::Awaited)
+            .expect("reaches");
+
+        let served = crate::served::Served::of(&Config::default(), None);
+        let sources = crate::playing_from(Some(&library), &served);
+        let network = Arc::clone(&upnp);
+
+        let player = Player::with_sources_and_backend(
+            EngineConfig {
+                sink: Some(NodeName::new("upnp:uuid:kitchen")),
+                buffer: Duration::from_millis(200),
+                ..EngineConfig::default()
+            },
+            sources,
+            move |_| {
+                Ok(Box::new(resonate_upnp::Beside::over(
+                    Box::new(QuietLocal),
+                    network,
+                )))
+            },
+        )
+        .expect("a player");
+
+        let cases: [(&str, PathBuf, &str, Option<&[u8]>); 3] = [
+            ("fetched", fetched_track, "image/png", Some(&fetched_png)),
+            ("folder", folder_track, "image/jpeg", Some(&folder_jpeg)),
+            ("vault", vaulted_track, "image/png", None),
+        ];
+
+        for (index, (label, path, expected_mime, expected_bytes)) in cases.iter().enumerate() {
+            let before = renderer.sets.lock().len();
+
+            player
+                .send(Command::Load {
+                    items: vec![QueueItem {
+                        id: TrackId::new(index as u64 + 1).expect("id"),
+                        location: MediaLocation::local(path),
+                        span: None,
+                    }],
+                    start_at: 0,
+                    autoplay: true,
+                })
+                .expect("loads");
+
+            let since = Instant::now();
+            let set = loop {
+                let sets = renderer.sets.lock();
+
+                if sets.len() > before {
+                    break sets[before].clone();
+                }
+
+                drop(sets);
+
+                assert!(
+                    since.elapsed() < Duration::from_secs(10),
+                    "{label}: SetAVTransportURI never arrived"
+                );
+
+                thread::sleep(Duration::from_millis(10));
+            };
+
+            let address = set
+                .split_once("albumArtURI&gt;")
+                .and_then(|(_, after)| after.split_once("&lt;/upnp:albumArtURI"))
+                .map(|(address, _)| address.to_owned())
+                .unwrap_or_else(|| panic!("{label}: no albumArtURI in {set}"));
+
+            assert!(
+                !address.contains("cover.jpg")
+                    && !address.contains(".jxl")
+                    && !address.contains("Vaulted"),
+                "{label}: a disk path reached {address}"
+            );
+
+            let (head, body) = fetch_cover(&address);
+
+            assert!(head.starts_with("HTTP/1.1 200 OK"), "{label}: {head}");
+            assert!(
+                head.contains(&format!("Content-Type: {expected_mime}")),
+                "{label}: {head}"
+            );
+
+            if let Some(expected_bytes) = expected_bytes {
+                assert_eq!(body.as_slice(), *expected_bytes, "{label}");
+            } else {
+                assert_eq!(ImageFormat::sniff(&body), Some(ImageFormat::Png), "{label}");
+            }
+        }
+
+        let _ = player.shutdown();
+        let _ = fs::remove_dir_all(&root);
+    }
 }

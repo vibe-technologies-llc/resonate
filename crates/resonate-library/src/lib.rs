@@ -4,6 +4,7 @@ mod arriving;
 mod batched;
 mod chosen;
 mod copies;
+mod covered;
 mod credits;
 mod db;
 mod deleted;
@@ -106,9 +107,9 @@ mod words {
 
 pub use resonate_analysis::{Cutoff, LossyGuess, Study, Verdict};
 pub use resonate_codec::{
-    Codec, CoverArt, Drawing, FileTags, Hinting, ImageFormat, Pictured, Picturing, Popularity,
-    Raster, Rated, SheetEdit, SheetField, SheetScope, Sources, StandIn, Standing, StoodIn, TagEdit,
-    TagField, TagSet, TagSink, TagSource, Tagged,
+    Codec, CoverArt, Covers, Drawing, FileTags, Hinting, ImageFormat, Pictured, Picturing,
+    Popularity, Raster, Rated, SheetEdit, SheetField, SheetScope, Sources, StandIn, Standing,
+    StoodIn, TagEdit, TagField, TagSet, TagSink, TagSource, Tagged,
 };
 pub use resonate_core::{Chromaprint, Isrc, Link, Mbid, Relation, Service, TextEncoding};
 pub use resonate_vault::{
@@ -137,6 +138,7 @@ pub use crate::{
     arriving::{ARRIVING, Arrived, HEARD_IF_ARRIVING_WITHIN},
     chosen::{Chosen, ChosenVersion, Played, Variants},
     copies::{Copies, IdenticalCopy},
+    covered::FolderCovers,
     credits::KnownArtists,
     db::{
         Bookmark, BookmarkId, CatalogStamp, HiddenTracks, Library, ReaderShare, SizedAfter,

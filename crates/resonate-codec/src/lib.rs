@@ -89,8 +89,8 @@ pub use crate::{
         SOFA_STREAMED_BYTES_AT_MOST, Side as SofaSide, read_hrir, read_hrir_bytes,
     },
     source::{
-        FormatHint, Hinting, LocalFiles, Media, MediaProvider, MediaStream, Reading, Sources,
-        StandIn, StoodIn,
+        Covers, FormatHint, Hinting, LocalFiles, Media, MediaProvider, MediaStream, Reading,
+        Sources, StandIn, StoodIn,
     },
     speakers::{Placement, Speakers},
     splices::{Edit, Splices},

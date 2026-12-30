@@ -285,10 +285,14 @@ refused, a stream `Refused` or `Failed`, a sink left unlisted, a volume that nev
   a letter at `TOLD_BYTES_AT_MOST` (1 KiB) and rid of what XML cannot hold. The same `Server`
   serves the cover under a token of its own (`offer_cover`, `200` with its media type and length,
   `GET` and `HEAD`, the whole answer within `PICTURE_WRITTEN_WITHIN`, 10 s), withdrawn with the
-  stream's, and reads it once, off the engine thread, as a Cast receiver's is read (`cast.md` has
-  the formats, the size and the wait). As there, a song reached without a gap plays under the item
-  of the song the stream began with, only a new `SetAVTransportURI` changing it
-  (`a_renderer_is_told_the_artist_album_and_cover_and_the_cover_is_served_until_the_stream_closes`).
+  stream's, and reads it once, off the engine thread, through `Sources`'s `Covers` seam as a Cast
+  receiver's is read (`audio.md` and `cast.md` have the order — catalog, file, folder, and vault
+  covers decoded out of JXL — the formats, the size and the wait). As there, a song reached without
+  a gap plays under the item of the song the stream began with, only a new `SetAVTransportURI`
+  changing it
+  (`a_renderer_is_told_the_artist_album_and_cover_and_the_cover_is_served_until_the_stream_closes`,
+  `a_song_without_its_own_picture_is_shown_to_a_renderer_with_a_fetched_folder_or_vault_cover_from_the_seam`,
+  `fetched_folder_and_vault_covers_reach_a_upnp_renderer_from_the_desktop_wiring`).
 - **A `Feed` is the ring's consumer behind an HTTP answer** (`resonate-upnp-feed`, one thread a
   fetch): a head with no length, then quanta of a hundredth of a second pulled through
   `fill_stamped` no faster than the wall clock and carried by the fetch's `Wire`. WAVE is a

@@ -21,10 +21,10 @@ use resonate_audio::{
     SinkResult, SinkStream, SongShown, StreamEvent, StreamRequest, StreamState, Surveyor, Trial,
     TrialVerdict, Unplayed,
 };
-use resonate_codec::{DecodeStatus, Decoder, Sources};
+use resonate_codec::{CoverArt, Covers, DecodeStatus, Decoder, ImageFormat, Sources};
 use resonate_core::{
-    AudioBuffer, ChannelLayout, Frames, Gain, MediaLocation, SampleFormat, SampleRate, StreamSpec,
-    TrackId, Trim, Volume,
+    AudioBuffer, ChannelLayout, FrameSpan, Frames, Gain, MediaLocation, SampleFormat, SampleRate,
+    StreamSpec, TrackId, Trim, Volume,
 };
 use resonate_engine::{
     Command, EngineConfig, Equalisation, Error as EngineError, Event, Levelling, NodeName, Player,
@@ -1096,6 +1096,112 @@ fn a_renderer_is_told_the_artist_album_and_cover_and_the_cover_is_served_until_t
     }
 }
 
+struct SeamCovers {
+    catalog: Option<CoverArt>,
+    fallback: Option<CoverArt>,
+}
+
+impl Covers for SeamCovers {
+    fn cover(&self, _: &MediaLocation, _: Option<FrameSpan>) -> Option<CoverArt> {
+        self.catalog.clone()
+    }
+
+    fn fallback(&self, _: &MediaLocation, _: Option<FrameSpan>) -> Option<CoverArt> {
+        self.fallback.clone()
+    }
+}
+
+#[test]
+fn a_song_without_its_own_picture_is_shown_to_a_renderer_with_a_fetched_folder_or_vault_cover_from_the_seam()
+ {
+    const JPEG: &[u8] = b"\xff\xd8\xff\xe0a fetched cover";
+    const PNG: &[u8] = b"\x89PNG\r\n\x1a\na folder or vault cover";
+
+    let cases = [
+        (
+            "fetched",
+            Some(CoverArt {
+                format: ImageFormat::Jpeg,
+                bytes: JPEG.to_vec(),
+            }),
+            None,
+            ".jpg",
+            "Content-Type: image/jpeg",
+            JPEG,
+        ),
+        (
+            "folder",
+            None,
+            Some(CoverArt {
+                format: ImageFormat::Png,
+                bytes: PNG.to_vec(),
+            }),
+            ".png",
+            "Content-Type: image/png",
+            PNG,
+        ),
+        (
+            "vault",
+            Some(CoverArt {
+                format: ImageFormat::Png,
+                bytes: PNG.to_vec(),
+            }),
+            None,
+            ".png",
+            "Content-Type: image/png",
+            PNG,
+        ),
+    ];
+
+    for (label, catalog, fallback, extension, content_type, expected) in cases {
+        let fake = Fake::start();
+        let network =
+            Arc::new(Network::start(fake.searching(), FirstSearch::Awaited).expect("searches"));
+        let _sink = the_renderer(&network);
+        let tree = Tree::new();
+        let path = tree.write(
+            &format!("{label}.wav"),
+            &wave_file(&music(RATE as usize / 2)),
+        );
+        let sources =
+            Arc::new(Sources::local().covered_by(Arc::new(SeamCovers { catalog, fallback })));
+
+        let player = playing_with(&network, sources);
+
+        loaded(&player, &path);
+
+        let since = Instant::now();
+        let set = loop {
+            if let Some(body) = fake.heard.lock().body_of("SetAVTransportURI") {
+                break body.to_owned();
+            }
+
+            assert!(since.elapsed() < WAITED_AT_MOST, "{label}: never set");
+
+            thread::sleep(LOOKS_EVERY);
+        };
+        let address = set
+            .split_once("albumArtURI&gt;")
+            .and_then(|(_, after)| after.split_once("&lt;/upnp:albumArtURI"))
+            .map(|(address, _)| address.to_owned())
+            .expect("a picture's address");
+
+        assert!(address.ends_with(extension), "{label}: {address}");
+        assert!(
+            !address.contains(label),
+            "{label}: a disk path reached {address}"
+        );
+
+        let (head, body) = answered_at(&address);
+
+        assert!(head.starts_with("HTTP/1.1 200 OK"), "{label}: {head}");
+        assert!(head.contains(content_type), "{label}: {head}");
+        assert_eq!(body, expected, "{label}");
+
+        finished(&player);
+    }
+}
+
 struct Tree {
     root: PathBuf,
 }
@@ -1160,13 +1266,18 @@ fn music(frames: usize) -> Vec<u8> {
 }
 
 fn playing_on(network: &Arc<Network>) -> Player {
+    playing_with(network, Arc::new(Sources::local()))
+}
+
+fn playing_with(network: &Arc<Network>, sources: Arc<Sources>) -> Player {
     let played = Arc::clone(network);
-    Player::with_backend(
+    Player::with_sources_and_backend(
         EngineConfig {
             sink: Some(NodeName::new(format!("upnp:{UDN}"))),
             buffer: Duration::from_millis(200),
             ..EngineConfig::default()
         },
+        sources,
         move |_| Ok(Box::new(Beside::over(Box::new(NoGraph::new()), played))),
     )
     .expect("a player")

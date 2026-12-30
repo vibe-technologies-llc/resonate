@@ -1,10 +1,11 @@
-use std::{path::Path, sync::Arc};
+use std::{io::Cursor, path::Path, sync::Arc};
 
-use resonate_codec::Hinting;
+use image::RgbaImage;
+use resonate_codec::{CoverArt, Covers, Hinting, ImageFormat};
 use resonate_core::{Gain, MediaLocation, TrackHints};
 
 use super::Hinted;
-use crate::catalog::Catalog;
+use crate::catalog::{Catalog, picture_crc};
 
 const FIRST: &str = "content://music/first.flac";
 const SECOND: &str = "content://music/second.flac";
@@ -117,5 +118,116 @@ fn a_study_outranks_a_peak_measured_in_playing() {
     assert_eq!(
         hinted.hints(&location(FIRST), None).true_peak,
         Gain::new(1.1).ok()
+    );
+}
+
+fn png_of(side: u32, shade: u8) -> Vec<u8> {
+    let image =
+        RgbaImage::from_raw(side, side, vec![shade; (side * side * 4) as usize]).expect("a raster");
+    let mut bytes = Vec::new();
+
+    image
+        .write_to(&mut Cursor::new(&mut bytes), image::ImageFormat::Png)
+        .expect("a PNG");
+    bytes
+}
+
+fn keep_fetched_cover(catalog: &Catalog, album_key: &str, bytes: &[u8]) {
+    let connection = catalog.0.lock();
+
+    connection
+        .execute(
+            "INSERT INTO pictures (crc, bytes) VALUES (?1, ?2)",
+            rusqlite::params![picture_crc(bytes), bytes],
+        )
+        .expect("a picture row");
+
+    let picture = connection.last_insert_rowid();
+
+    connection
+        .execute(
+            "INSERT INTO album_art (album_key, origin, picture) VALUES (?1, 'coverartarchive', ?2)",
+            rusqlite::params![album_key, picture],
+        )
+        .expect("an album_art row");
+}
+
+#[test]
+fn a_fetched_cover_and_a_folder_cover_reach_the_cover_seam() {
+    let catalog = catalog_of_two_songs();
+    let first_id: u64 = catalog
+        .0
+        .lock()
+        .query_row("SELECT id FROM documents WHERE uri = ?1", [FIRST], |row| {
+            row.get::<_, i64>(0)
+        })
+        .expect("the first row") as u64;
+
+    let key = catalog
+        .album_key_of(first_id)
+        .expect("a key")
+        .expect("an album");
+    let fetched = png_of(1200, 90);
+
+    keep_fetched_cover(&catalog, &key, &fetched);
+
+    let hinted = Hinted::over(Arc::clone(&catalog));
+
+    assert_eq!(
+        hinted.cover(&location(FIRST), None),
+        Some(CoverArt {
+            format: ImageFormat::Png,
+            bytes: fetched.clone(),
+        })
+    );
+
+    let small = png_of(300, 40);
+
+    catalog
+        .keep_artwork(first_id, &small, "embedded", true)
+        .expect("a small embedded cover");
+
+    assert_eq!(
+        hinted.cover(&location(FIRST), None),
+        Some(CoverArt {
+            format: ImageFormat::Png,
+            bytes: fetched,
+        })
+    );
+
+    let large = png_of(1100, 120);
+
+    catalog
+        .keep_artwork(first_id, &large, "embedded", true)
+        .expect("a large embedded cover");
+
+    assert_eq!(
+        hinted.cover(&location(FIRST), None),
+        Some(CoverArt {
+            format: ImageFormat::Png,
+            bytes: large,
+        })
+    );
+
+    let folder_catalog = catalog_of_two_songs();
+    let folder_id: u64 = folder_catalog
+        .0
+        .lock()
+        .query_row("SELECT id FROM documents WHERE uri = ?1", [FIRST], |row| {
+            row.get::<_, i64>(0)
+        })
+        .expect("the first row") as u64;
+    let folder = png_of(600, 160);
+
+    folder_catalog
+        .keep_artwork(folder_id, &folder, "folder", false)
+        .expect("a folder cover");
+
+    assert_eq!(
+        Hinted::over(folder_catalog).cover(&location(FIRST), None),
+        Some(CoverArt {
+            format: ImageFormat::Png,
+            bytes: folder,
+        })
     );
 }

@@ -136,11 +136,11 @@ use std::{
 };
 
 use resonate_cli as cli;
-use resonate_codec::{Hinting, Sources};
+use resonate_codec::{Covers, Hinting, Sources};
 use resonate_engine::NodeName;
 use resonate_library::{
-    Aged, DeliveryFolder, EnrichOptions, HistoryKept, Library, StudyFilter, Upkeep, Vault,
-    VaultFiles,
+    Aged, DeliveryFolder, EnrichOptions, FolderCovers, HistoryKept, Library, StudyFilter, Upkeep,
+    Vault, VaultFiles,
 };
 use resonate_mpris::Reloadable;
 use tracing_subscriber::{
@@ -751,7 +751,12 @@ fn held_over(vault: Option<&Arc<Vault>>) -> Sources {
 }
 
 fn playing_from(library: Option<&Library>, served: &Served) -> Arc<Sources> {
-    let sources = served.sources(library.map_or_else(Sources::local, Library::sources));
+    let sources = served
+        .sources(library.map_or_else(Sources::local, Library::sources))
+        .covered_by(library.map_or_else(
+            || Arc::new(FolderCovers) as Arc<dyn Covers>,
+            Library::covers,
+        ));
 
     Arc::new(streamed_at_a_party(sources, library.map(Library::hinting)))
 }

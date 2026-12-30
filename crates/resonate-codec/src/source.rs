@@ -12,7 +12,7 @@ use std::{
 use parking_lot::Mutex;
 use resonate_core::{FrameSpan, Gain, MediaLocation, SourceId, TrackHints};
 
-use crate::{Error, Result, TagSet, spool::Spool, walked::Walked};
+use crate::{CoverArt, Error, Result, TagSet, spool::Spool, walked::Walked};
 
 pub trait MediaStream: Read + Seek + Send + Sync {
     fn is_seekable(&self) -> bool;
@@ -198,6 +198,16 @@ pub trait Hinting: Send + Sync {
     fn measured(&self, _location: &MediaLocation, _span: Option<FrameSpan>, _peak: Gain) {}
 }
 
+pub trait Covers: Send + Sync {
+    fn cover(&self, _location: &MediaLocation, _span: Option<FrameSpan>) -> Option<CoverArt> {
+        None
+    }
+
+    fn fallback(&self, _location: &MediaLocation, _span: Option<FrameSpan>) -> Option<CoverArt> {
+        None
+    }
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct StoodIn {
     pub location: MediaLocation,
@@ -220,6 +230,7 @@ pub struct Sources {
     providers: Vec<Arc<dyn MediaProvider>>,
     stand_in: Option<Arc<dyn StandIn>>,
     hinting: Option<Arc<dyn Hinting>>,
+    covers: Option<Arc<dyn Covers>>,
     opened_within: Duration,
     read_within: Duration,
     spool_folder: Option<PathBuf>,
@@ -234,6 +245,7 @@ impl Sources {
             providers: vec![Arc::new(LocalFiles::default())],
             stand_in: None,
             hinting: None,
+            covers: None,
             opened_within: Self::OPENED_WITHIN,
             read_within: Self::READ_WITHIN,
             spool_folder: None,
@@ -272,6 +284,24 @@ impl Sources {
     pub fn hinted_by(mut self, hinting: Arc<dyn Hinting>) -> Self {
         self.hinting = Some(hinting);
         self
+    }
+
+    #[must_use]
+    pub fn covered_by(mut self, covers: Arc<dyn Covers>) -> Self {
+        self.covers = Some(covers);
+        self
+    }
+
+    pub fn cover(&self, location: &MediaLocation, span: Option<FrameSpan>) -> Option<CoverArt> {
+        self.covers.as_ref()?.cover(location, span)
+    }
+
+    pub fn fallback_cover(
+        &self,
+        location: &MediaLocation,
+        span: Option<FrameSpan>,
+    ) -> Option<CoverArt> {
+        self.covers.as_ref()?.fallback(location, span)
     }
 
     pub fn walked(&self, location: &MediaLocation) -> Option<Walked> {

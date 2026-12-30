@@ -3,7 +3,7 @@ use std::{
     time::{Duration, SystemTime, UNIX_EPOCH},
 };
 
-use resonate_codec::Hinting;
+use resonate_codec::{CoverArt, Covers, Hinting, ImageFormat};
 use resonate_core::{FrameSpan, Gain, MediaLocation, TrackHints};
 use resonate_library::{StudiedHints, StudiedSong, album_loudness_of};
 use rusqlite::{Connection, OptionalExtension, params};
@@ -50,6 +50,48 @@ impl Hinting for Hinted {
             tracing::debug!(%error, %location, "the catalog could not say what it studied of a document");
             TrackHints::default()
         })
+    }
+}
+
+impl Covers for Hinted {
+    fn cover(&self, location: &MediaLocation, span: Option<FrameSpan>) -> Option<CoverArt> {
+        let uri = whole_document(location, span)?;
+        let id = {
+            let Some(connection) = self.catalog.0.try_lock_for(THE_CATALOG_AWAITED_AT_MOST) else {
+                tracing::debug!(%location, "the catalog was busy, so a document's cover was not read");
+                return None;
+            };
+            let found = connection
+                .prepare_cached("SELECT id FROM documents WHERE uri = ?1 AND missing = 0")
+                .and_then(|mut statement| {
+                    statement
+                        .query_row([&uri], |row| row.get::<_, i64>(0))
+                        .optional()
+                });
+
+            match found {
+                Ok(Some(id)) => u64::try_from(id).ok()?,
+                Ok(None) => return None,
+
+                Err(error) => {
+                    tracing::debug!(%error, %location, "the catalog could not find a document for its cover");
+                    return None;
+                }
+            }
+        };
+
+        let bytes = match self.catalog.pictured(id) {
+            Ok(Some(bytes)) => bytes,
+            Ok(None) => return None,
+
+            Err(error) => {
+                tracing::debug!(%error, %location, "the catalog could not read a document's cover");
+                return None;
+            }
+        };
+        let format = ImageFormat::sniff(&bytes)?;
+
+        Some(CoverArt { format, bytes })
     }
 }
 

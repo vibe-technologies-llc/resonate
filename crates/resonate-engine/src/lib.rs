@@ -44,10 +44,10 @@ pub use resonate_audio::{
     Trial, TrialVerdict, Unlearnt, Unplayed, Unreshapable, Words,
 };
 pub use resonate_codec::{
-    BitRate, BoxKind, BoxLayout, Codec, Container, CoverArt, Credits, Drawing, DsdRate, Faststart,
-    FormatHint, Hinting, ImageFormat, LISTED_APART_BY, LocalFiles, Media, MediaInfo, MediaProvider,
-    MediaStream, PacketSpan, Packing, Percentiles, Raster, Reading, ReplayGain, Sources,
-    StreamProfile, TagSet, TopLevelBox, Variability, WINDOW,
+    BitRate, BoxKind, BoxLayout, Codec, Container, CoverArt, Covers, Credits, Drawing, DsdRate,
+    Faststart, FormatHint, Hinting, ImageFormat, LISTED_APART_BY, LocalFiles, Media, MediaInfo,
+    MediaProvider, MediaStream, PacketSpan, Packing, Percentiles, Raster, Reading, ReplayGain,
+    Sources, StreamProfile, TagSet, TopLevelBox, Variability, WINDOW,
 };
 pub use resonate_core::{
     Balance, ChannelFold, ChannelSwap, KeptZone, Locator, MediaLocation, PlaybackSpeed, Polarity,

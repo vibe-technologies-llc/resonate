@@ -4,7 +4,7 @@ use std::{
 };
 
 use parking_lot::Mutex;
-use resonate_codec::{MediaProvider, Sources};
+use resonate_codec::{Hinting, MediaProvider, Sources};
 use resonate_core::ZoneId;
 use resonate_engine::{EngineConfig, Player};
 
@@ -93,13 +93,19 @@ impl MobilePlayer {
                 )
             },
         )?;
-        let sources = Arc::new(together.playing_from(
-            match beside {
-                Some(beside) => granted.and(beside),
-                None => granted,
-            },
-            Some(Arc::new(Hinted::over(Arc::clone(&catalog)))),
-        ));
+        let hinted = Arc::new(Hinted::over(Arc::clone(&catalog)));
+
+        let sources = Arc::new(
+            together
+                .playing_from(
+                    match beside {
+                        Some(beside) => granted.and(beside),
+                        None => granted,
+                    },
+                    Some(Arc::clone(&hinted) as Arc<dyn Hinting>),
+                )
+                .covered_by(hinted),
+        );
         let routing = Arc::new(Routing::new());
         let kept = catalog.kept_zones()?;
 

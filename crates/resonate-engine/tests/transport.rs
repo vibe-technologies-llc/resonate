@@ -28,19 +28,19 @@ use resonate_core::{
 };
 use resonate_engine::{
     AudioSource, Audition, Backend, Band, BandGain, BandKind, Caught, Cause, Command, Contest,
-    CoverKind, DeviceTime, DitherKind, Dithering, EngineConfig, Equalisation, Error as EngineError,
-    Event, FADED_OVER, FilterPhase, Frequency, GainKind, GraphTime, HardwareVolume, HeardAt,
-    HeardClock, Held, Hinting, Impulse, Kin, KinSource, Kinship, LOOP_NUDGED_BY,
-    LOOP_SEAM_BLENDED_OVER, Loop, LoopEdit, LoopEnd, LoudnessMeter, Lowered, Media, MediaProvider,
-    MediaStream, Moment, NodeName, NoiseShaping, Opener, Opening, Opens, OutputMode, Placement,
-    PlaybackState, Player, PlayerState, Plugged, Preamp, PreviousRestarts, Profile, Q, Quality,
-    QueueItem, QueueRows, Reading, RepeatMode, ReplayGainMode, Resampling, Reshaped, Reshaper,
-    Restoration, Result, Resumable, Resumption, Seat, Seeks, Sight, SingAlongRefused, SinkChange,
-    SinkError, SinkFormats, SinkId, SinkInfo, SinkPort, SinkResult, SinkStream, SkipUnderRepeat,
-    SmartShuffle, SongShown, Sounding, SourceId, Sources, SpeedPitch, Stage, Stages, Stepping,
-    Stirred, StreamClock, StreamCommand, StreamEvent, StreamRequest, StreamState, StreamVolume,
-    Surveyor, TakenUp, Tapped, Unreshapable, Until, Watched, Words, Zone, ZoneId, ZoneName, Zones,
-    stamp_of,
+    CoverArt, CoverKind, Covers, DeviceTime, DitherKind, Dithering, EngineConfig, Equalisation,
+    Error as EngineError, Event, FADED_OVER, FilterPhase, Frequency, GainKind, GraphTime,
+    HardwareVolume, HeardAt, HeardClock, Held, Hinting, ImageFormat, Impulse, Kin, KinSource,
+    Kinship, LOOP_NUDGED_BY, LOOP_SEAM_BLENDED_OVER, Loop, LoopEdit, LoopEnd, LoudnessMeter,
+    Lowered, Media, MediaProvider, MediaStream, Moment, NodeName, NoiseShaping, Opener, Opening,
+    Opens, OutputMode, Placement, PlaybackState, Player, PlayerState, Plugged, Preamp,
+    PreviousRestarts, Profile, Q, Quality, QueueItem, QueueRows, Reading, RepeatMode,
+    ReplayGainMode, Resampling, Reshaped, Reshaper, Restoration, Result, Resumable, Resumption,
+    Seat, Seeks, Sight, SingAlongRefused, SinkChange, SinkError, SinkFormats, SinkId, SinkInfo,
+    SinkPort, SinkResult, SinkStream, SkipUnderRepeat, SmartShuffle, SongShown, Sounding, SourceId,
+    Sources, SpeedPitch, Stage, Stages, Stepping, Stirred, StreamClock, StreamCommand, StreamEvent,
+    StreamRequest, StreamState, StreamVolume, Surveyor, TakenUp, Tapped, Unreshapable, Until,
+    Watched, Words, Zone, ZoneId, ZoneName, Zones, stamp_of,
 };
 
 const REQUIRED_BY: &str = "RESONATE_ENGINE_FFMPEG_TESTS";
@@ -1548,6 +1548,302 @@ fn a_seek_opening_a_fresh_stream_reuses_the_cover_already_read() -> Result<()> {
             .is_some(),
         "the cover was to be read a second time"
     );
+    Ok(())
+}
+
+const JPEG_SLEEVE: &[u8] = b"\xff\xd8\xff\xe0a picture kept in the catalog";
+
+struct ScriptedCovers {
+    catalog: Option<CoverArt>,
+    fallback: Option<CoverArt>,
+    catalog_calls: AtomicUsize,
+    fallback_calls: AtomicUsize,
+    asked_on: Mutex<Vec<Option<String>>>,
+    gate: Option<crossbeam_channel::Receiver<()>>,
+}
+
+impl ScriptedCovers {
+    fn new(catalog: Option<CoverArt>, fallback: Option<CoverArt>) -> Arc<Self> {
+        Arc::new(Self {
+            catalog,
+            fallback,
+            catalog_calls: AtomicUsize::new(0),
+            fallback_calls: AtomicUsize::new(0),
+            asked_on: Mutex::new(Vec::new()),
+            gate: None,
+        })
+    }
+
+    fn blocked(catalog: Option<CoverArt>, gate: crossbeam_channel::Receiver<()>) -> Arc<Self> {
+        Arc::new(Self {
+            catalog,
+            fallback: None,
+            catalog_calls: AtomicUsize::new(0),
+            fallback_calls: AtomicUsize::new(0),
+            asked_on: Mutex::new(Vec::new()),
+            gate: Some(gate),
+        })
+    }
+}
+
+impl Covers for ScriptedCovers {
+    fn cover(&self, _: &MediaLocation, _: Option<FrameSpan>) -> Option<CoverArt> {
+        self.catalog_calls.fetch_add(1, Ordering::Relaxed);
+        self.asked_on
+            .lock()
+            .push(thread::current().name().map(str::to_owned));
+
+        if let Some(gate) = &self.gate {
+            let _ = gate.recv_timeout(Duration::from_secs(5));
+        }
+
+        self.catalog.clone()
+    }
+
+    fn fallback(&self, _: &MediaLocation, _: Option<FrameSpan>) -> Option<CoverArt> {
+        self.fallback_calls.fetch_add(1, Ordering::Relaxed);
+        self.asked_on
+            .lock()
+            .push(thread::current().name().map(str::to_owned));
+        self.fallback.clone()
+    }
+}
+
+fn asked_to_show_with(path: &Path, sources: Arc<Sources>) -> Result<SongShown> {
+    let (backend, graph) = FakeSink::new(vec![sink(&[SampleRate::HZ_44100], &[SampleFormat::S16])]);
+    let player = once_surveyed(Player::with_sources_and_backend(
+        config(),
+        sources,
+        move |_| Ok(Box::new(backend)),
+    )?);
+
+    player.send(Command::Load {
+        items: vec![track(path, 1)],
+        start_at: 0,
+        autoplay: true,
+    })?;
+    play_until(
+        &player,
+        &graph,
+        BLOCK_FRAMES * frame_bytes(SampleFormat::S16),
+        |_, graph| !graph.requests.is_empty(),
+        "a stream to be asked for",
+    );
+
+    let shown = graph.lock().requests[0].shown.clone();
+
+    Ok(shown)
+}
+
+#[test]
+fn a_files_own_picture_beats_a_fallback_and_a_catalog_cover_outranks_it() -> Result<()> {
+    let tree = Tree::new();
+    let tagged = tree.write(
+        "tagged.wav",
+        &with_an_id3_tag(
+            pcm(16, FRAMES).file,
+            &[(
+                b"APIC",
+                [b"\0image/png\0\x03\0".as_slice(), SLEEVE].concat(),
+            )],
+        ),
+    );
+    let fallback_only = ScriptedCovers::new(
+        None,
+        Some(CoverArt {
+            format: ImageFormat::Jpeg,
+            bytes: JPEG_SLEEVE.to_vec(),
+        }),
+    );
+
+    let shown = asked_to_show_with(
+        &tagged,
+        Arc::new(Sources::local().covered_by(Arc::clone(&fallback_only) as Arc<dyn Covers>)),
+    )?;
+    let image = shown
+        .cover
+        .expect("a cover")
+        .image()
+        .expect("the file's own picture")
+        .clone();
+
+    assert_eq!(image.kind, CoverKind::Png);
+    assert_eq!(image.bytes, SLEEVE);
+    assert_eq!(fallback_only.fallback_calls.load(Ordering::Relaxed), 0);
+
+    let from_catalog = ScriptedCovers::new(
+        Some(CoverArt {
+            format: ImageFormat::Jpeg,
+            bytes: JPEG_SLEEVE.to_vec(),
+        }),
+        None,
+    );
+    let shown = asked_to_show_with(
+        &tagged,
+        Arc::new(Sources::local().covered_by(Arc::clone(&from_catalog) as Arc<dyn Covers>)),
+    )?;
+    let image = shown
+        .cover
+        .expect("a cover")
+        .image()
+        .expect("the catalog's cover")
+        .clone();
+
+    assert_eq!(image.kind, CoverKind::Jpeg);
+    assert_eq!(image.bytes, JPEG_SLEEVE);
+    Ok(())
+}
+
+#[test]
+fn a_song_without_a_picture_asks_the_cover_seam_once_and_off_the_engine_thread() -> Result<()> {
+    let tree = Tree::new();
+    let bare = tree.write("bare.wav", &pcm(16, FRAMES * 8).file);
+    let covers = ScriptedCovers::new(
+        None,
+        Some(CoverArt {
+            format: ImageFormat::Jpeg,
+            bytes: JPEG_SLEEVE.to_vec(),
+        }),
+    );
+    let sources = Arc::new(Sources::local().covered_by(Arc::clone(&covers) as Arc<dyn Covers>));
+    let (backend, graph) = FakeSink::new(vec![sink(&[SampleRate::HZ_44100], &[SampleFormat::S16])]);
+    let backend = backend.holding_seconds_downstream();
+
+    let player = once_surveyed(Player::with_sources_and_backend(
+        config(),
+        sources,
+        move |_| Ok(Box::new(backend)),
+    )?);
+
+    player.send(Command::Load {
+        items: vec![track(&bare, 1)],
+        start_at: 0,
+        autoplay: true,
+    })?;
+    play_until(
+        &player,
+        &graph,
+        BLOCK_FRAMES * frame_bytes(SampleFormat::S16),
+        |_, graph| !graph.played.is_empty(),
+        "the bare track to play",
+    );
+
+    assert_eq!(covers.catalog_calls.load(Ordering::Relaxed), 0);
+    assert_eq!(covers.fallback_calls.load(Ordering::Relaxed), 0);
+
+    let first = graph.lock().requests[0]
+        .shown
+        .cover
+        .clone()
+        .expect("a cover");
+
+    assert!(first.image_if_read().is_none());
+
+    let image = first.image().expect("the fallback cover").clone();
+
+    assert_eq!(image.kind, CoverKind::Jpeg);
+    assert_eq!(image.bytes, JPEG_SLEEVE);
+    assert_eq!(covers.catalog_calls.load(Ordering::Relaxed), 1);
+    assert_eq!(covers.fallback_calls.load(Ordering::Relaxed), 1);
+    assert!(
+        covers
+            .asked_on
+            .lock()
+            .iter()
+            .all(|name| name.as_deref() != Some("resonate-engine")),
+        "the cover seam ran on the engine thread"
+    );
+
+    player.send(Command::Seek(Frames(u64::from(RATE) / 2)))?;
+    play_until(
+        &player,
+        &graph,
+        BLOCK_FRAMES * frame_bytes(SampleFormat::S16),
+        |_, graph| graph.opens == 2,
+        "a fresh stream for the seek",
+    );
+
+    let again = graph.lock().requests[1]
+        .shown
+        .cover
+        .clone()
+        .expect("a cover");
+
+    assert!(again.image_if_read().flatten().is_some());
+    assert_eq!(
+        again.image().map(|image| image.bytes.as_slice()),
+        Some(JPEG_SLEEVE)
+    );
+    assert_eq!(covers.catalog_calls.load(Ordering::Relaxed), 1);
+    assert_eq!(covers.fallback_calls.load(Ordering::Relaxed), 1);
+    Ok(())
+}
+
+#[test]
+fn a_failing_or_slow_cover_seam_never_stops_or_delays_a_song_playing() -> Result<()> {
+    let tree = Tree::new();
+    let bare = tree.write("bare.wav", &pcm(16, FRAMES * 2).file);
+
+    let failing = ScriptedCovers::new(None, None);
+    let shown = asked_to_show_with(
+        &bare,
+        Arc::new(Sources::local().covered_by(Arc::clone(&failing) as Arc<dyn Covers>)),
+    )?;
+
+    assert!(shown.cover.expect("a cover").image().is_none());
+    assert_eq!(failing.catalog_calls.load(Ordering::Relaxed), 1);
+    assert_eq!(failing.fallback_calls.load(Ordering::Relaxed), 1);
+
+    let (release, blocked) = crossbeam_channel::bounded::<()>(0);
+    let slow = ScriptedCovers::blocked(
+        Some(CoverArt {
+            format: ImageFormat::Jpeg,
+            bytes: JPEG_SLEEVE.to_vec(),
+        }),
+        blocked,
+    );
+    let sources = Arc::new(Sources::local().covered_by(Arc::clone(&slow) as Arc<dyn Covers>));
+    let (backend, graph) = FakeSink::new(vec![sink(&[SampleRate::HZ_44100], &[SampleFormat::S16])]);
+
+    let player = once_surveyed(Player::with_sources_and_backend(
+        config(),
+        sources,
+        move |_| Ok(Box::new(backend)),
+    )?);
+    let started = Instant::now();
+
+    player.send(Command::Load {
+        items: vec![track(&bare, 1)],
+        start_at: 0,
+        autoplay: true,
+    })?;
+    play_until(
+        &player,
+        &graph,
+        BLOCK_FRAMES * frame_bytes(SampleFormat::S16),
+        |_, graph| !graph.played.is_empty(),
+        "the song to play while the cover seam is blocked",
+    );
+
+    assert!(started.elapsed() < Duration::from_secs(2));
+    assert_eq!(slow.catalog_calls.load(Ordering::Relaxed), 0);
+
+    let cover = graph.lock().requests[0]
+        .shown
+        .cover
+        .clone()
+        .expect("a cover");
+    let reading = thread::spawn(move || cover.image().cloned());
+
+    drop(release);
+
+    let read = reading
+        .join()
+        .expect("the reader finishes")
+        .expect("a cover");
+
+    assert_eq!(read.kind, CoverKind::Jpeg);
+    assert_eq!(read.bytes, JPEG_SLEEVE);
     Ok(())
 }
 

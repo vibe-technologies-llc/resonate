@@ -231,11 +231,16 @@ codec are dev-dependencies, for the end-to-end tests.
   `COVER_WAITED_FOR` (1 s) once the receiver is launched: a song found to carry no picture names no
   image, and one still being read is named all the same, its fetch answered once the read ends
   (`404` where it finds nothing;
-  `a_cover_slow_to_be_read_is_offered_before_it_is_rather_than_waited_for`). The picture is the one
-  the file itself carries (`probe_cover_art`, as MPRIS shows), not one the library fetched or
-  keeps; it is JPEG, PNG, GIF, WebP or BMP, the formats a receiver draws (`CoverKind` can say no
-  other, so a JXL is never sent), and at most `COVER_BYTES_AT_MOST` (8 MiB), a larger one being
-  left out.
+  `a_cover_slow_to_be_read_is_offered_before_it_is_rather_than_waited_for`,
+  `a_slow_cover_seam_never_delays_a_song_playing_on_a_receiver`). The picture comes through
+  `Sources`'s `Covers` seam (`audio.md`) in the order the app itself shows a song's cover: what the
+  catalog holds (`Library::covers` on the desktop — fetched art, an album's kept picture or a vault
+  cover decoded out of JXL through `Vault::picture` — and `Catalog::pictured` on the phones), then
+  the file's own embedded picture (`probe_cover_art`), then a picture beside the file in the
+  album's folder (`FolderCovers`), with no network request; it is JPEG, PNG, GIF, WebP or BMP, the
+  formats a receiver draws (`CoverKind` can say no other, so a JXL is never sent), and at most
+  `COVER_BYTES_AT_MOST` (8 MiB), a larger one being left out
+  (`a_song_without_its_own_picture_is_loaded_with_a_fetched_folder_or_vault_cover_from_the_seam`).
 - **One stream carries several songs, and the screen keeps the one it began with.** Rows of one
   format play on gaplessly into the same FLAC stream, and the media protocol has no message by
   which a sender changes a loaded item's metadata: only a new `LOAD` does, which drops the
