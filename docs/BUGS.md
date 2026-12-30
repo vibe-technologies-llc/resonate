@@ -33,9 +33,10 @@ ordering are in [ROADMAP.md](ROADMAP.md).
 
 ## Window
 
-- [S · 0.27.0] Playing one playlist and then another at once can end on the first:
-  `with_playlist_entries` and `queue_the_playlists` (`playlist_actions.rs`) detach their reads
-  instead of keeping them through `gathers`
+- [S · 0.27.0] Songs added to the queue can be lost to another press: an album's or artist's *Add to
+  queue* waits through `gathers` (`plays_everything_in_each`), so a later play or add drops it before
+  it is read, and a playlist added while an earlier *Play* is still being read is replaced when that
+  *Play* lands. A song pressed in a listing at hand is likewise overtaken by an older *Play*
 
 ## Phones
 
@@ -51,11 +52,6 @@ ordering are in [ROADMAP.md](ROADMAP.md).
   same words are retyped, before it is asked: `typedText` leaves `failedQuery` set
 - [S · 0.27.0] Android's `poll` does not count a sleep timer among what holds the two-second
   background pace, though `android.md` says it does: settle which is meant
-
-## Equaliser
-
-- [S · 0.27.0] A measurement refused for too few points can name more than it needed (*found 10*, at
-  least 8): `read_response` reports the count before repeats are dropped
 
 ## Later: Equaliser
 
