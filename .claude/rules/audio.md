@@ -703,8 +703,12 @@ ring an `Output` holds), `arms.rs` and `splicing.rs`. A method another file call
   `Seam` at the ring frame the next sample lands on and the media frame it left at; the published
   position counts back from that frame while it is unheard, as from a `Boundary`, and
   `reach_the_seams` steps `PlayerState::seeks` once it is heard, so a pass is a seek to `Listening`
-  (no new play, no visit ended), and `heard_at_least` is let go. A splice moves the seams after it
-  (`follow_the_seams_past_a_splice`), an in-place seek drops them. **The seam is crossfaded over
+  (no new play, no visit ended), and `heard_at_least` is let go. Every splice that lays frames
+  again moves the seams after its point by the stale run, an equaliser's and a listening test's
+  switch alike, a seam inside what is laid again landing on its new copy
+  (`follow_the_seams_past_a_splice`,
+  `switching_a_listening_tests_arms_before_a_loops_seam_notes_the_turn_no_sooner_than_it_is_heard`);
+  an in-place seek drops them. **The seam is crossfaded over
   `LOOP_SEAM_BLENDED_OVER` (5 ms) because the jump is a step in the waveform**: B's next samples
   (`tail_past_the_seam`, decoded before the seek) fade linearly into A's first (`blend_the_seam`), so
   no click; every frame outside those 5 ms is bit for bit the file's, and the passage loses or

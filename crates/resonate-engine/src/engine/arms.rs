@@ -280,6 +280,7 @@ impl Output {
 
         self.lay_the_other_arm(&blend);
         self.producer.splice(at, stale_to);
+        self.follow_the_seams_past_a_splice(at, stale_to);
         self.change_arms();
         self.note_the_rendered_level();
         Splicing::Spliced(self.status)

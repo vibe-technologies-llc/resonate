@@ -16830,6 +16830,120 @@ fn a_loop_is_nudged_cleared_and_left_behind_when_the_song_changes() -> Result<()
     Ok(())
 }
 
+const AUDITIONED_LOOP_FROM: u64 = 20_000;
+const AUDITIONED_LOOP_TO: u64 = 60_000;
+const SWITCHED_THIS_FAR_BEFORE_THE_SEAM: u64 = 11_000;
+const HELD_AHEAD_ACROSS_THE_SEAM: usize = 16_000;
+const AUDITIONED_AT: f64 = 0.9;
+const A_SEAM_FALLS_A_FRAME_BY_AT_LEAST: i32 = 500;
+
+fn last_left_word(played: &[u8]) -> Option<i32> {
+    let at = played.len().checked_sub(S24_STRIDE)?;
+    Some(i32::from_le_bytes(played.get(at..at + 4)?.try_into().ok()?))
+}
+
+fn first_fall_in(played: &[u8], from: usize) -> Option<usize> {
+    lefts_in_24_bits(played)
+        .windows(2)
+        .enumerate()
+        .skip(from)
+        .find(|(_, pair)| pair[0] - pair[1] > A_SEAM_FALLS_A_FRAME_BY_AT_LEAST)
+        .map(|(before, _)| before + 1)
+}
+
+fn lefts_in_24_bits(played: &[u8]) -> Vec<i32> {
+    played
+        .as_chunks::<S24_STRIDE>()
+        .0
+        .iter()
+        .map(|frame| i32::from_le_bytes([frame[0], frame[1], frame[2], frame[3]]))
+        .collect()
+}
+
+#[test]
+fn switching_a_listening_tests_arms_before_a_loops_seam_notes_the_turn_no_sooner_than_it_is_heard()
+-> Result<()> {
+    let tree = Tree::new();
+    let path = tree.write("ramp.wav", &quiet_ramp(LONGER));
+    let (player, graph) = auditioning(
+        vec![sink(&[SampleRate::HZ_44100], &[SampleFormat::S24])],
+        EngineConfig {
+            volume: Volume::new(AUDITIONED_AT as f32).expect("a volume"),
+            ..config()
+        },
+        &path,
+    )?;
+    let contest = Contest::Dithering {
+        a: Dithering {
+            kind: DitherKind::Triangular,
+            shaping: NoiseShaping::None,
+        },
+        b: Dithering {
+            kind: DitherKind::None,
+            shaping: NoiseShaping::None,
+        },
+    };
+    let quarter_second = RATE as usize / 4;
+    let ramp_at_the_switch = (AUDITIONED_LOOP_TO - SWITCHED_THIS_FAR_BEFORE_THE_SEAM) as i32;
+    let level_at_the_switch =
+        (f64::from((ramp_at_the_switch - RAMP_CENTRED_ON) * RAMP_RISES_A_FRAME) * AUDITIONED_AT)
+            as i32;
+
+    pull_to(&graph, S24_STRIDE, quarter_second, "the song to play");
+
+    let opens = graph.lock().opens;
+
+    answered(&player, audition_of(contest, Arm::A, Lowered::NOTHING))?;
+
+    let from = pull_until_reopened(&graph, S24_STRIDE, opens) + quarter_second;
+
+    pull_to(&graph, S24_STRIDE, from, "arm A to be heard");
+    loop_from_to(&player, AUDITIONED_LOOP_FROM, AUDITIONED_LOOP_TO)?;
+    play_until(
+        &player,
+        &graph,
+        SHORT_PULL_FRAMES * S24_STRIDE,
+        |_, graph| last_left_word(&graph.played).is_some_and(|word| word >= level_at_the_switch),
+        "the passage to come within reach of its seam",
+    );
+    wait_for_the_ring_to_hold(&player, &graph, HELD_AHEAD_ACROSS_THE_SEAM);
+
+    let switched = graph.lock().played.len() / S24_STRIDE;
+    let seeks = player.state().seeks;
+
+    spliced_since(&player);
+    answered(&player, audition_of(contest, Arm::B, Lowered::NOTHING))?;
+
+    let spliced = spliced_since(&player);
+
+    let deadline = Instant::now() + PATIENCE;
+
+    while player.state().seeks == seeks {
+        assert!(Instant::now() < deadline, "the loop's turn was never noted");
+
+        let pause = {
+            let mut held = graph.lock();
+
+            held.pull(BLOCK_FRAMES * S24_STRIDE);
+            held.pause_after_pulling(BLOCK_FRAMES * S24_STRIDE, AUDITIONS_PULLED_TIMES_REAL_TIME)
+        };
+
+        thread::sleep(pause);
+        answered(&player, Command::SetShuffle(false))?;
+    }
+
+    let graph = graph.lock();
+    let noted = graph.played.len() / S24_STRIDE;
+    let heard = first_fall_in(&graph.played, switched);
+
+    assert_eq!(spliced, 1, "the switch was not spliced in");
+    assert!(
+        heard.is_some_and(|heard| heard < noted),
+        "the turn was noted at frame {noted} and the seam heard at {heard:?}, switched at {switched}"
+    );
+    Ok(())
+}
+
 #[test]
 fn sing_along_toggled_again_and_again_keeps_the_song_it_was_toggled_on() -> Result<()> {
     for reshaping in [Reshaping::Refused, Reshaping::Settled] {
