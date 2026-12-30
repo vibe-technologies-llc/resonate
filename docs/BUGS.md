@@ -3,6 +3,15 @@
 Defects: shipped behaviour that is wrong, lossy, unsafe or slower than it claims. Format and
 ordering are in [ROADMAP.md](ROADMAP.md).
 
+## Playback
+
+- [S] Three of `resonate-codec`'s `encoded::` tests fail with ffmpeg 8.1.4 and are not in the quick
+  suite: a seek to the start of an Opus song in Matroska lands on frame 720
+  (`a_seek_into_the_first_moments_of_opus_in_matroska_hears_what_decoding_from_the_start_hears`), one
+  to frame 22050 lands on 22271 (`a_matroska_segment_declares_the_length_its_track_does_not`), and an
+  encode names no bitrate profile (`every_encoder_the_workspace_claims_is_recognised_by_the_probe`).
+  Find whether the files or the reading of them changed
+
 ## Phones
 
 - [S · 0.27.1] Android's word that the queue has changed too much for an undo is hidden while the
