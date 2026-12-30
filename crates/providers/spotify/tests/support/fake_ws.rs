@@ -58,6 +58,7 @@ impl Fake {
             if closes {
                 let _ = socket.close(None);
                 let _ = socket.flush();
+
                 return;
             }
 
@@ -104,6 +105,7 @@ impl Fake {
 
     pub fn frames_after(&self, count: usize) -> Vec<String> {
         let deadline = Instant::now() + Duration::from_secs(5);
+
         while self.frames.lock().len() < count && Instant::now() < deadline {
             thread::sleep(Duration::from_millis(5));
         }

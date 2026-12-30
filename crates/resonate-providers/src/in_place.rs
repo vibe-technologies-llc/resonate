@@ -376,6 +376,7 @@ pub trait PlaysInPlace: Send + Sync {
     fn favour_named(&self, named: &Named, favoured: bool) -> Result<()> {
         match named {
             Named::Song(id) => self.favour(id, favoured),
+
             Named::Album(_) | Named::Artist(_) | Named::Mix(_) => {
                 Err(not_offered(self.scheme(), ProviderOp::Favourite))
             }
@@ -900,6 +901,7 @@ mod tests {
 
         assert!(!service.edits_lists());
         assert!(!service.plays_away());
+
         for refused in [made.map(drop), added, removed] {
             assert!(matches!(
                 refused,

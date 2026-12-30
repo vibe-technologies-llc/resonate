@@ -21,6 +21,7 @@ pub(super) fn written(data: &Path, pid: u32, program: &Path) {
 
     if let Err(error) = outcome {
         let _ = fs::remove_file(&staged);
+
         tracing::debug!(%error, "the soloist's pidfile could not be written");
     }
 }
@@ -58,6 +59,7 @@ pub(super) fn ended(data: &Path, program: &Path, within: Duration) {
         while lives(pid) && began.elapsed() < within {
             thread::sleep(LOOKED_AT_EVERY);
         }
+
         if lives(pid) {
             killed(pid);
         }
@@ -212,6 +214,7 @@ fn image_of(pid: u32) -> Option<String> {
 fn image_listed(listing: &str, pid: u32) -> Option<String> {
     listing.lines().find_map(|line| {
         let mut fields = line.trim().trim_matches('"').split("\",\"");
+
         let image = fields.next()?;
 
         (fields.next()?.parse::<u32>().ok()? == pid).then(|| image.to_owned())

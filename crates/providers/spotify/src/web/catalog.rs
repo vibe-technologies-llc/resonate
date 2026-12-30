@@ -71,8 +71,10 @@ impl Spotify {
             if read == 0 || page.next.is_none() || gathered.len() >= at_most {
                 break;
             }
+
             offset += read;
         }
+
         gathered.truncate(at_most);
         Ok(gathered)
     }
@@ -89,6 +91,7 @@ impl Spotify {
             .iter()
             .filter_map(|track| track.song(None))
             .collect();
+
         songs.extend(
             listed(answer.episodes)
                 .iter()
@@ -99,6 +102,7 @@ impl Spotify {
             .iter()
             .filter_map(AlbumRead::album)
             .collect();
+
         albums.extend(listed(answer.shows).iter().filter_map(ShowRead::album));
 
         Ok(Found {
@@ -166,6 +170,7 @@ impl Spotify {
             .iter()
             .filter_map(|track| {
                 let mut song = track.song(Some(&album))?;
+
                 song.cover = cover_of(&album.images);
                 Some(song)
             })

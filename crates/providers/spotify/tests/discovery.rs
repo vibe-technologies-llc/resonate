@@ -72,6 +72,7 @@ fn contains(asked: &Asked, saved: &[String]) -> Canned {
 fn new_from_followed_keeps_only_releases_of_the_last_eight_weeks_newest_first() {
     let artist = padded("ARTIST");
     let albums_path = format!("artists/{artist}/albums");
+
     let fake = Fake::serving(move |asked, _| {
         let path = asked.path.trim_start_matches("/v1/");
 
@@ -81,6 +82,7 @@ fn new_from_followed_keeps_only_releases_of_the_last_eight_weeks_newest_first() 
                     .to_string(),
             );
         }
+
         if path == albums_path {
             return Canned::json(
                 &json!({"items": [
@@ -93,6 +95,7 @@ fn new_from_followed_keeps_only_releases_of_the_last_eight_weeks_newest_first() 
                 .to_string(),
             );
         }
+
         if path == "me/library/contains" {
             return contains(asked, &[]);
         }
@@ -113,6 +116,7 @@ fn discovery_never_offers_an_album_already_saved() {
     let first = padded("FIRST");
     let second = padded("SECOND");
     let saved = vec![padded("XNEWEST"), padded("YONLY")];
+
     let fake = Fake::serving(move |asked, _| {
         let path = asked.path.trim_start_matches("/v1/");
 
@@ -125,6 +129,7 @@ fn discovery_never_offers_an_album_already_saved() {
                 .to_string(),
             );
         }
+
         if path == format!("artists/{first}/albums") {
             return Canned::json(
                 &json!({"items": [
@@ -134,11 +139,13 @@ fn discovery_never_offers_an_album_already_saved() {
                 .to_string(),
             );
         }
+
         if path == format!("artists/{second}/albums") {
             return Canned::json(
                 &json!({"items": [album("YONLY", "2024-01-01", "day")], "next": null}).to_string(),
             );
         }
+
         if path == "me/library/contains" {
             return contains(asked, &saved);
         }
@@ -174,9 +181,11 @@ fn recently_played_folds_consecutive_repeats_and_a_top_shelf_asks_its_time_range
                 ]})
                 .to_string(),
             ),
+
             "me/top/tracks" => {
                 Canned::json(&json!({"items": [track(9)], "next": null}).to_string())
             }
+
             "me/library/contains" => Canned::json("[]"),
             _ => Canned::status(404),
         }

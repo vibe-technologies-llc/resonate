@@ -6,6 +6,7 @@ signed-out =
        *[other] { $playlists } playlists gardent leurs lignes sans plus le suivre
     }
 open-to-sign-in = ouvrez cette adresse pour vous connecter à Spotify, avec { $redirect } parmi les URI de redirection de l’application :
+
 soloist-fetched = Soloist { $build } récupéré ; il expire le { $expires }
 pair-in-spotify = ouvrez Spotify sur n’importe quel appareil et choisissez « { $device } » dans sa liste d’appareils
 soloist-paired = appairé ; Soloist est prêt

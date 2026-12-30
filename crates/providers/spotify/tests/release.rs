@@ -101,6 +101,7 @@ fn the_archive_for_this_machine_is_fetched_and_only_its_program_kept_executable(
         .collect();
 
     left.sort();
+
     assert_eq!(left, ["soloist"]);
 }
 

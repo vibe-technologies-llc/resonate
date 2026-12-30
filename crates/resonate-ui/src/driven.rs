@@ -10428,6 +10428,7 @@ mod tests {
         );
 
         driven.bounds_of(crate::words::settings_spotify::soloist_running());
+
         assert!(
             driven
                 .cx
@@ -10447,7 +10448,7 @@ mod tests {
         );
 
         for _ in 0..30 {
-            driven.cx.executor().advance_clock(Duration::from_secs(1));
+            driven.cx.advance_clock(Duration::from_secs(1));
             driven.settle();
         }
 
@@ -10473,7 +10474,7 @@ mod tests {
             build: Some("1.3.7.296".to_owned()),
             expires: Some(lapses),
         };
-        driven.cx.executor().advance_clock(Duration::from_secs(1));
+        driven.cx.advance_clock(Duration::from_secs(1));
         driven.settle();
 
         let said: &'static str = Box::leak(

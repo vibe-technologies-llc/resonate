@@ -73,6 +73,7 @@ added-to-the-queue =
         [one] { $count } morceau ajouté à la file d’attente
        *[other] { $count } morceaux ajoutés à la file d’attente
     }
+
 sign-in-again = Reconnectez-vous à Spotify pour que Resonate puisse modifier votre bibliothèque
 sign-in-again-action = Ouvrir les réglages de Spotify
 set-up-soloist-to-play = Configurer Soloist pour lire

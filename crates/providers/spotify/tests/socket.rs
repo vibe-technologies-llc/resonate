@@ -102,6 +102,7 @@ fn a_playback_state_is_read_whole_into_the_mirror() {
     mirror.apply(event, 1000);
 
     let item = mirror.item.as_ref().expect("an item");
+
     assert_eq!(mirror.status, Status::Playing);
     assert!(mirror.active);
     assert_eq!(mirror.volume, 64);
@@ -124,10 +125,13 @@ fn a_playback_state_is_read_whole_into_the_mirror() {
     assert!(mirror.seekable());
 
     let position = mirror.position.expect("a position");
+
     assert_eq!(position.now(1000), Duration::from_secs(30));
 
     let queue = Event::read(QUEUE_CHANGED).expect("an event");
+
     mirror.apply(queue, 1000);
+
     assert_eq!(mirror.upcoming.len(), 2);
 }
 
@@ -143,10 +147,12 @@ fn an_item_with_no_decorations_is_still_an_item_and_an_ad_is_neither_seekable_no
     assert!(item.creators.is_empty());
 
     let mut mirror = Mirror::default();
+
     assert!(!mirror.seekable());
     assert!(mirror.skippable());
 
     mirror.apply(Event::Track(Some(item)), 1000);
+
     assert!(!mirror.seekable());
     assert!(!mirror.skippable());
 }
@@ -171,6 +177,7 @@ fn nothing_malformed_panics_the_reader() {
     ) else {
         panic!("a track change");
     };
+
     assert_eq!(item.uri, None);
     assert_eq!(item.kind, EntityKind::Other);
 }
@@ -193,18 +200,21 @@ fn the_position_plays_on_from_its_stamp_at_its_speed_and_stops_at_the_length() {
         speed: 0.5,
         ..moving
     };
+
     assert_eq!(halved.now(3000), Duration::from_secs(11));
 
     let paused = Position {
         speed: 0.0,
         ..moving
     };
+
     assert_eq!(paused.now(9000), Duration::from_secs(10));
 
     let unbounded = Position {
         length: None,
         ..moving
     };
+
     assert_eq!(unbounded.now(101_000), Duration::from_secs(110));
 }
 
@@ -245,6 +255,7 @@ fn commands_reach_a_live_socket_and_events_come_back_in_order() {
     socket.send(&Command::Volume(33)).expect("sent");
 
     let mut events = Vec::new();
+
     while events.len() < 3 {
         events.push(
             socket
@@ -270,6 +281,7 @@ fn commands_reach_a_live_socket_and_events_come_back_in_order() {
     );
 
     let quiet = socket.next(Duration::from_millis(50)).expect("a read");
+
     assert!(quiet.is_none());
 }
 
@@ -322,6 +334,7 @@ fn a_position_whose_speed_is_absurd_or_not_a_number_never_panics_and_does_not_ru
     for speed in [f32::MAX, f32::INFINITY, f32::NAN, -3.0, 1e30] {
         let position = Position { speed, ..base };
         let _ = position.now(u64::MAX);
+
         assert!(position.now(10_000) <= Duration::from_secs(41), "{speed}");
     }
 
@@ -331,6 +344,7 @@ fn a_position_whose_speed_is_absurd_or_not_a_number_never_panics_and_does_not_ru
     let Some(Event::Position(position)) = read else {
         panic!("a position");
     };
+
     assert!(position.speed <= 4.0);
 }
 
@@ -348,13 +362,16 @@ fn a_position_with_no_stamp_stays_where_it_was_told() {
 #[test]
 fn a_new_track_starts_from_nought_until_soloist_says_otherwise() {
     let mut mirror = Mirror::default();
+
     mirror.apply(Event::read(PLAYBACK_STATE).expect("an event"), 1000);
+
     assert_eq!(
         mirror.position.expect("a position").now(31_000),
         Duration::from_secs(60)
     );
 
     let next = Event::read(AD).expect("an event");
+
     mirror.apply(next, 40_000);
 
     assert_eq!(
@@ -366,11 +383,13 @@ fn a_new_track_starts_from_nought_until_soloist_says_otherwise() {
 #[test]
 fn a_paused_position_stays_where_it_paused() {
     let mut mirror = Mirror::default();
+
     mirror.apply(Event::read(PLAYBACK_STATE).expect("an event"), 1000);
 
     mirror.apply(Event::Status(Status::Paused), 11_000);
 
     let position = mirror.position.expect("a position");
+
     assert_eq!(position.now(11_000), Duration::from_secs(40));
     assert_eq!(position.now(99_000), Duration::from_secs(40));
 }

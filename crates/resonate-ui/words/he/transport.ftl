@@ -57,6 +57,7 @@ download-playing-hint = הורדת השיר המוצע הזה לספרייה ש�
 downloaded-playing-hint = ממתין להורדה
 download-to-library = הורדה לספרייה
 suggested-from = מוצע · { $service }
+advertisement = פרסומת
 speed-at = מהירות הניגון: { $speed }
 speed-held = מהירות הניגון כאן נשארת רגילה
 pitch-kept = שמירה על גובה הצליל

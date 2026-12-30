@@ -53,6 +53,7 @@ mod tests {
         for quality in SpotifyQuality::ALL {
             assert_eq!(SpotifyQuality::parse(quality.as_str()), Some(quality));
         }
+
         assert_eq!(SpotifyQuality::parse("studio"), None);
         assert_eq!(SpotifyQuality::default(), SpotifyQuality::Spotifys);
     }

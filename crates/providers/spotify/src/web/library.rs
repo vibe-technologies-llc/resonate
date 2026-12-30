@@ -86,10 +86,12 @@ impl Spotify {
             if page.items.is_empty() || page.next.is_none() || after.is_none() {
                 break;
             }
+
             if gathered.len() >= at_most {
                 break;
             }
         }
+
         gathered.truncate(at_most);
         Ok(gathered)
     }
@@ -108,6 +110,7 @@ impl Spotify {
             .iter()
             .filter_map(|saved| saved.album.as_ref()?.album())
             .collect();
+
         albums.extend(
             saved_shows
                 .iter()
@@ -128,6 +131,7 @@ impl Spotify {
         let playlists: Vec<PlaylistRead> =
             self.section(self.paged(op, "me/playlists", &[], A_PAGE, PLAYLISTS_AT_MOST))?;
         let mut mixes = self.shelves();
+
         mixes.extend(playlists.iter().filter_map(PlaylistRead::mix));
 
         Ok(Found {
@@ -148,6 +152,7 @@ impl Spotify {
                 tracing::debug!(%error, "a section of the account could not be read");
                 Ok(Vec::new())
             }
+
             read => read,
         }
     }
@@ -165,6 +170,7 @@ impl Spotify {
             if answer.len() != batch.len() {
                 return Err(self.unreadable(op));
             }
+
             held.extend(answer);
         }
         Ok(held)
@@ -198,6 +204,7 @@ impl Spotify {
                     ..song
                 })
                 .collect(),
+
             Err(error) => {
                 tracing::debug!(%error, "Spotify's saved songs could not be told apart");
                 songs

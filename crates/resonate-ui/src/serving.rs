@@ -237,6 +237,7 @@ impl Failure {
     pub(crate) fn notice(self, otherwise: impl FnOnce(&'static str) -> String) -> Notice {
         match self {
             Self::SignInAgain => Notice::SignInAgain(words::served::sign_in_again().to_owned()),
+
             Self::Unwelcome | Self::Unreached | Self::Unreadable | Self::Metered => {
                 Notice::Trouble(otherwise(self.said_after()))
             }
@@ -487,6 +488,7 @@ impl ServerModel {
                     this.favoured.entry(location).or_insert(favoured);
                     cx.notify();
                 }
+
                 Ok(None) => {}
                 Err(error) => tracing::debug!(%error, "whether the page is favoured is not known"),
             });

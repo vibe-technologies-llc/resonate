@@ -59,6 +59,7 @@ fn until(what: &str, mut holds: impl FnMut() -> bool) {
 
     while !holds() {
         assert!(began.elapsed() < WITHIN, "waited too long for {what}");
+
         thread::sleep(Duration::from_millis(10));
     }
 }
@@ -73,6 +74,7 @@ fn until_running(soloist: &Soloist, wanted: Running) {
             "waited too long for {wanted:?}, found {:?}",
             soloist.running()
         );
+
         seen = soloist.changed_since(seen, Duration::from_millis(50));
     }
 }
@@ -106,6 +108,7 @@ fn setup(name: &str) -> (PathBuf, PathBuf) {
 fn a_soloist_waits_to_be_paired_then_is_ready_and_mirrors_what_plays() {
     let (folder, data) = setup("paired");
     let server = Fake::open();
+
     let fake = FakeSoloist::lingering(&folder, &data).writing_its_port(server.addr().port(), 50);
 
     let soloist = Soloist::started_with(launch(&fake, &data), quick()).expect("started");
@@ -113,9 +116,11 @@ fn a_soloist_waits_to_be_paired_then_is_ready_and_mirrors_what_plays() {
     until_running(&soloist, Running::Pairing);
 
     let early = soloist.send(Order::Pause);
+
     assert!(matches!(early, Err(Error::NotPaired { .. })), "{early:?}");
 
     let frames = server.frames_after(2);
+
     assert_eq!(
         frames[..2],
         [
@@ -135,9 +140,11 @@ fn a_soloist_waits_to_be_paired_then_is_ready_and_mirrors_what_plays() {
             .item
             .is_some_and(|item| item.name.as_deref() == Some("Never Gonna Give You Up"))
     });
+
     assert_eq!(soloist.mirror().volume, 64);
 
     soloist.send(Order::Pause).expect("sent while ready");
+
     assert!(
         server
             .frames_after(4)
@@ -146,6 +153,7 @@ fn a_soloist_waits_to_be_paired_then_is_ready_and_mirrors_what_plays() {
     );
 
     soloist.stopped();
+
     assert_eq!(soloist.running(), Running::Stopped);
 }
 
@@ -153,6 +161,7 @@ fn a_soloist_waits_to_be_paired_then_is_ready_and_mirrors_what_plays() {
 fn a_track_or_a_status_is_followed_by_asking_for_the_state_and_a_track_for_the_queue() {
     let (folder, data) = setup("resync");
     let server = Fake::open();
+
     let fake = FakeSoloist::lingering(&folder, &data).writing_its_port(server.addr().port(), 20);
 
     let soloist = Soloist::started_with(launch(&fake, &data), quick()).expect("started");
@@ -162,18 +171,22 @@ fn a_track_or_a_status_is_followed_by_asking_for_the_state_and_a_track_for_the_q
     until_running(&soloist, Running::Ready);
 
     let before = server.frames_after(3).len();
+
     server.say(r#"{"type":"playback_changed","status":"playing"}"#);
 
     let after_status = server.frames_after(before + 1);
+
     assert_eq!(
         after_status.last().map(String::as_str),
         Some(r#"{"type":"command","command":"get_state"}"#)
     );
 
     let before = after_status.len();
+
     server.say(TRACK_CHANGED);
 
     let after_track = server.frames_after(before + 2);
+
     assert_eq!(
         after_track[before..before + 2],
         [
@@ -186,6 +199,7 @@ fn a_track_or_a_status_is_followed_by_asking_for_the_state_and_a_track_for_the_q
 #[test]
 fn an_expired_build_is_not_restarted_and_says_so() {
     let (folder, data) = setup("expired");
+
     let fake = FakeSoloist::lingering(&folder, &data).exiting(10);
 
     let soloist = Soloist::started_with(launch(&fake, &data), quick()).expect("started");
@@ -208,6 +222,7 @@ fn the_folders_soloist_keeps_its_session_in_are_the_listeners_alone() {
 
     let (folder, data) = setup("private");
     let fresh = data.join("fresh");
+
     let fake = FakeSoloist::lingering(&folder, &fresh);
     let soloist = Soloist::started_with(launch(&fake, &fresh), quick()).expect("started");
 
@@ -226,6 +241,7 @@ fn the_folders_soloist_keeps_its_session_in_are_the_listeners_alone() {
 #[test]
 fn a_soloist_that_keeps_failing_is_given_up_after_three_restarts() {
     let (folder, data) = setup("failing");
+
     let fake = FakeSoloist::lingering(&folder, &data).exiting(1);
 
     let soloist = Soloist::started_with(launch(&fake, &data), quick()).expect("started");
@@ -241,9 +257,11 @@ fn a_soloist_that_keeps_failing_is_given_up_after_three_restarts() {
 fn a_soloist_left_by_a_run_that_was_killed_is_ended_before_a_new_one_starts() {
     let (folder, data) = setup("swept");
     let server = Fake::open();
+
     let fake = FakeSoloist::lingering(&folder, &data).writing_its_port(server.addr().port(), 20);
 
     let mut left: Child = Command::new(&fake.program).spawn().expect("a left soloist");
+
     until("the left soloist to start", || fake.starts() == 1);
 
     fs::write(
@@ -266,6 +284,7 @@ fn a_soloist_left_by_a_run_that_was_killed_is_ended_before_a_new_one_starts() {
 fn a_pidfile_naming_another_program_is_left_alone() {
     let (folder, data) = setup("other");
     let server = Fake::open();
+
     let fake = FakeSoloist::lingering(&folder, &data).writing_its_port(server.addr().port(), 20);
 
     let mut other = Command::new("sleep")
@@ -294,6 +313,7 @@ fn a_pidfile_naming_another_program_is_left_alone() {
 fn changing_the_quality_restarts_soloist_with_the_prefs_written_first() {
     let (folder, data) = setup("quality");
     let server = Fake::open();
+
     let fake = FakeSoloist::lingering(&folder, &data)
         .writing_its_port(server.addr().port(), 20)
         .ignoring_term();
@@ -302,10 +322,12 @@ fn changing_the_quality_restarts_soloist_with_the_prefs_written_first() {
     let soloist = Soloist::started_with(first.clone(), quick()).expect("started");
 
     until_running(&soloist, Running::Pairing);
+
     let before = pid_in(&data);
 
     soloist.relaunched(first.clone());
     thread::sleep(Duration::from_millis(300));
+
     assert_eq!(fake.starts(), 1);
 
     soloist.relaunched(Launch {
@@ -315,6 +337,7 @@ fn changing_the_quality_restarts_soloist_with_the_prefs_written_first() {
     until("the second start", || fake.prefs_seen().len() == 2);
 
     let seen = fake.prefs_seen();
+
     assert!(
         seen[0].contains("audio.play_bitrate_enumeration=5"),
         "{seen:?}"
@@ -332,10 +355,12 @@ fn changing_the_quality_restarts_soloist_with_the_prefs_written_first() {
 fn the_arguments_are_given_in_the_documented_order_and_name_the_pipewire_node_only_where_one_is_chosen()
  {
     let (folder, data) = setup("arguments");
+
     let fake = FakeSoloist::lingering(&folder, &data);
     let plain = launch(&fake, &data);
 
     let soloist = Soloist::started_with(plain.clone(), quick()).expect("started");
+
     until("the first start", || fake.arguments().len() == 1);
 
     soloist.relaunched(Launch {
@@ -392,6 +417,7 @@ fn the_arguments_are_given_in_the_documented_order_and_name_the_pipewire_node_on
 fn stop_soloist_ends_every_running_one() {
     let (folder, data) = setup("stopping");
     let (other_folder, other_data) = setup("stopping-other");
+
     let fake = FakeSoloist::lingering(&folder, &data);
     let other = FakeSoloist::lingering(&other_folder, &other_data);
 
@@ -403,6 +429,7 @@ fn stop_soloist_ends_every_running_one() {
     });
 
     let pids = [pid_in(&data), pid_in(&other_data)];
+
     assert!(pids.iter().all(|pid| alive(*pid)));
 
     stop_soloist();
@@ -424,6 +451,7 @@ fn a_device_with_no_name_chosen_keeps_one_name_across_runs() {
     assert!(first.ends_with(')'));
 
     let hex = &first["Resonate (".len()..first.len() - 1];
+
     assert_eq!(hex.len(), 6);
     assert!(hex.bytes().all(|byte| byte.is_ascii_hexdigit()));
 
@@ -436,6 +464,7 @@ fn a_pager_or_editor_opened_on_the_program_is_never_swept() {
     for (index, shape) in ["tail", "shell-c", "shell-more"].into_iter().enumerate() {
         let (folder, data) = setup(&format!("pager-{index}"));
         let server = Fake::open();
+
         let fake =
             FakeSoloist::lingering(&folder, &data).writing_its_port(server.addr().port(), 20);
         let program = fake.program.display().to_string();
@@ -443,20 +472,26 @@ fn a_pager_or_editor_opened_on_the_program_is_never_swept() {
         let mut naming = match shape {
             "tail" => {
                 let mut tail = Command::new("tail");
+
                 tail.args(["-f", &program]);
                 tail
             }
+
             "shell-c" => {
                 let mut shell = Command::new("sh");
+
                 shell.args(["-c", "sleep 30", &program]);
                 shell
             }
+
             _ => {
                 let mut shell = Command::new("sh");
+
                 shell.args(["-c", "sleep 30; :", "--", &program]);
                 shell
             }
         };
+
         let mut other = naming
             .stdout(Stdio::null())
             .stderr(Stdio::null())
@@ -472,6 +507,7 @@ fn a_pager_or_editor_opened_on_the_program_is_never_swept() {
         let soloist = Soloist::started_with(launch(&fake, &data), quick()).expect("started");
 
         until_running(&soloist, Running::Pairing);
+
         assert!(other.try_wait().expect("a status").is_none(), "{shape}");
 
         soloist.stopped();
@@ -484,6 +520,7 @@ fn a_pager_or_editor_opened_on_the_program_is_never_swept() {
 fn a_pidfile_cut_short_is_ignored_and_left_in_place_of_nothing() {
     let (folder, data) = setup("cut");
     let server = Fake::open();
+
     let fake = FakeSoloist::lingering(&folder, &data).writing_its_port(server.addr().port(), 20);
 
     let mut other = Command::new("sleep")
@@ -496,6 +533,7 @@ fn a_pidfile_cut_short_is_ignored_and_left_in_place_of_nothing() {
     let soloist = Soloist::started_with(launch(&fake, &data), quick()).expect("started");
 
     until_running(&soloist, Running::Pairing);
+
     assert!(other.try_wait().expect("a status").is_none());
     assert!(!data.join("resonate.pid.staged").exists());
 
@@ -507,11 +545,13 @@ fn a_pidfile_cut_short_is_ignored_and_left_in_place_of_nothing() {
 fn a_running_soloist_is_read_from_the_pidfile_without_being_touched() {
     let (folder, data) = setup("read");
     let server = Fake::open();
+
     let fake = FakeSoloist::lingering(&folder, &data).writing_its_port(server.addr().port(), 20);
 
     assert!(!running_in(&data, &fake.program));
 
     let mut left: Child = Command::new(&fake.program).spawn().expect("a left soloist");
+
     until("the left soloist to start", || fake.starts() == 1);
 
     fs::write(
@@ -527,5 +567,6 @@ fn a_running_soloist_is_read_from_the_pidfile_without_being_touched() {
 
     left.kill().expect("ended");
     left.wait().expect("reaped");
+
     assert!(!running_in(&data, &fake.program));
 }

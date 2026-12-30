@@ -487,9 +487,11 @@ pub(crate) fn failure_of(provider: MusicProvider, error: &resonate_providers::Er
         | Refusal::TooManyAlbums { .. }
         | Refusal::TooManySongs { .. }
         | Refusal::NotAnExtension => Error::ProviderUnreadable { provider },
+
         Refusal::AuthorizationLapsed { .. } | Refusal::NotGranted { .. } => {
             Error::SignInLapsed { provider }
         }
+
         Refusal::AuthorizationDenied { .. } => Error::SignInDenied { provider },
     }
 }
@@ -845,6 +847,7 @@ impl Downloads {
             Reachable::HifiApi(Hosting::Hosted) => {
                 Reached::HifiApi(resonate_tidal::HifiApi::hosted())
             }
+
             Reachable::YoutubeMusic(_) | Reachable::Spotify(_) => return None,
         })
     }

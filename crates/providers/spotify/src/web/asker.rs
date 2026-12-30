@@ -242,6 +242,7 @@ impl WebAsker {
             Asked::Answered(response) => response,
             Asked::TokenRefused => match self.asked_once(op, method, &url, body)? {
                 Asked::Answered(response) => response,
+
                 Asked::TokenRefused => {
                     return Err(Error::AuthorizationLapsed {
                         provider: self.source.clone(),
@@ -300,6 +301,7 @@ impl WebAsker {
                 self.bearer.refused(&bearing.token);
                 return Ok(Asked::TokenRefused);
             }
+
             if !matches!(status, TOO_MANY_REQUESTS | UNAVAILABLE) {
                 return Ok(Asked::Answered(response));
             }

@@ -23,6 +23,7 @@ fn lossless_writes_level_five_to_both_bitrate_keys_in_every_users_prefs() {
         fs::create_dir_all(users.join(user)).expect("a user folder");
         fs::write(users.join(user).join("prefs"), "app.locale=\"en\"\n").expect("a prefs file");
     }
+
     fs::create_dir_all(users.join("no-prefs-here")).expect("a folder without prefs");
 
     prefs_written(&data, Quality::Lossless, false).expect("prefs written");
@@ -84,12 +85,14 @@ fn normalisation_is_always_written() {
     let data = scratch("normalise");
 
     prefs_written(&data, Quality::Spotifys, true).expect("prefs written");
+
     assert_eq!(
         read(data.join("settings/prefs")),
         "audio.normalize_v2=true\n"
     );
 
     prefs_written(&data, Quality::High, false).expect("prefs written");
+
     assert_eq!(
         read(data.join("settings/prefs")),
         "audio.play_bitrate_enumeration=3\n\

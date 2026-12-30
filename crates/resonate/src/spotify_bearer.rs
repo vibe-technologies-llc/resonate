@@ -23,6 +23,7 @@ impl Bearer for SpotifyBearer {
                 granted: Granted::of(&granted),
             }),
             Ok(None) => Err(Unbearing::SignedOut),
+
             Err(error) => {
                 let unbearing = unbearing_of(&error);
 

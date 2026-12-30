@@ -144,10 +144,12 @@ impl RootView {
 
                 (asked, wanted)
             }
+
             false => {
                 let model = self.player.read(cx);
                 let state = model.state().clone();
                 let digest = model.digest();
+
                 let asked = Asked::of(&state, digest.as_deref());
 
                 if !self.lyrics.read(cx).asks_again(asked.as_ref()) {
@@ -283,6 +285,7 @@ impl RootView {
                 Some(song) => Rc::new(playing_on_spotify(song)),
                 None => return kit::pane().into_any_element(),
             },
+
             false => {
                 let model = self.player.read(cx);
                 let state = model.state().clone();

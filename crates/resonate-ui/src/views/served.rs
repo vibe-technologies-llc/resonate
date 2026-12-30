@@ -115,10 +115,12 @@ impl ServicesPane {
                 .background_executor()
                 .spawn(async move {
                     let list = serves.make_list(&name)?;
+
                     serves.add_to_list(&list, &[song])?;
                     Ok::<_, resonate_providers::Error>(list)
                 })
                 .await;
+
             cx.update(|cx| match added {
                 Ok(list) => {
                     server.update(cx, |server, _| server.note_list_made(list, said.clone()));
@@ -127,6 +129,7 @@ impl ServicesPane {
                         cx,
                     );
                 }
+
                 Err(error) => {
                     tracing::warn!(%error, "the service did not make the playlist");
                     toast::tell(
@@ -284,6 +287,7 @@ impl RootView {
         if let Some(whole) = away_header {
             actions = actions.child(self.play_away_button(whole, cx));
         }
+
         if let Some(whole) = playable {
             let playing = whole.clone();
             let queueing = whole;
@@ -336,12 +340,15 @@ impl RootView {
                 cx,
             ));
         }
+
         if let Some(star) = self.header_star(place, cx) {
             actions = actions.child(star);
         }
+
         if self.services.read(cx).adding.is_some() {
             actions = actions.child(self.list_name_field(cx));
         }
+
         actions = actions.child(self.server_search_field(cx));
 
         let model = self.server.read(cx);
@@ -536,6 +543,7 @@ impl RootView {
         let menued = row.clone();
         let plays = self.server.read(cx).plays_songs(&location);
         let away = row.song().is_some() && self.server.read(cx).plays_away(&location);
+
         let press_does_nothing = row.song().is_some() && !plays && !away;
         let pressed_in = context.cloned();
         let song_number = row
@@ -616,6 +624,7 @@ impl RootView {
                     (Row::Song(song), true) => {
                         this.play_a_song_away(song.location.clone(), pressed_in.clone(), cx);
                     }
+
                     _ => this.press_a_row_of_the_server(pressed.clone(), from.clone(), cx),
                 }
             }));
@@ -684,6 +693,7 @@ impl RootView {
             )
         });
         let away = self.server.read(cx).plays_away(&location);
+
         let plays = self.server.read(cx).plays_songs(&location) && !away;
         let playing = location.clone();
         let next = location.clone();
@@ -1041,10 +1051,12 @@ impl RootView {
                     if let Some(told) = told {
                         this.report(Notice::Done(told), cx);
                     }
+
                     if !adding {
                         this.server.update(cx, |server, cx| server.read_again(cx));
                     }
                 }
+
                 Err(error) => {
                     tracing::warn!(%error, "the service did not change the playlist");
                     this.report(

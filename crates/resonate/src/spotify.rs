@@ -269,15 +269,19 @@ fn waited_for(
             Running::Ready => return Waited::Ready,
             Running::Expired => return Waited::Expired,
             Running::Failed | Running::Stopped => return Waited::Gave,
+
             Running::Pairing if !asked => {
                 asking_to_pair();
                 asked = true;
             }
+
             Running::Pairing | Running::Starting => {}
         }
+
         if interrupted.load(Ordering::Relaxed) || Instant::now() >= deadline {
             return Waited::Gave;
         }
+
         seen = soloist.changed_since(seen, WATCHED_EVERY);
     }
 }
@@ -311,6 +315,7 @@ pub fn pair(config: &Config) -> Result<()> {
     let launch = ready_launch(config, &config::soloist_folders()?)?;
     let soloist = Soloist::started(launch)?;
     let (interrupted, _listening) = interruption();
+
     let paired = paired(&soloist, &interrupted);
 
     soloist.stopped();
@@ -373,11 +378,14 @@ fn followed_until(soloist: &Soloist, interrupted: &AtomicBool) {
                     }
                     .said()
                 ),
+
                 Some((title, None)) => {
                     said!("{}", words::spotify::now_playing_alone(title.clone()))
                 }
+
                 None => {}
             }
+
             shown = song;
         }
     }
@@ -618,6 +626,7 @@ mod tests {
             .status()
             .expect("asked to end");
         running.wait().expect("reaped");
+
         let _ = fs::remove_dir_all(folders.bin.parent().expect("a folder"));
     }
 

@@ -46,6 +46,7 @@ struct Rig {
 impl Drop for Rig {
     fn drop(&mut self) {
         self.soloist.stopped();
+
         let _ = fs::remove_dir_all(&self.folder);
     }
 }
@@ -77,6 +78,7 @@ fn until(what: &str, mut holds: impl FnMut() -> bool) {
 
     while !holds() {
         assert!(began.elapsed() < WITHIN, "waited too long for {what}");
+
         thread::sleep(Duration::from_millis(10));
     }
 }
@@ -107,6 +109,7 @@ fn ready_with(
         restarted_after: Duration::from_millis(40),
         ..Timings::default()
     };
+
     let soloist = Soloist::started_with(launch(&fake, &data), timings).expect("started");
 
     until("the socket", || soloist.running() == Running::Pairing);
@@ -115,6 +118,7 @@ fn ready_with(
 
     let api = Api::serving(answering);
     let tokens = Tokens::granting(scopes);
+
     let connect = Connect::new(soloist.clone(), tokens.clone(), api.endpoints());
 
     (
@@ -158,6 +162,7 @@ fn commands_said(rig: &Rig, wanted: usize) -> Vec<String> {
         if said.len() >= wanted || began.elapsed() > WITHIN {
             return said;
         }
+
         thread::sleep(Duration::from_millis(10));
     }
 }
@@ -290,6 +295,7 @@ fn a_shelf_plays_its_first_song_and_queues_the_rest_up_to_fifty() {
             other => listing_one_device(asked, other.len()),
         },
     );
+
     let spotify = Spotify::at(tokens, rig.api.endpoints(), Some(Arc::clone(&rig.connect)));
 
     spotify
@@ -398,6 +404,7 @@ fn a_play_route_that_forgets_the_device_asks_for_the_devices_once_more() {
         "/v1/me/player/devices" if counting.fetch_add(1, Ordering::SeqCst) == 0 => {
             devices(&[("dev1", DEVICE)])
         }
+
         "/v1/me/player/devices" => devices(&[("dev2", DEVICE)]),
         _ if asked.query.contains("dev1") => Canned::status(404),
         _ => Canned::status(204),
@@ -525,6 +532,7 @@ fn an_artist_plays_its_first_album() {
         "/v1/artists/6sFIWsNpZYqfjUpaCgueju/albums" => {
             Canned::json(&json!({"items": [{"id": ALBUM, "name": "Low Tide"}]}).to_string())
         }
+
         _ => Canned::status(204),
     });
 
@@ -580,9 +588,11 @@ fn a_shelf_asked_to_start_from_a_song_it_does_not_hold_plays_nothing() {
             _ => listing_one_device(asked, 0),
         },
     );
+
     let spotify = Spotify::at(tokens, rig.api.endpoints(), Some(Arc::clone(&rig.connect)));
 
     let played = spotify.played(&Named::Mix(id("top:short")), Some(&id(THIRD_SONG)));
+
     thread::sleep(Duration::from_millis(200));
 
     assert!(

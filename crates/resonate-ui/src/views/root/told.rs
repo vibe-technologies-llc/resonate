@@ -128,6 +128,7 @@ impl RootView {
         if self.sent_to_spotify(&command, cx) {
             return;
         }
+
         self.send_to(self.zone_acted_on(cx), command, cx);
     }
 

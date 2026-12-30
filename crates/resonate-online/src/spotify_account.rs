@@ -362,6 +362,7 @@ impl SpotifyAccount {
         {
             return Ok(Some((access.token.clone(), held.granted.clone())));
         }
+
         if gating == Gating::ForLookups && client.is_held_by_the_meter(Host::SpotifyApi) {
             return Err(Error::Metered {
                 host: Host::SpotifyApi,
@@ -1682,6 +1683,7 @@ mod tests {
         let asked: Vec<&str> = asked.split(' ').collect();
 
         assert_eq!(asked, SCOPES.split_whitespace().collect::<Vec<_>>());
+
         for needed in [
             "playlist-modify-private",
             "playlist-modify-public",

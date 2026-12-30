@@ -522,6 +522,7 @@ impl Typed<'_> {
                 });
 
         let [client_id, refresh_token] = self.spotify.account.map(owned);
+
         let spotify = ServiceAccount::Spotify {
             client_id,
             refresh_token,
@@ -853,6 +854,7 @@ impl Made {
             if let Some(held) = connected.take() {
                 stopped_apart(held);
             }
+
             return None;
         };
 
@@ -861,8 +863,10 @@ impl Made {
                 held.soloist.relaunched(launch.clone());
                 held.soloist
             }
+
             None => match Soloist::started(launch.clone()) {
                 Ok(started) => started,
+
                 Err(error) => {
                     tracing::warn!(%error, "Soloist could not be started");
                     return None;
@@ -906,6 +910,7 @@ impl Made {
         if let Some(held) = held {
             stopped_apart(held);
         }
+
         *self.spotify.held.lock() = None;
     }
 
@@ -1448,6 +1453,7 @@ mod tests {
 
             while !holds() {
                 assert!(Instant::now() < deadline, "Soloist never settled");
+
                 std::thread::sleep(Duration::from_millis(20));
             }
         };
@@ -1483,6 +1489,7 @@ mod tests {
         assert_eq!(started(), 2);
 
         made.let_go_of_spotify();
+
         let _ = std::fs::remove_dir_all(&folder);
     }
 
@@ -1500,6 +1507,7 @@ mod tests {
         let config = spotify_with(Some(&later));
 
         of_spotify(in_place(&Accounts::of(&config), &made, true));
+
         assert!(made.connection().is_none());
 
         std::fs::copy(&program, &later).expect("a fetched program");
@@ -1512,6 +1520,7 @@ mod tests {
         assert!(made.connection().is_some());
 
         made.let_go_of_spotify();
+
         let _ = std::fs::remove_dir_all(&folder);
     }
 
@@ -1535,7 +1544,9 @@ mod tests {
         let config = spotify_with(Some(&program));
 
         of_spotify(in_place(&Accounts::of(&config), &made, true));
+
         assert!(made.connection().is_some());
+
         std::thread::sleep(std::time::Duration::from_millis(300));
 
         let began = std::time::Instant::now();
@@ -1592,9 +1603,11 @@ mod tests {
         assert!(!serving(&missing)[0].plays_away());
 
         let mut stream_off = Backends::default();
+
         stream_off.choose("spotify", Roles::NONE);
 
         serving(&set_up);
+
         assert!(made.connection().is_some());
         assert!(
             of_spotify(in_place(

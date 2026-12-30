@@ -203,6 +203,7 @@ impl Reachable {
             Self::HifiApi(Hosting::Custom(url)) | Self::Monochrome(Hosting::Custom(url)) => {
                 endpoint(url)
             }
+
             Self::Spotify(_) => None,
             _ => Some(self.scheme().to_owned()),
         }
@@ -323,6 +324,7 @@ impl ServiceAccount {
                     program: given(program),
                 })]
             }
+
             Self::Spotify {
                 client_id,
                 refresh_token,

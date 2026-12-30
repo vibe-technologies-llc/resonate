@@ -152,9 +152,11 @@ fn standing(shown: &SoloistShown) -> String {
         SoloistShown::Missing => words::settings_spotify::soloist_missing().to_owned(),
         SoloistShown::Fetching => words::settings_spotify::soloist_fetching().to_owned(),
         SoloistShown::Stopped => words::settings_spotify::soloist_stopped().to_owned(),
+
         SoloistShown::Pairing { device } => {
             words::settings_spotify::soloist_pairing(device.as_str())
         }
+
         SoloistShown::Ready {
             build: Some(build),
             expires: Some(expires),
@@ -167,9 +169,11 @@ fn standing(shown: &SoloistShown) -> String {
         SoloistShown::Expired {
             expired: Some(date),
         } => words::settings_spotify::soloist_lapsed_on(date.day_month_and_year()),
+
         SoloistShown::Expired { expired: None } => {
             words::settings_spotify::soloist_expired().to_owned()
         }
+
         SoloistShown::Failed => words::settings_spotify::soloist_failed().to_owned(),
     }
 }
@@ -193,6 +197,7 @@ impl RootView {
         {
             connecting.start();
         }
+
         self.the_sources_moved(cx);
     }
 
@@ -234,6 +239,7 @@ impl RootView {
             let field = self.soloist_field(named, cx).read(cx);
             let typed_apart = field.is_focused(window)
                 && field.text().trim() != named.held(&cx.global::<ResonateApp>().online);
+
             if typed_apart {
                 self.soloist_given(named, window, cx);
                 return true;
@@ -246,6 +252,7 @@ impl RootView {
         for named in SoloistField::ALL {
             let stored = named.held(&cx.global::<ResonateApp>().online);
             let field = self.soloist_field(named, cx).clone();
+
             if field.read(cx).is_focused(window) {
                 field.update(cx, |field, cx| field.hold(stored, cx));
             }
@@ -282,11 +289,13 @@ impl RootView {
                 named.hold(&mut global.online, String::new());
             });
         }
+
         cx.update_global::<ResonateApp, _>(|global, _| {
             global.online.spotify_soloist = false;
             global.online.spotify_quality = SpotifyQuality::default();
             global.online.spotify_normalise = true;
         });
+
         for key in [
             ConfigKey::SpotifySoloist,
             ConfigKey::SpotifySoloistKey,
@@ -297,6 +306,7 @@ impl RootView {
         ] {
             self.forget(key, cx);
         }
+
         self.the_sources_moved(cx);
     }
 
@@ -329,9 +339,11 @@ impl RootView {
                     },
                     cx,
                 );
+
                 if fetched {
                     this.soloist_fetched(cx);
                 }
+
                 cx.notify();
             });
             let _ = told;
@@ -356,6 +368,7 @@ impl RootView {
 
         let task = cx.spawn(async move |this, cx| {
             cx.background_executor().timer(BUILD_LOOKED_FOR_EVERY).await;
+
             let told = this.update(cx, |_, cx| cx.notify());
             let _ = told;
         });

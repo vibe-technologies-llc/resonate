@@ -61,6 +61,7 @@ impl SpotifyUri {
         if let Some(rest) = text.strip_prefix(OPEN_HOST) {
             let path = rest.split(['?', '#']).next()?;
             let (kind, id) = path.split_once('/')?;
+
             return Self::of_parts(kind, id);
         }
 

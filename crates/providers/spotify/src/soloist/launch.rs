@@ -82,6 +82,7 @@ impl Launch {
         if let Some(output) = &self.output {
             arguments.extend(["--pipewire-device".into(), output.into()]);
         }
+
         arguments.push("--verbose".into());
         arguments
     }

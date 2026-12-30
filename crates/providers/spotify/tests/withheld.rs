@@ -44,6 +44,7 @@ fn the_api_key_never_reaches_debug_or_a_logged_line() {
     let folder = std::env::temp_dir().join(format!("resonate-withheld-{}", std::process::id()));
     let _ = fs::remove_dir_all(&folder);
     let data = folder.join("data");
+
     fs::create_dir_all(&data).expect("a data folder");
 
     let fake = FakeSoloist::lingering(&folder, &data);
@@ -59,6 +60,7 @@ fn the_api_key_never_reaches_debug_or_a_logged_line() {
     };
 
     let shown = format!("{launch:?} {:?} {}", launch.key, launch.key);
+
     assert!(!shown.contains(KEY), "{shown}");
 
     let soloist = Soloist::started_with(launch, Timings::default()).expect("started");
@@ -69,8 +71,10 @@ fn the_api_key_never_reaches_debug_or_a_logged_line() {
             began.elapsed() < Duration::from_secs(8),
             "nothing was logged"
         );
+
         thread::sleep(Duration::from_millis(10));
     }
+
     soloist.stopped();
 
     let log = String::from_utf8_lossy(&logged.0.lock()).into_owned();

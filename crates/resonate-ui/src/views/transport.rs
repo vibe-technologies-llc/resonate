@@ -130,7 +130,7 @@ pub(crate) enum ControlsStand {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Within {
+pub(super) enum Within {
     TheBar,
     TheStage,
 }
@@ -164,7 +164,7 @@ impl Within {
         }
     }
 
-    fn laid(self, inks: Inks) -> Laid {
+    pub(super) fn laid(self, inks: Inks) -> Laid {
         Laid {
             track: match self {
                 Self::TheBar => rgb(theme::soft_edge()),
@@ -187,9 +187,9 @@ impl Within {
 }
 
 #[derive(Clone, Copy)]
-struct Worn {
-    within: Within,
-    inks: Inks,
+pub(super) struct Worn {
+    pub(super) within: Within,
+    pub(super) inks: Inks,
 }
 
 #[derive(Clone, Copy)]
@@ -289,6 +289,7 @@ impl RootView {
             self.spotify_seek_by(seconds, cx);
             return;
         }
+
         let Some(track) = self.player.read(cx).state().current else {
             return;
         };
@@ -302,6 +303,7 @@ impl RootView {
             self.spotify_seek_to(fraction, cx);
             return;
         }
+
         let Some(duration) = self
             .player
             .read(cx)
@@ -321,6 +323,7 @@ impl RootView {
             self.spotify_seek_to_moment(at, cx);
             return;
         }
+
         let Some(track) = self.player.read(cx).state().current else {
             return;
         };
@@ -1676,9 +1679,11 @@ impl RootView {
     pub(super) fn play_button(
         &self,
         playing: bool,
+        within: Within,
         inks: Inks,
         cx: &mut Context<Self>,
     ) -> Stateful<Div> {
+        let (hit, mark) = within.play();
         let glyph = if playing { Icon::Pause } else { Icon::Play };
         let saying = if playing {
             words::transport::pause_hint(keymap::hinted(KeyAction::PlayPause))

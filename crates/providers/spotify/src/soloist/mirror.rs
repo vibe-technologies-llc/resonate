@@ -38,25 +38,34 @@ impl Mirror {
                 self.logged_in = logged_in;
                 self.active = active;
             }
+
             Event::Playback(playback) => self.apply_playback(*playback),
+
             Event::Track(item) => {
                 self.item = item;
+
                 let length = self.item.as_ref().and_then(|item| item.length);
+
                 self.position = Some(Position::nought(now_ms, length));
             }
+
             Event::Status(status) => self.status = status,
+
             Event::Position(position) => {
                 self.position = Some(position);
                 self.bound_the_position();
             }
+
             Event::Queue { upcoming } => self.upcoming = upcoming,
             Event::Volume(volume) => self.volume = volume.unwrap_or(self.volume),
             Event::Device { active } => self.active = active,
             Event::Context(context) => self.context = context,
+
             Event::Options { shuffle, repeat } => {
                 self.shuffle = shuffle;
                 self.repeat = repeat;
             }
+
             Event::Accepted | Event::Refused => {}
         }
 
@@ -79,6 +88,7 @@ impl Mirror {
 
     fn bound_the_position(&mut self) {
         let length = self.item.as_ref().and_then(|item| item.length);
+
         if let Some(position) = &mut self.position {
             position.length = length;
         }

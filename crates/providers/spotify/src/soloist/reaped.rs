@@ -47,6 +47,7 @@ pub fn stop_soloist() {
         while !has_exited(child) && began.elapsed() < STOPPED_WITHIN {
             thread::sleep(LOOKED_AT_EVERY);
         }
+
         if !has_exited(child) {
             let _ = child.lock().kill();
             let _ = child.lock().wait();
@@ -90,6 +91,7 @@ impl Reaped {
             .stderr(Stdio::piped());
 
         let mut child = command.spawn()?;
+
         let pid = child.id();
 
         let draining = child
@@ -108,6 +110,7 @@ impl Reaped {
         if let Err(error) = draining {
             let _ = child.kill();
             let _ = child.wait();
+
             return Err(error);
         }
 
@@ -169,6 +172,7 @@ fn drained(stream: impl Read + Send + 'static, key: SoloistKey) -> io::Result<()
                     .read_until(b'\n', &mut line)
                 {
                     Ok(0) | Err(_) => return,
+
                     Ok(_) => {
                         let text = String::from_utf8_lossy(&line);
                         let shown = key.withheld_from(text.trim_end());

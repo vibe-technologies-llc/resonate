@@ -77,6 +77,7 @@ fn a_token_refused_once_is_lapsed_and_asked_with_the_next() {
         }
     });
     let tokens = Tokens::granting("user-library-read");
+
     let asker = fake.asker(tokens.clone());
 
     let answer: Value = asker
@@ -265,6 +266,7 @@ fn a_read_held_by_a_metered_connection_asks_nothing_and_a_write_still_goes() {
     let fake = Fake::serving(|_, _| Canned::json("{}"));
     let metering = Metering::new();
     let gate = Gate::new(metering.clone(), true);
+
     let asker = fake
         .asker(Tokens::granting("playlist-modify-private"))
         .gated(gate.clone());
@@ -308,5 +310,6 @@ fn a_read_held_by_a_metered_connection_asks_nothing_and_a_write_still_goes() {
     asker
         .get::<Value>(ProviderOp::Browse, "me/tracks", &[])
         .expect("read once the gate lets metered reads through");
+
     assert_eq!(fake.heard().len(), 2);
 }

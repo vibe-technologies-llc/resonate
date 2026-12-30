@@ -329,6 +329,7 @@ impl Event {
                 logged_in: value["logged_in"].as_bool().unwrap_or(false),
                 active: active(&value),
             },
+
             "playback_state" => {
                 let (shuffle, repeat) = options(&value);
                 Self::Playback(Box::new(Playback {
@@ -342,6 +343,7 @@ impl Event {
                     repeat,
                 }))
             }
+
             "track_changed" => Self::Track(entity(&value["item"])),
             "playback_changed" => Self::Status(status(&value)),
             "position_sync" => Self::Position(Position::read(&value["position"])?),
@@ -358,11 +360,14 @@ impl Event {
                 active: active(&value),
             },
             "context_changed" => Self::Context(entity(&value["context"])),
+
             "options_changed" => {
                 let (shuffle, repeat) = options(&value);
                 Self::Options { shuffle, repeat }
             }
+
             "command_result" => Self::Accepted,
+
             "error" => {
                 tracing::warn!(
                     message = value["message"].as_str().unwrap_or_default(),
@@ -370,6 +375,7 @@ impl Event {
                 );
                 Self::Refused
             }
+
             other => {
                 tracing::debug!(kind = other, "a soloist event this build does not read");
                 return None;
@@ -427,6 +433,7 @@ impl Socket {
 
         let within = within.max(SMALLEST_READ);
         let stream = TcpStream::connect_timeout(&addr, within).map_err(io_failed)?;
+
         stream.set_read_timeout(Some(within)).map_err(io_failed)?;
         stream.set_write_timeout(Some(within)).map_err(io_failed)?;
 
@@ -449,6 +456,7 @@ impl Socket {
             let left = deadline
                 .saturating_duration_since(Instant::now())
                 .max(SMALLEST_READ);
+
             self.inner
                 .get_ref()
                 .set_read_timeout(Some(left))
@@ -460,6 +468,7 @@ impl Socket {
                         return Ok(Some(event));
                     }
                 }
+
                 Ok(Message::Close(_)) => return Err(closed()),
                 Ok(_) => {}
                 Err(error) if timed_out(&error) => return Ok(None),

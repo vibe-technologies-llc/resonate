@@ -108,10 +108,12 @@ impl Exclusive {
 
         for zone in &sounding {
             self.paused.lock().push((zone.id, now));
+
             if let Err(error) = zones.send(zone.id, Command::Pause) {
                 tracing::warn!(%error, zone = %zone.id, "a zone was not paused for Spotify");
             }
         }
+
         for zone in &holding {
             if let Err(error) = zones.send(zone.id, Command::Release) {
                 tracing::warn!(%error, zone = %zone.id, "a zone did not let go of its device for Spotify");
@@ -310,6 +312,7 @@ mod tests {
             let (announces, incoming) = unbounded();
             let active = Arc::new(AtomicBool::new(false));
             let closed = Arc::new(AtomicBool::new(false));
+
             let (pulling, ending) = (Arc::clone(&active), Arc::clone(&closed));
             let closes = Arc::clone(&self.closes);
 
@@ -321,6 +324,7 @@ mod tests {
                     if pulling.load(Ordering::Acquire) {
                         source.fill(&mut block);
                     }
+
                     thread::sleep(PULLED_EVERY);
                 }
             });
@@ -331,10 +335,12 @@ mod tests {
                 Box::new(move |command| {
                     match command {
                         StreamCommand::SetActive(on) => active.store(on, Ordering::Release),
+
                         StreamCommand::Close => {
                             closes.fetch_add(1, Ordering::AcqRel);
                             closed.store(true, Ordering::Release);
                         }
+
                         StreamCommand::Drain => {}
                     }
                     Ok(())
@@ -409,6 +415,7 @@ mod tests {
     fn a_zone_over_a_pulled_sink(sink: SinkId) -> (Arc<Player>, Arc<AtomicUsize>) {
         let (announces, changes) = unbounded();
         let closes = Arc::new(AtomicUsize::new(0));
+
         let backend = Sink {
             closes: Arc::clone(&closes),
             sink,
@@ -450,6 +457,7 @@ mod tests {
             sounding: AtomicBool::new(false),
             pauses: AtomicUsize::new(0),
         });
+
         let exclusive = Exclusive::over(&zones, Arc::clone(&soloist) as Arc<dyn Away>);
 
         player
@@ -579,6 +587,7 @@ mod tests {
             began.elapsed()
         );
         assert!(rig.player.state().output.is_none());
+
         eventually("the stream closed", || {
             rig.closes.load(Ordering::Acquire) == 1
         });
@@ -602,7 +611,9 @@ mod tests {
         rig.exclusive.zones_paused();
 
         assert!(!rig.exclusive.zones_that_began(&mut sounding));
+
         thread::sleep(WATCHED_EVERY);
+
         assert!(!rig.exclusive.zones_that_began(&mut sounding));
         assert!(!rig.exclusive.zones_that_began(&mut sounding));
 

@@ -181,7 +181,9 @@ pub fn build_of(program: &Path) -> Result<Build> {
                 provider: provider(),
             });
         }
+
         Some(0) => {}
+
         code => {
             return Err(Error::ToolFailed {
                 provider: provider(),
@@ -210,11 +212,14 @@ fn exited_within(child: &mut std::process::Child, within: Duration) -> Result<Op
         if let Some(status) = child.try_wait().map_err(io_failed)? {
             return Ok(Some(status));
         }
+
         if began.elapsed() >= within {
             let _ = child.kill();
             let _ = child.wait();
+
             return Ok(None);
         }
+
         thread::sleep(LOOKED_AT_EVERY);
     }
 }
@@ -261,6 +266,7 @@ pub fn fetched(agent: &Agent, cdn: &str, target: Target, into: &Path) -> Result<
     let kept = downloaded(agent, &url, held.file()).and_then(|()| unpacked(target, &partial, into));
 
     drop(held);
+
     let _ = fs::remove_file(&partial);
     kept
 }
@@ -307,6 +313,7 @@ fn downloaded(agent: &Agent, url: &str, mut file: &File) -> Result<()> {
         if written > ARCHIVE_BYTES_AT_MOST {
             return Err(unreadable());
         }
+
         file.write_all(&buffer[..read]).map_err(io_failed)?;
     }
 
@@ -330,17 +337,21 @@ fn tarred(target: Target, archive: &Path, into: &Path) -> Result<PathBuf> {
 
     for entry in entries.entries().map_err(io_failed)? {
         let mut entry = entry.map_err(io_failed)?;
+
         let path = entry.path().map_err(io_failed)?.into_owned();
 
         if climbs(&path) {
             return Err(unreadable());
         }
+
         if !entry.header().entry_type().is_file() || !is_the_program(&path, target) {
             continue;
         }
+
         if entry.size() > PROGRAM_BYTES_AT_MOST {
             return Err(unreadable());
         }
+
         found = Some(kept(&mut entry, target, into)?);
     }
 
@@ -356,14 +367,17 @@ fn zipped(target: Target, archive: &Path, into: &Path) -> Result<PathBuf> {
 
     for index in 0..entries.len() {
         let mut entry = entries.by_index(index).map_err(|_| unreadable())?;
+
         let path = entry.enclosed_name().ok_or_else(unreadable)?;
 
         if !entry.is_file() || !is_the_program(&path, target) {
             continue;
         }
+
         if entry.size() > PROGRAM_BYTES_AT_MOST {
             return Err(unreadable());
         }
+
         found = Some(kept(&mut entry, target, into)?);
     }
 
@@ -387,6 +401,7 @@ fn kept(from: &mut impl Read, target: Target, into: &Path) -> Result<PathBuf> {
     {
         let held = Held::taken_over(&staged).map_err(io_failed)?;
         let mut file = held.file();
+
         let written = io::copy(&mut from.take(PROGRAM_BYTES_AT_MOST + 1), &mut file);
 
         let outcome = match written {
@@ -400,7 +415,9 @@ fn kept(from: &mut impl Read, target: Target, into: &Path) -> Result<PathBuf> {
 
         if let Err(error) = outcome {
             drop(held);
+
             let _ = fs::remove_file(&staged);
+
             return Err(error);
         }
     }

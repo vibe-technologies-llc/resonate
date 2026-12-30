@@ -108,9 +108,11 @@ fn key_pressed(key: ConnectKey) -> Key {
         ConnectKey::Next => Key::Next,
         ConnectKey::Previous => Key::Previous,
         ConnectKey::Seek(to) => Key::Seek(to),
+
         ConnectKey::Volume(volume) => {
             Key::Volume(u8::try_from(volume.min(VOLUME_AT_MOST)).unwrap_or(u8::MAX))
         }
+
         ConnectKey::Shuffle(on) => Key::Shuffle(on),
         ConnectKey::Repeat(repeat) => Key::Repeat(repeat_pressed(repeat)),
     }
@@ -215,6 +217,7 @@ impl Connecting {
 
         match setup {
             Some(setup) => spotify::program_of(&setup, &folders),
+
             None => {
                 let fetched = folders.bin.join(Target::here()?.program());
 
@@ -243,6 +246,7 @@ impl Connecting {
 
         match held.as_ref() {
             Some(read) if read.stamp == stamp => read.build.clone(),
+
             _ => {
                 drop(held);
                 self.read_in_the_background(program);
@@ -259,6 +263,7 @@ impl Connecting {
         let held = Arc::clone(&self.build);
         let reading = Arc::clone(&self.reading);
         let program = program.to_path_buf();
+
         let spawned = thread::Builder::new()
             .name("resonate-soloist-build".to_owned())
             .spawn(move || {
@@ -298,6 +303,7 @@ impl Connecting {
         if Target::here().is_none() {
             return SoloistShown::Unoffered;
         }
+
         if self.fetching.load(Ordering::Acquire) {
             return SoloistShown::Fetching;
         }
@@ -412,11 +418,13 @@ impl ConnectingSeam for Connecting {
         match spotify::fetch_soloist_quietly(&self.config_now()) {
             Ok(()) => {
                 *self.build.lock() = None;
+
                 if let Some(program) = self.program_when_stopped() {
                     Self::read_build(&self.build, &program);
                 }
                 true
             }
+
             Err(error) => {
                 tracing::warn!(%error, "Soloist was not fetched");
                 false
@@ -553,19 +561,24 @@ mod tests {
             &folder,
             "soloist 1.3.7.296 build 1786989713 (20260817) (gb24005ef46) (linux/x86_64)",
         );
+
         Connecting::read_build(&held, &program);
+
         let first = held.lock().as_ref().and_then(|read| read.build.clone());
 
         let program = program_saying(
             &folder,
             "soloist 1.4.0.300 build 1790000000 (20261001) (gb24005ef46) (linux/x86_64) again",
         );
+
         Connecting::read_build(&held, &program);
+
         let second = held.lock().as_ref().and_then(|read| read.build.clone());
 
         let _ = std::fs::remove_dir_all(&folder);
 
         assert_eq!(first.expect("a build").version.as_ref(), "1.3.7.296");
+
         let second = second.expect("a build");
 
         assert_eq!(second.version.as_ref(), "1.4.0.300");

@@ -249,6 +249,7 @@ impl Error {
             | Self::ToolFailed { .. }
             | Self::ToolNotRun { .. }
             | Self::ToolExpired { .. } => true,
+
             Self::Refused { status, .. } => {
                 *status >= SERVER_TROUBLE || TURNED_AWAY_WHOEVER_ASKS.contains(status)
             }

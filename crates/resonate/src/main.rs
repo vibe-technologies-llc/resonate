@@ -473,12 +473,12 @@ fn run() -> Result<()> {
                     (true, ..) => {
                         spotify::follow(&open_library(&cli, &config)?, &config, Upkeep::InStep)
                     }
+
                     (_, true, ..) => {
                         spotify::follow(&open_library(&cli, &config)?, &config, Upkeep::Once)
                     }
 
                     (_, _, true, ..) => spotify::sign_out(&open_library(&cli, &config)?, &settings),
-
                     (.., true, _, None, false) => spotify::fetch_soloist(&config),
                     (.., true, None, false) => spotify::pair(&config),
                     (.., Some(uri), false) => spotify::play(&config, uri),

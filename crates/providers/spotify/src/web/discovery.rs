@@ -221,6 +221,7 @@ impl Spotify {
         for artist in artists.iter().take(ARTISTS_LOOKED_AT_FOR_NEW) {
             let albums = match self.albums_of_artist(&artist.id, NEW_RELEASE_GROUPS) {
                 Ok(albums) => albums,
+
                 Err(error) => {
                     tracing::debug!(%error, "an artist's releases could not be read");
                     continue;
@@ -234,6 +235,7 @@ impl Spotify {
                 let Some(album) = album.album() else {
                     continue;
                 };
+
                 if today - day <= NEW_WITHIN_DAYS
                     && fresh.iter().all(|(_, held)| held.id != album.id)
                 {
@@ -241,6 +243,7 @@ impl Spotify {
                 }
             }
         }
+
         fresh.sort_by_key(|(day, _)| std::cmp::Reverse(*day));
 
         self.expanded(fresh.into_iter().map(|(_, album)| album))
@@ -298,6 +301,7 @@ impl Spotify {
                     picked = Some(candidate.album);
                 }
             }
+
             chosen.extend(picked);
         }
 
@@ -311,8 +315,10 @@ impl Spotify {
             if songs.len() >= NEW_SONGS_AT_MOST {
                 break;
             }
+
             songs.extend(self.album_songs(&album.id)?.songs);
         }
+
         songs.truncate(NEW_SONGS_AT_MOST);
         Ok(songs)
     }

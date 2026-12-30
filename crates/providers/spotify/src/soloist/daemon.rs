@@ -123,6 +123,7 @@ impl Shared {
                         break;
                     }
                 }
+
                 None => self.changed.wait(&mut state),
             }
         }
@@ -139,6 +140,7 @@ impl Shared {
     fn running_as(&self, running: Running) {
         self.changed_by(|state| {
             state.running = running;
+
             if matches!(
                 running,
                 Running::Starting | Running::Stopped | Running::Expired | Running::Failed
@@ -256,6 +258,7 @@ impl Soloist {
                 provider: provider(),
             });
         }
+
         if !state.connected {
             return Err(Error::Busy {
                 provider: provider(),
@@ -314,14 +317,17 @@ fn supervise(shared: &Shared) {
 
         let parked = match run(shared, &launch, launches) {
             Outcome::Stopped => break,
+
             Outcome::Relaunched => {
                 failures.clear();
                 continue;
             }
+
             Outcome::Expired => {
                 shared.running_as(Running::Expired);
                 true
             }
+
             Outcome::Failed => {
                 failures.retain(|failed| failed.elapsed() < timings.restarts_counted_over);
                 failures.push_back(Instant::now());
@@ -374,10 +380,12 @@ fn run(shared: &Shared, launch: &Launch, launches: u64) -> Outcome {
 
     let reaped = match Reaped::spawned(&mut process, &launch.key) {
         Ok(reaped) => reaped,
+
         Err(error) if stopped_for_good() => {
             tracing::debug!(%error, "soloist is not started past a stop");
             return Outcome::Stopped;
         }
+
         Err(error) => {
             tracing::warn!(%error, "soloist could not be started");
             return Outcome::Failed;
@@ -441,9 +449,11 @@ fn exit_awaited(reaped: &Reaped) -> Option<Option<i32>> {
         if let Ok(Some(status)) = reaped.exit() {
             return Some(status.code());
         }
+
         if began.elapsed() >= EXIT_AWAITED_AFTER_A_LOST_SOCKET {
             return None;
         }
+
         thread::sleep(POLLED_EVERY);
     }
 }
@@ -481,6 +491,7 @@ fn connected(
         if let Some(over) = checked(shared, launches, reaped) {
             return Err(over);
         }
+
         if Instant::now() >= deadline {
             tracing::warn!("soloist wrote no port in time");
             return Err(Over::Lost);
@@ -493,6 +504,7 @@ fn connected(
                 return Ok(socket);
             }
         }
+
         thread::sleep(POLLED_EVERY);
     }
 }
@@ -530,7 +542,9 @@ fn listened(shared: &Shared, launches: u64, reaped: &Reaped, mut socket: Socket)
                     return Over::Lost;
                 }
             }
+
             Ok(None) => {}
+
             Err(error) => {
                 tracing::debug!(%error, "soloist's socket ended");
                 return Over::Lost;

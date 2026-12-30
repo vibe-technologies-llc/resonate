@@ -13,3 +13,4 @@ nothing-to-hand-over = אין שום דבר בתור של האזור הזה לה
 handover-unheard-by = { $zone } לא התחיל לנגן, ולכן המוזיקה נשארה במקומה והתור שלה הוחזר
 handover-unheard-by-the-other-zone = האזור השני לא התחיל לנגן, ולכן המוזיקה נשארה במקומה והתור שלה הוחזר
 zone-added = { $zone } נוסף
+spotify = Spotify

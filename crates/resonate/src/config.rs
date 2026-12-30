@@ -9,8 +9,8 @@ use resonate_cast::Given;
 use resonate_core::{
     Accent, AppId, ArtistsDrawn, ChannelFold, HeadYaw, Icon, Pictured, Presence, RemoteTrust,
     ScrollbarMode, Shown, SidebarWidth, SpeakerAngle, SpeakerElevation, Speakers, SpectrumBands,
-    SpectrumFalls, SpectrumFloor, SpectrumTilt, Speed, SpeedPitch, SpotifyQuality, SuggestionAlgorithm, Switch,
-    Switches, SyncedSongs, TextSize, Theme, Trim, Volume,
+    SpectrumFalls, SpectrumFloor, SpectrumTilt, Speed, SpeedPitch, SpotifyQuality,
+    SuggestionAlgorithm, Switch, Switches, SyncedSongs, TextSize, Theme, Trim, Volume,
 };
 #[cfg(any(feature = "ui", test))]
 use resonate_core::{Appearance, Following};

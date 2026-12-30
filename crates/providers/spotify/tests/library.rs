@@ -144,10 +144,12 @@ fn a_song_is_saved_and_removed_through_the_library_route_by_its_uri() {
     assert_eq!(heard.len(), 2);
     assert_eq!(heard[0].method, "PUT");
     assert_eq!(heard[1].method, "DELETE");
+
     for asked in &heard {
         assert_eq!(asked.path, "/v1/me/library");
         assert_eq!(uris_of(asked), std::slice::from_ref(&wanted));
     }
+
     assert!(spotify.keeps_favourites());
 }
 
@@ -159,6 +161,7 @@ fn an_artist_is_followed_by_its_uri_and_a_playlist_cannot_be_favoured() {
     spotify
         .favour_named(&Named::Artist(id(ARTIST_ID)), true)
         .expect("followed");
+
     let playlist = spotify.favour_named(&Named::Mix(id(&format!("playlist:{PLAYLIST_ID}"))), true);
 
     let heard = fake.heard();
@@ -222,6 +225,7 @@ fn a_playlist_is_made_private_and_named_by_its_id_and_songs_are_removed_by_uri()
     let spotify = fake.spotify(Tokens::granting(MODIFYING));
 
     let made = spotify.make_list("Road").expect("a playlist");
+
     spotify
         .remove_from_list(&id(&format!("playlist:{PLAYLIST_ID}")), &[id(TRACK_ID)])
         .expect("removed");
@@ -297,6 +301,7 @@ fn the_favourite_mark_is_asked_forty_uris_at_a_time() {
 
     assert_eq!(asks, [40, 13]);
     assert_eq!(album.songs.len(), 53);
+
     for (at, song) in album.songs.iter().enumerate() {
         assert_eq!(song.favourite, Some(at % 2 == 0), "song {at}");
     }
@@ -306,9 +311,11 @@ fn the_favourite_mark_is_asked_forty_uris_at_a_time() {
 fn a_failed_mark_leaves_the_songs_unmarked_and_the_browse_whole() {
     let fake = Fake::serving(|asked, _| match asked.path.trim_start_matches("/v1/") {
         "albums/1DFixLWuPkv3KT3TnV35m3" => Canned::json(ALBUM),
+
         "albums/1DFixLWuPkv3KT3TnV35m3/tracks" => {
             Canned::json(&json!({"items": tracks(0, 3), "next": null}).to_string())
         }
+
         _ => Canned::status(403),
     });
     let spotify = fake.spotify(Tokens::granting(OLD_SCOPES));
@@ -331,6 +338,7 @@ fn an_account_signed_in_before_follows_were_asked_still_browses_its_saved_albums
         "me/following" | "me/top/tracks" | "me/top/artists" | "me/player/recently-played" => {
             Canned::status(403)
         }
+
         _ => account(asked, heard),
     });
     let spotify = fake.spotify(Tokens::granting(OLD_SCOPES));
@@ -386,9 +394,11 @@ fn opening_a_shelf_the_grant_cannot_read_says_to_sign_in_again() {
 fn the_marks_the_library_answers_land_on_the_songs_they_were_asked_for() {
     let fake = Fake::serving(|asked, _| match asked.path.trim_start_matches("/v1/") {
         "albums/1DFixLWuPkv3KT3TnV35m3" => Canned::json(ALBUM),
+
         "albums/1DFixLWuPkv3KT3TnV35m3/tracks" => {
             Canned::json(&json!({"items": tracks(0, 3), "next": null}).to_string())
         }
+
         "me/library/contains" => Canned::json("[true, false, true]"),
         _ => Canned::status(404),
     });

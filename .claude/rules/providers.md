@@ -1262,7 +1262,8 @@ the listener's, by `Tool`; searching does not. It works with no cookies at the f
   (`a_youtube_music_song_queued_plays_in_place_and_can_still_be_kept`), with real AAC in
   fragmented MP4 and Opus in WebM made by ffmpeg (`RESONATE_YTMUSIC_FFMPEG_TESTS`:
   `a_youtube_music_aac_in_fragmented_mp4_streams_decodes_and_seeks_back`,
-  `a_youtube_music_opus_in_webm_streams_decodes_and_seeks_back`), the bytes, headers and re-asks
+  `a_youtube_music_opus_in_webm_streams_decodes_and_seeks_back`; the decoder cannot seek a fragmented
+  MP4 once it has read to the end, mid-song seeks work), the bytes, headers and re-asks
   in the crate (`a_song_is_streamed_from_the_url_yt_dlp_names_with_its_headers_and_seeks`,
   `an_opus_in_webm_song_streams_where_no_m4a_is_offered`). Playing is not keeping: a keep is still
   `download` (*What lands is the stream as served*), and each role is turned off on its own.

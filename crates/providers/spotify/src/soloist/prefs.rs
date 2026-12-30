@@ -81,6 +81,7 @@ fn text_for(before: &str, quality: Quality, normalise: bool) -> String {
         text.push_str(&format!("{PLAY_BITRATE_KEY}={level}\n"));
         text.push_str(&format!("{PLAY_BITRATE_NON_METERED_KEY}={level}\n"));
     }
+
     text.push_str(&format!("{NORMALISE_KEY}={normalise}\n"));
     text
 }
@@ -98,6 +99,7 @@ fn rewritten(prefs: &Path, quality: Quality, normalise: bool) -> io::Result<()> 
     }
 
     let mut staged: PathBuf = prefs.into();
+
     staged.as_mut_os_string().push(STAGED_EXTENSION);
 
     let outcome = staged_with(&staged, &text).and_then(|()| fs::rename(&staged, prefs));

@@ -222,9 +222,11 @@ impl OnlineLyrics {
         let mut away = self.away.lock();
 
         away.retain(|(held, _)| held != location);
+
         if away.len() == AWAY_SHEETS_HELD {
             away.pop_front();
         }
+
         away.push_back((location.clone(), told.cloned()));
     }
 
@@ -232,6 +234,7 @@ impl OnlineLyrics {
         if !wanted.location.is_local() {
             return None;
         }
+
         let library = self.library.as_ref()?;
         match library.kept_lyrics(&wanted.location, wanted.span) {
             Ok(kept) => kept,
@@ -248,6 +251,7 @@ impl OnlineLyrics {
             self.hold_away(&wanted.location, told);
             return;
         }
+
         let Some(library) = self.library.as_ref() else {
             return;
         };

@@ -83,6 +83,7 @@ impl Switcher {
         if self.spotify != SpotifyEntry::Offered {
             return false;
         }
+
         self.spotify = SpotifyEntry::Chosen;
         true
     }
@@ -132,9 +133,11 @@ impl Switcher {
         if left_spotify {
             self.spotify = SpotifyEntry::Offered;
         }
+
         if id == self.selected {
             return left_spotify;
         }
+
         self.selected = id;
         true
     }
@@ -143,6 +146,7 @@ impl Switcher {
         if self.spotify_chosen() {
             self.spotify = SpotifyEntry::Offered;
         }
+
         if self.name_of(id).is_none() {
             self.shown.push(Shown { id, name });
             self.shown.sort_by_key(|zone| zone.id);
@@ -630,6 +634,7 @@ impl RootView {
         let was_spotify = self.zones.read(cx).switcher().spotify_chosen();
 
         self.zones.update(cx, |zones, cx| zones.select(id, cx));
+
         if was_spotify {
             self.leave_the_rails(cx);
         }
@@ -904,6 +909,7 @@ impl RootView {
                 this.show_zone(id, cx);
             });
         }
+
         if switcher.spotify_offered() {
             let icon = match switcher.spotify_chosen() {
                 true => Icon::Check,

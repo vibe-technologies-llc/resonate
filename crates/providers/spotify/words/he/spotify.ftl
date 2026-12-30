@@ -1,0 +1,12 @@
+top-songs-short = השירים המובילים שלך החודש
+top-songs-short-subtitle = מה שניגנת הכי הרבה בארבעת השבועות האחרונים
+top-songs-medium = השירים המובילים שלך בחצי השנה
+top-songs-medium-subtitle = מה שניגנת הכי הרבה בששת החודשים האחרונים
+top-songs-long = השירים המובילים שלך בכל הזמנים
+top-songs-long-subtitle = מה שניגנת הכי הרבה מאז שהתחלת
+recently-played = נוגנו לאחרונה
+recently-played-subtitle = השירים האחרונים ששמעת, החדש ביותר ראשון
+new-from-followed = חדש מאמנים שאתה עוקב אחריהם
+new-from-followed-subtitle = יציאות של שמונת השבועות האחרונים
+discover-albums = אלבומים של האמנים המובילים שלך שלא שמרת
+discover-albums-subtitle = אלבום אחד עדכני מכל אחד, שעדיין אינו בספרייה שלך

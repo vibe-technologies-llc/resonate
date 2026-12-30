@@ -96,9 +96,11 @@ impl Connect {
             (Kind::Artist, _) => self
                 .soloist
                 .send(Command::Play(Some(self.first_album_of(&uri)?))),
+
             (Kind::Track | Kind::Episode, _) | (_, None) => {
                 self.soloist.send(Command::Play(Some(uri)))
             }
+
             (_, Some(song)) => self.played_from(&uri, song),
         }
     }
@@ -156,6 +158,7 @@ impl Connect {
                 })
                 .map(drop)
             }
+
             _ => match Command::enqueue(uri) {
                 Some(command) => self.soloist.send(command),
                 None => Err(not_offered(&self.source, ProviderOp::Control)),
@@ -178,14 +181,17 @@ impl Connect {
             Key::Seek(_) => Err(not_offered(&self.source, ProviderOp::Control)),
             Key::Volume(volume) => self.soloist.send(Command::Volume(volume.min(100))),
             Key::Shuffle(enabled) => self.soloist.send(Command::Shuffle(enabled)),
+
             Key::Repeat(Repeat::Off) => {
                 self.soloist.send(Command::RepeatContext(false))?;
                 self.soloist.send(Command::RepeatTrack(false))
             }
+
             Key::Repeat(Repeat::Context) => {
                 self.soloist.send(Command::RepeatTrack(false))?;
                 self.soloist.send(Command::RepeatContext(true))
             }
+
             Key::Repeat(Repeat::Track) => {
                 self.soloist.send(Command::RepeatContext(false))?;
                 self.soloist.send(Command::RepeatTrack(true))
@@ -295,6 +301,7 @@ impl Connect {
                     answered => answered,
                 }
             }
+
             answered => answered,
         }
     }
@@ -324,6 +331,7 @@ impl Spotify {
 
                 connect.play_songs(&songs[begun..])
             }
+
             _ => connect.play(what, from),
         }
     }

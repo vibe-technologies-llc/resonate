@@ -212,7 +212,7 @@ mod active {
             let asked = Asked::of(player.state(), player.digest().as_deref());
             let lyrics = root.lyrics.read(cx);
 
-            if lyrics.asks_again(asked)
+            if lyrics.asks_again(asked.as_ref())
                 || matches!(lyrics.look(), Look::Searching)
                 || lyrics.is_reading_ahead()
             {
@@ -267,7 +267,7 @@ mod active {
                 let player = root.player.read(cx);
                 let asked = Asked::of(player.state(), player.digest().as_deref());
 
-                root.lyrics.read(cx).asks_again(asked)
+                root.lyrics.read(cx).asks_again(asked.as_ref())
             }
 
             Unsettled::Motion => !seen.motion_running,

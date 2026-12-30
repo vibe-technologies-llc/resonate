@@ -69,6 +69,7 @@ impl Fake {
                 let Ok(stream) = stream else {
                     return;
                 };
+
                 answer(stream, &noted, answering.as_ref());
             }
         });
@@ -164,6 +165,7 @@ fn answer(stream: TcpStream, heard: &Mutex<Vec<Asked>>, answering: &Answering) {
     for (name, value) in &canned.headers {
         written.push_str(&format!("{name}: {value}\r\n"));
     }
+
     written.push_str("\r\n");
 
     let mut stream = reader.into_inner();
@@ -197,6 +199,7 @@ impl Tokens {
 
     pub fn unable(unbearing: Unbearing) -> Arc<Self> {
         let tokens = Self::granting("");
+
         tokens.standing.lock().unbearing = Some(unbearing);
         tokens
     }

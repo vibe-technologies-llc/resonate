@@ -57,6 +57,7 @@ impl Cdn {
                 let Ok(stream) = stream else {
                     return;
                 };
+
                 answer(stream, file, &body);
             }
         });
@@ -72,6 +73,7 @@ fn answer(mut stream: TcpStream, file: &str, body: &[u8]) {
     if reader.read_line(&mut request_line).is_err() {
         return;
     }
+
     loop {
         let mut header = String::new();
 
@@ -93,6 +95,7 @@ fn answer(mut stream: TcpStream, file: &str, body: &[u8]) {
     };
 
     let _ = stream.write_all(head.as_bytes());
+
     if found {
         let _ = stream.write_all(body);
     }
