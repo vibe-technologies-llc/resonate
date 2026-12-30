@@ -5,13 +5,6 @@ ordering are in [ROADMAP.md](ROADMAP.md).
 
 ## Library
 
-- [S · 0.27.0] A second `tag --undo --apply` strips a cover the first one put back: `undone`
-  (`retag.rs`) keeps only whether the file was pictured, so putting the run back writes no picture
-- [M · 0.27.0] `dedupe` and an organise that merges copies delete the bookmarks and chosen versions
-  of the copy taken away: `history_handed_over` (`copies.rs`) moves plays, the favourite and listens
-  alone, and the row's deletion cascades to `bookmarks`, `versions_chosen` and `versions_held`
-- [S · 0.27.0] A file on another disc cannot be put in its own disc's trash where the home trash
-  cannot be made: `bin_for` (`trash.rs`) makes the home trash before it compares devices
 - [S · 0.27.0] Two different songs a service reports in the same second are credited as one:
   `credited` (`traded.rs`) keys a listen by the service and its unix second alone
 
