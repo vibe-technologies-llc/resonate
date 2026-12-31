@@ -6,6 +6,8 @@ mod said;
 
 mod abx;
 mod analyse;
+#[cfg(feature = "online")]
+mod apple_music;
 mod arguments;
 #[cfg(any(windows, target_os = "macos"))]
 mod awake;
@@ -447,6 +449,15 @@ fn run() -> Result<()> {
                 providers::sign_in_to_tidal(&config, &settings)
             })
         }
+
+        #[cfg(feature = "online")]
+        Some(Sub::AppleMusic(args)) => {
+            let settings = settings_path(&cli)?;
+            apple_music::run(&config, &settings, args)
+        }
+
+        #[cfg(not(feature = "online"))]
+        Some(Sub::AppleMusic(_)) => Err(Error::NoSignIn),
 
         #[cfg(feature = "online")]
         Some(Sub::Jellyfin { forget }) => {

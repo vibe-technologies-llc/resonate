@@ -260,3 +260,10 @@ sub-studies-suspects = Only the tracks whose spectrum makes them suspect
 sub-studies-misnamed = Only the tracks whose audio was recognised as another song
 sub-studies-take = Name a track by what its audio was recognised as: the title, the artist and the recording, in place of what its file says. A file, or a file:// URI whose #frames=START-END names one cut of it
 sleep-spec-means = How much longer to play: a bare number of minutes, a length such as 30m, 1h30m or 1:30:00, track to stop at the end of the one playing, queue to stop at the end of the queue, or off to take the timer away
+
+sub-apple-music = Sign in to Apple Music with an Apple ID: keep the lossless session and point apple-music-session at it. Use --cookie or --cookie-file for a media-user-token instead; RESONATE_APPLE_MUSIC_PASSWORD supplies the password
+apple-music-args-cookie = Sign in on the web side with a media-user-token cookie value; lossless playback needs the Apple ID sign-in
+apple-music-args-cookie-file = Read the media-user-token from a Netscape cookies.txt file
+apple-music-args-email = Apple ID email address for the password sign-in
+apple-music-args-code = Six digit two-factor code when Apple asks for one
+apple-music-args-forget = Remove the saved Apple Music session and clear apple-music-session

@@ -33,6 +33,9 @@ pub enum ServiceAccount {
         cookies: String,
         program: String,
     },
+    AppleMusic {
+        session: String,
+    },
 }
 
 impl fmt::Debug for ServiceAccount {
@@ -44,6 +47,7 @@ impl fmt::Debug for ServiceAccount {
             Self::HifiApi { .. } => "ServiceAccount::HifiApi",
             Self::Monochrome { .. } => "ServiceAccount::Monochrome",
             Self::YoutubeMusic { .. } => "ServiceAccount::YoutubeMusic",
+            Self::AppleMusic { .. } => "ServiceAccount::AppleMusic",
         })
     }
 }
@@ -117,6 +121,11 @@ pub struct YoutubeMusicLogin {
     pub program: Option<String>,
 }
 
+#[derive(Clone, PartialEq, Eq)]
+pub struct AppleMusicLogin {
+    pub session: String,
+}
+
 macro_rules! withheld {
     ($($login:ident),*) => {
         $(impl fmt::Debug for $login {
@@ -133,7 +142,8 @@ withheld!(
     JellyfinLogin,
     TidalLogin,
     Key,
-    YoutubeMusicLogin
+    YoutubeMusicLogin,
+    AppleMusicLogin
 );
 
 pub(crate) const YOUTUBE_MUSIC: &str = "ytmusic";
@@ -147,6 +157,7 @@ pub enum Reachable {
     HifiApi(Hosting),
     Monochrome(Hosting),
     YoutubeMusic(YoutubeMusicLogin),
+    AppleMusic(AppleMusicLogin),
 }
 
 impl Reachable {
@@ -160,6 +171,7 @@ impl Reachable {
             Self::HifiApi(_) => "hifi-api",
             Self::Monochrome(_) => "monochrome",
             Self::YoutubeMusic(_) => YOUTUBE_MUSIC,
+            Self::AppleMusic(_) => "apple-music",
         }
     }
 
@@ -192,6 +204,7 @@ impl Reachable {
             Self::HifiApi(_) => "hifi-api",
             Self::Monochrome(_) => "Monochrome",
             Self::YoutubeMusic(_) => "YouTube Music",
+            Self::AppleMusic(_) => "Apple Music",
         }
     }
 
@@ -207,7 +220,8 @@ impl Reachable {
             | Self::Resonate(_)
             | Self::HifiApi(_)
             | Self::Monochrome(_)
-            | Self::YoutubeMusic(_) => Roles::BOTH,
+            | Self::YoutubeMusic(_)
+            | Self::AppleMusic(_) => Roles::BOTH,
         }
     }
 
@@ -222,9 +236,10 @@ impl Reachable {
             Self::Subsonic(_) => 1,
             Self::Jellyfin(_) => 2,
             Self::Tidal(_) => 3,
-            Self::HifiApi(_) => 4,
-            Self::Monochrome(_) => 5,
-            Self::YoutubeMusic(_) => 6,
+            Self::AppleMusic(_) => 4,
+            Self::HifiApi(_) => 5,
+            Self::Monochrome(_) => 6,
+            Self::YoutubeMusic(_) => 7,
         }
     }
 }
@@ -295,6 +310,11 @@ impl ServiceAccount {
                     program: given(program),
                 })]
             }
+
+            Self::AppleMusic { session } => given(session)
+                .map(|session| Reachable::AppleMusic(AppleMusicLogin { session }))
+                .into_iter()
+                .collect(),
         }
     }
 }

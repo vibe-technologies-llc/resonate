@@ -6,6 +6,8 @@ use std::{
 };
 
 #[cfg(feature = "online")]
+use resonate_apple_music::AppleMusic;
+#[cfg(feature = "online")]
 use resonate_core::{SuggestionAlgorithm, Switch};
 #[cfg(feature = "online")]
 use resonate_dlna::Dlna;
@@ -14,8 +16,8 @@ use resonate_inbox::Inbox;
 use resonate_jellyfin::Jellyfin;
 #[cfg(feature = "online")]
 use resonate_library::{
-    HostedServices, Hosting, JellyfinLogin, Key, Reachable, ServiceAccount, SubsonicLogin,
-    TidalLogin, YoutubeMusicLogin, reachable,
+    AppleMusicLogin, HostedServices, Hosting, JellyfinLogin, Key, Reachable, ServiceAccount,
+    SubsonicLogin, TidalLogin, YoutubeMusicLogin, reachable,
 };
 #[cfg(feature = "online")]
 use resonate_monochrome::Monochrome;
@@ -153,6 +155,7 @@ enum Built {
     HifiApi(Arc<HifiApi>),
     Monochrome(Arc<Monochrome>),
     YtMusic(Arc<YtMusic>),
+    AppleMusic(Arc<AppleMusic>),
 }
 
 #[cfg(feature = "online")]
@@ -165,6 +168,7 @@ impl Built {
             Self::HifiApi(service) => service,
             Self::Monochrome(service) => service,
             Self::YtMusic(service) => service,
+            Self::AppleMusic(service) => service,
         }
     }
 
@@ -175,6 +179,7 @@ impl Built {
             Self::HifiApi(service) => Some(service),
             Self::Monochrome(service) => Some(service),
             Self::YtMusic(service) => Some(service),
+            Self::AppleMusic(service) => Some(service),
             Self::Jellyfin(_) => None,
         }
     }
@@ -407,6 +412,7 @@ struct Typed<'a> {
     hifi_api: [&'a str; 2],
     monochrome: &'a str,
     youtube_music: Option<[&'a str; 2]>,
+    apple_music_session: &'a str,
     hosted_services: bool,
     backends: &'a Backends,
     suggestions: SuggestionAlgorithm,
@@ -452,10 +458,13 @@ impl Typed<'_> {
                     cookies: owned(cookies),
                     program: owned(program),
                 });
+        let apple_music = ServiceAccount::AppleMusic {
+            session: owned(self.apple_music_session),
+        };
 
         Accounts(
             reachable(
-                [subsonic, jellyfin, tidal, hifi_api, monochrome]
+                [subsonic, jellyfin, tidal, hifi_api, monochrome, apple_music]
                     .into_iter()
                     .chain(youtube_music),
                 HostedServices::allowed(self.hosted_services),
@@ -501,6 +510,7 @@ impl Accounts {
             youtube_music: config
                 .is_on(Switch::YoutubeMusic)
                 .then(|| [text(&config.youtube_music_cookies), text(&config.yt_dlp)]),
+            apple_music_session: text(&config.apple_music_session),
             hosted_services: config.is_on(Switch::HostedServices),
             backends: &config.backends,
             suggestions: config.suggestion_algorithm(),
@@ -538,6 +548,7 @@ impl Accounts {
                 online.youtube_music_cookies.as_str(),
                 online.yt_dlp.as_str(),
             ]),
+            apple_music_session: "",
             hosted_services: online.hosted_services,
             backends: &online.backends,
             suggestions: online.suggestion_algorithm,
@@ -578,6 +589,7 @@ struct Made {
     hifi: Kept<Hosting, HifiApi>,
     monochrome: Kept<Hosting, Monochrome>,
     ytmusic: Kept<YoutubeMusicLogin, YtMusic>,
+    apple_music: Kept<AppleMusicLogin, AppleMusic>,
     signed_out: OnceLock<Arc<YtMusic>>,
     media_servers: Arc<Dlna>,
     roled: parking_lot::Mutex<Vec<Roling>>,
@@ -616,6 +628,7 @@ impl Made {
             hifi: Kept::default(),
             monochrome: Kept::default(),
             ytmusic: Kept::default(),
+            apple_music: Kept::default(),
             signed_out: OnceLock::new(),
             media_servers: Arc::new(Dlna::on_the_network()),
             roled: parking_lot::Mutex::new(Vec::new()),
@@ -737,6 +750,16 @@ impl Made {
             }
 
             Reachable::YoutubeMusic(login) => Built::YtMusic(self.youtube_music(login)),
+
+            Reachable::AppleMusic(login) => {
+                Built::AppleMusic(self.apple_music.made_for(login, |login| {
+                    let store = resonate_apple_music::SessionStore::new(&login.session);
+                    AppleMusic::from_session(store.clone()).unwrap_or_else(|error| {
+                        tracing::warn!(%error, "the Apple Music session could not be read");
+                        AppleMusic::unready(store)
+                    })
+                }))
+            }
         }
     }
 }

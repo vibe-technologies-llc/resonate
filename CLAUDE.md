@@ -81,7 +81,7 @@ added or a standing rule of how work is done moves.
 
 ## Architecture
 
-Forty-eight crates. `resonate-core` is the only universal dependency, beside `resonate-words`, the
+Forty-nine crates. `resonate-core` is the only universal dependency, beside `resonate-words`, the
 leaf every crate that says words reaches; `resonate-codec`, `resonate-dsp` and `resonate-pipewire`
 never depend on each other; `resonate-engine` joins them.
 
@@ -120,6 +120,7 @@ resonate            bin: CLI, tracing, wiring
   ├── providers/jellyfin  resonate-jellyfin, Jellyfin and Emby played in place  [`online`]
   ├── providers/subsonic  resonate-subsonic  [`online`]
   ├── providers/tidal     resonate-tidal, the listener's subscription  [`online`]
+  ├── providers/apple-music resonate-apple-music, Apple Music sign-in, catalog and lossless FairPlay streaming  [`online`]
   ├── providers/ytmusic   resonate-ytmusic, songs kept and played in place from YouTube Music through yt-dlp, and its recommendations signed out (all the phones reach of it)  [`online`]
   ├── resonate-win32      the Win32 and COM calls no safe crate wraps, safe API  (Windows; also under wasapi, codec, mpris, discord)
   ├── resonate-linux      the Linux calls neither rustix nor nix wraps (a file's write lease, glibc's heap threshold), safe API  (Linux and Android; under codec and, on glibc, the binary)
@@ -374,7 +375,7 @@ stack's test harness:
   `queue` and `sleep` take `--zone <N|NAME>` for a zone of the window.
 - **Catalog:** `musicbrainz` (the local copy of MusicBrainz: `--build [--from FOLDER]`, `--remove`, `--search`), `served` (a service played in place browsed: Subsonic, Jellyfin or Emby, TIDAL, hifi-api, the Resonate server, Monochrome, YouTube Music; `subsonic` is its Subsonic case), `scan`, `roots`, `forget`, `enrich`, `tag`, `organise`, `dedupe`, `recompress` (a FLAC written again smaller, or under a lower ceiling with `--to`), `storage` (the largest files), `vault`, `studies`, `stats`,
   `favourites`, `suggest`, `playlists`, `playlist`, `import`, `offer` (the catalog offered on the local network as a UPnP media server until interrupted, with no window).
-- **Wants:** `wants`, `missing`, `new` (what the held artists have newly released: `--look`, `--want`, `--dismiss`), `poll`, `tidal` (device sign-in), `jellyfin` (Quick Connect sign-in, `--forget`), `lastfm` (scrobbling sign-in), `spotify` (sign in to an app of the listener's, follow or move the account), `ytmusic` (`keep URL`, `check`, `sign-in` in the `resonate-signin` window, `sign-out`).
+- **Wants:** `wants`, `missing`, `new` (what the held artists have newly released: `--look`, `--want`, `--dismiss`), `poll`, `tidal` (device sign-in), `apple-music` (Apple ID sign-in or cookie, `--forget`), `jellyfin` (Quick Connect sign-in, `--forget`), `lastfm` (scrobbling sign-in), `spotify` (sign in to an app of the listener's, follow or move the account), `ytmusic` (`keep URL`, `check`, `sign-in` in the `resonate-signin` window, `sign-out`).
 - **History:** `history` (`--export FILE` as ListenBrainz's JSON lines, `--import listenbrainz|lastfm [--user NAME]`).
 - **Together:** `shared` (playlists shared with other people: `--share`, `--join`, `--leave`, `--remove-person`, `--reset`, `--name`), `party` (`start FILES`, `join LINK`), `wrapped` (a year of listening).
 - **Updates:** `update` (asks now whether a newer release is out; the window asks once a day while `check-for-updates` is on).

@@ -174,6 +174,7 @@ pub struct Config {
     pub torbox_key: Option<String>,
     pub monochrome: Option<String>,
     pub youtube_music_cookies: Option<String>,
+    pub apple_music_session: Option<String>,
     pub yt_dlp: Option<String>,
     pub discord: Option<bool>,
     pub discord_app: Option<AppId>,
@@ -332,6 +333,7 @@ impl fmt::Debug for Config {
             torbox_key,
             monochrome,
             youtube_music_cookies,
+            apple_music_session,
             yt_dlp,
             discord,
             discord_app,
@@ -484,6 +486,7 @@ impl fmt::Debug for Config {
                 "youtube_music_cookies",
                 &withheld(youtube_music_cookies.as_ref()),
             )
+            .field("apple_music_session", apple_music_session)
             .field("yt_dlp", yt_dlp)
             .field("discord", discord)
             .field("discord_app", discord_app)

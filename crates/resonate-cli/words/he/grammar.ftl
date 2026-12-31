@@ -260,3 +260,10 @@ sub-studies-suspects = רק הרצועות שהספקטרום שלהן הופך 
 sub-studies-misnamed = רק הרצועות שהשמע שלהן זוהה כשיר אחר
 sub-studies-take = מתן שם לרצועה לפי הזיהוי של השמע שלה: השם, האמן וההקלטה, במקום מה שהקובץ שלה אומר. קובץ, או URI מסוג file:// שה-#frames=START-END שלו מציין קטע אחד ממנו
 sleep-spec-means = כמה זמן עוד לנגן: מספר דקות לבדו, משך כמו 30m, 1h30m או 1:30:00, track לעצירה בסוף מה שמתנגן, queue לעצירה בסוף התור, או off להסרת הטיימר
+
+sub-apple-music = התחברות ל-Apple Music עם מזהה Apple: שמירת הפעלת האודיו ללא אובדן והצבעת apple-music-session אליה. יש להשתמש ב---cookie או --cookie-file לערך media-user-token; RESONATE_APPLE_MUSIC_PASSWORD מספק את הסיסמה
+apple-music-args-cookie = התחברות בצד האינטרנט עם ערך עוגיית media-user-token; הפעלה ללא אובדן דורשת את התחברות מזהה Apple
+apple-music-args-cookie-file = קריאת media-user-token מקובץ cookies.txt של Netscape
+apple-music-args-email = כתובת הדוא״ל של מזהה Apple להתחברות בסיסמה
+apple-music-args-code = קוד אימות דו-שלבי בן שש ספרות כשאפל מבקשת אחד
+apple-music-args-forget = הסרת הפעלת Apple Music השמורה וניקוי apple-music-session

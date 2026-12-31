@@ -549,6 +549,10 @@ impl Config {
                 config.youtube_music_cookies = given(at.string(value)?);
             }
 
+            Valued::AppleMusicSession => {
+                config.apple_music_session = given(at.string(value)?);
+            }
+
             Valued::YtDlp => config.yt_dlp = given(at.string(value)?),
             Valued::FlacAbove96kFor => config.flac_above_96k_for = node_names(at, value)?,
             Valued::Backends => config.backends = backends(at, value)?,

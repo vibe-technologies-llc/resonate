@@ -1,0 +1,40 @@
+[package]
+name = "resonate-apple-music"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+autotests = false
+
+[lib]
+doctest = false
+
+[dependencies]
+aes.workspace = true
+base64.workspace = true
+hmac.workspace = true
+num-bigint.workspace = true
+num-traits.workspace = true
+parking_lot.workspace = true
+plist.workspace = true
+rand.workspace = true
+regex.workspace = true
+resonate-core.workspace = true
+resonate-providers.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha1.workspace = true
+sha2.workspace = true
+tempfile.workspace = true
+thiserror.workspace = true
+tracing.workspace = true
+ureq.workspace = true
+url.workspace = true
+uuid.workspace = true
+zeroize.workspace = true
+
+[[test]]
+name = "suite"
+path = "tests/suite.rs"
+
+[lints]
+workspace = true

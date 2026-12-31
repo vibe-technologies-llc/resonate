@@ -221,6 +221,7 @@ keys! {
     YoutubeMusicCookies = "youtube-music-cookies";
     YtDlp = "yt-dlp";
     YoutubeMusicKeepOrder = "youtube-music-keep-order", on;
+    AppleMusicSession = "apple-music-session";
     AcoustidKey = "acoustid-key";
     AuddToken = "audd-token";
     ListenbrainzToken = "listenbrainz-token";

@@ -1347,6 +1347,45 @@ pub struct SpotifyArgs {
 }
 
 #[derive(Debug, Args)]
+pub struct AppleMusicArgs {
+    #[arg(
+        long,
+        value_name = "COOKIE",
+        conflicts_with = "cookie_file",
+        help = words::grammar::apple_music_args_cookie()
+    )]
+    pub cookie: Option<String>,
+
+    #[arg(
+        long,
+        value_name = "FILE",
+        conflicts_with = "cookie",
+        help = words::grammar::apple_music_args_cookie_file()
+    )]
+    pub cookie_file: Option<PathBuf>,
+
+    #[arg(
+        long,
+        value_name = "EMAIL",
+        help = words::grammar::apple_music_args_email()
+    )]
+    pub email: Option<String>,
+
+    #[arg(
+        long,
+        value_name = "CODE",
+        help = words::grammar::apple_music_args_code()
+    )]
+    pub code: Option<String>,
+
+    #[arg(
+        long,
+        help = words::grammar::apple_music_args_forget()
+    )]
+    pub forget: bool,
+}
+
+#[derive(Debug, Args)]
 pub struct ServedArgs {
     #[arg(
         long,
@@ -1534,6 +1573,11 @@ pub enum Sub {
         about = words::grammar::sub_tidal()
     )]
     Tidal,
+
+    #[command(
+        about = words::grammar::sub_apple_music()
+    )]
+    AppleMusic(AppleMusicArgs),
 
     #[command(
         about = words::grammar::sub_jellyfin()

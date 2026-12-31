@@ -260,3 +260,10 @@ sub-studies-suspects = Seules les pistes dont le spectre les rend suspectes
 sub-studies-misnamed = Seulement les pistes dont l’audio a été reconnu comme un autre morceau
 sub-studies-take = Nommer une piste d’après ce que son audio a été reconnu comme étant : le titre, l’artiste et l’enregistrement, à la place de ce qu’indique son fichier. Un fichier, ou une URI file:// dont #frames=START-END désigne un extrait
 sleep-spec-means = Combien de temps encore lire : un nombre de minutes, une durée comme 30m, 1h30m ou 1:30:00, track pour s’arrêter à la fin du morceau en cours, queue pour s’arrêter à la fin de la file d’attente, ou off pour retirer la minuterie
+
+sub-apple-music = Se connecter à Apple Music avec un identifiant Apple : conserve la session sans perte et indique apple-music-session. Utilisez --cookie ou --cookie-file pour un media-user-token ; RESONATE_APPLE_MUSIC_PASSWORD fournit le mot de passe
+apple-music-args-cookie = Se connecter côté web avec une valeur de cookie media-user-token ; la lecture sans perte demande la connexion par identifiant Apple
+apple-music-args-cookie-file = Lire le media-user-token depuis un fichier cookies.txt Netscape
+apple-music-args-email = Adresse e-mail de l’identifiant Apple pour la connexion par mot de passe
+apple-music-args-code = Code de vérification à deux facteurs à six chiffres quand Apple le demande
+apple-music-args-forget = Supprimer la session Apple Music enregistrée et effacer apple-music-session

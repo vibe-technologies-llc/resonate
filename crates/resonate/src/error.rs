@@ -596,6 +596,34 @@ pub enum Error {
     SignInCancelled,
 
     #[cfg(feature = "online")]
+    #[error("Apple Music could not complete the request: {0}")]
+    AppleMusic(#[source] Box<resonate_apple_music::Error>),
+
+    #[cfg(feature = "online")]
+    #[error("RESONATE_APPLE_MUSIC_PASSWORD must hold the Apple ID password for this sign-in")]
+    NoAppleMusicPassword,
+
+    #[cfg(feature = "online")]
+    #[error("Apple asked for a two-factor code; pass it with --code")]
+    AppleMusicCodeNeeded,
+
+    #[cfg(feature = "online")]
+    #[error("Apple asked for a device setup step before the sign-in can finish")]
+    AppleMusicNeedsSetup,
+
+    #[cfg(feature = "online")]
+    #[error("apple-music-session is not set, and no Apple Music session has been saved")]
+    NoAppleMusicSession,
+
+    #[cfg(feature = "online")]
+    #[error("cannot read or write {path}", path = path.display())]
+    AppleMusicFile {
+        path: PathBuf,
+        #[source]
+        source: io::Error,
+    },
+
+    #[cfg(feature = "online")]
     #[error("jellyfin is not set in the settings, and Quick Connect needs the server it names")]
     NoJellyfinServer,
 
@@ -790,6 +818,13 @@ pub enum Error {
 }
 
 pub type Result<T> = result::Result<T, Error>;
+
+#[cfg(feature = "online")]
+impl From<resonate_apple_music::Error> for Error {
+    fn from(error: resonate_apple_music::Error) -> Self {
+        Self::AppleMusic(Box::new(error))
+    }
+}
 
 #[cfg(feature = "sync")]
 fn listed(devices: &[resonate_sync::DeviceId]) -> String {

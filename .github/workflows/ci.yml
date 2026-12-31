@@ -228,6 +228,7 @@ jobs:
           refuse resonate-tidal gpui
           refuse resonate-monochrome gpui
           refuse resonate-ytmusic gpui
+          refuse resonate-apple-music gpui
           refuse resonate-dlna gpui
           only resonate-words
           only resonate-words-build
@@ -240,6 +241,7 @@ jobs:
           only resonate-tidal resonate-core resonate-providers resonate-fetch resonate-words
           only resonate-monochrome resonate-core resonate-providers resonate-fetch resonate-words
           only resonate-ytmusic resonate-core resonate-providers resonate-fetch resonate-words
+          only resonate-apple-music resonate-core resonate-providers resonate-words
           only resonate-dlna resonate-core resonate-providers resonate-upnp resonate-audio resonate-words
           held=$(held_by -p resonate-dlna -e normal)
           check "resonate-dlna" "$held" ureq rustls serde serde_json resonate-fetch

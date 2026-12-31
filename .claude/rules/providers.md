@@ -1089,6 +1089,39 @@ fetched whole and lands as a track row.
   follows a playback answer, `played::found` (link first, then `Finds::tracks_for`) written once over
   the `Finds` trait.
 
+## An Apple Music account
+
+`resonate-apple-music` ports the Apple Music account backend: Apple ID sign-in through SRP-6a and
+two-factor codes, native ADI/SAP device provisioning, the Store session, `media-user-token` cookie
+sign-in, the catalog and account API, and lossless HLS playback through FairPlay Streaming
+(`am-fps`'s SPC v2 builder, CKC unwrap and `cbcs` sample decryption, with fragmented MP4 retyping
+and streaming). Source and scheme `apple-music`, `online` feature, its session kept in the JSON file
+`apple-music-session` names (owner-only, 0600), device states and the FairPlay certificate beside it.
+`resonate apple-music` signs in with an Apple ID (`--email` and `RESONATE_APPLE_MUSIC_PASSWORD`, with
+`--code` for a two-factor code) or with a `media-user-token` cookie (`--cookie` or `--cookie-file`),
+writes the session and stores its path in `apple-music-session`; `--forget` removes it and clears the
+setting. Password sign-in must finish device provisioning and the Store exchange, since FairPlay keys
+need the Store session; a cookie-only session has no Store session, so FairPlay key requests are refused and
+lossless playback needs the password sign-in.
+
+- **What it offers**: catalog search (songs, albums, artists, playlists; playlists are `Mix`es),
+  artist albums, album songs, library songs and playlists, favourites, favourite toggling, artwork,
+  lyrics, and both roles: `PlaysInPlace` streams a song from its HLS master (`enhancedHls`), choosing
+  the best rendition the listing declares — Hi-Res Lossless up to 24-bit/192 kHz, then Lossless, then
+  AAC, with Dolby variants demoted after the decodable ones — and `Provider` matches a want by its
+  Apple Music link, ISRC or words through `Choosing` and offers the whole lossless stream.
+- **What lands and streams** is a clear fragmented MP4 (`m4a`) with the encrypted `enca` init retyped
+  to the real `alac`/`mp4a` codec, every `trun` sample decrypted from its `senc` IV/subsample map and
+  the encryption boxes removed, with `tfhd` retargeted to entry 1 and `trun` offsets shifted. The
+  reader feeds the init then each decrypted segment in order; the decoder spools the non-seekable
+  stream when a seek is wanted. The transport is `ureq` through the crate's small shim so the auth
+  flow's cookie jar, Apple root certificates and headers stay verified and bounded.
+- **Layering**: reaches `resonate-core`, `resonate-providers` and external crates alone (no
+  `resonate-fetch`, UI, engine, library or tokio); registered after the inbox and TIDAL where
+  `apple-music-session` is set and `online` is on, played in place with scheme `apple-music`, and
+  its provider is asked for wants like TIDAL's. It holds no UI; the window's live settings do not
+  register it.
+
 ## A hifi-api server
 
 `HifiApi`, same crate, is the second way to a TIDAL subscription. With `online` on,

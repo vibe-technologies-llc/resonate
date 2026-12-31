@@ -257,8 +257,8 @@ pub use crate::{
         Search, Shape, Term, Word, codec_named,
     },
     services::{
-        HostedServices, Hosting, JellyfinLogin, JellyfinSession, Key, Reachable, ServiceAccount,
-        SubsonicLogin, TidalLogin, YoutubeMusicLogin, planned, reachable,
+        AppleMusicLogin, HostedServices, Hosting, JellyfinLogin, JellyfinSession, Key, Reachable,
+        ServiceAccount, SubsonicLogin, TidalLogin, YoutubeMusicLogin, planned, reachable,
     },
     share::Shared,
     sheet::{
