@@ -598,7 +598,7 @@ impl Answer {
 
         tracing::warn!(stage, code, message = ?self.message(), "GrandSlam refused");
         Some(match code {
-            -20101 | -22406 => AuthError::BadCredentials,
+            -20101 | -20970 | -22406 => AuthError::BadCredentials,
             NOT_NOW => AuthError::BusyAuth(code),
             LOCKED => AuthError::AccountLocked(format!(
                 "{} (ec={code})",
@@ -738,11 +738,23 @@ pub fn sign_in(
     state: &crate::auth::adi::State,
     now: u64,
 ) -> Result<Complete, AuthError> {
+    asked_until_answered(
+        state.secondary.len() == 208,
+        |seconds| std::thread::sleep(std::time::Duration::from_secs(seconds)),
+        |newer| exchange(http, email, password, state, now, newer),
+    )
+}
+
+fn asked_until_answered<T>(
+    has_a_newer_identity: bool,
+    pause: impl Fn(u64),
+    mut ask: impl FnMut(bool) -> Result<T, AuthError>,
+) -> Result<T, AuthError> {
     let mut pauses = NOT_NOW_PAUSES.iter();
     let mut newer = false;
     loop {
-        match exchange(http, email, password, state, now, newer) {
-            Err(AuthError::OldClient(_)) if !newer && state.secondary.len() == 208 => {
+        match ask(newer) {
+            Err(AuthError::OldClient(_)) if !newer && has_a_newer_identity => {
                 tracing::warn!("GrandSlam wants a newer client; asking again as one");
                 newer = true;
             }
@@ -753,13 +765,17 @@ pub fn sign_in(
                 )));
             }
 
-            Err(AuthError::BusyAuth(code)) => {
-                let Some(&pause) = pauses.next() else {
-                    return Err(AuthError::BusyAuth(code));
+            Err(error @ (AuthError::BusyAuth(_) | AuthError::Unavailable(_))) => {
+                let Some(&seconds) = pauses.next() else {
+                    return Err(error);
                 };
 
-                tracing::warn!(pause, "GrandSlam cannot sign in right now; asking again");
-                std::thread::sleep(std::time::Duration::from_secs(pause));
+                if matches!(error, AuthError::Unavailable(_)) && has_a_newer_identity {
+                    newer = !newer;
+                }
+
+                tracing::warn!(%error, seconds, newer, "GrandSlam cannot sign in right now; starting over");
+                pause(seconds);
             }
 
             outcome => return outcome,
@@ -862,17 +878,13 @@ fn exchange(
     }
 
     let init_text = init_body(email, &public, &cpd);
-    let (status, body) = send_with_retry(
-        http,
-        URL,
-        |client| {
-            client
-                .post(URL)
-                .headers(first.clone())
-                .body(init_text.clone())
-        },
-        "init",
-    )?;
+    let response = http
+        .post(URL)
+        .headers(first.clone())
+        .body(init_text)
+        .send()?;
+    let status = response.status().as_u16();
+    let body = response.text()?;
 
     if status != 200 {
         return Err(frontend_refusal(status, "init", &body));
@@ -907,17 +919,9 @@ fn exchange(
     }
 
     let complete_text = complete_body(email, &proof.client_proof_bytes(), &challenge, &cpd);
-    let (status, body) = send_with_retry(
-        http,
-        URL,
-        |client| {
-            client
-                .post(URL)
-                .headers(second.clone())
-                .body(complete_text.clone())
-        },
-        "complete",
-    )?;
+    let response = http.post(URL).headers(second).body(complete_text).send()?;
+    let status = response.status().as_u16();
+    let body = response.text()?;
 
     let answer = Answer::with_response(&body, &Default::default(), status);
 
@@ -970,6 +974,45 @@ mod tests {
     }
 
     #[test]
+    fn an_exchange_that_finds_the_server_down_starts_over_as_the_other_client() {
+        let mut asked = Vec::new();
+
+        let answer = asked_until_answered(
+            true,
+            |_| {},
+            |newer| {
+                asked.push(newer);
+
+                if newer {
+                    Ok("signed in")
+                } else {
+                    Err(AuthError::Unavailable(503))
+                }
+            },
+        );
+
+        assert_eq!(answer.expect("answered"), "signed in");
+        assert_eq!(asked, [false, true]);
+    }
+
+    #[test]
+    fn a_server_down_for_every_exchange_is_reported_in_the_end() {
+        let mut asked = Vec::new();
+
+        let answer: Result<(), _> = asked_until_answered(
+            false,
+            |_| {},
+            |newer| {
+                asked.push(newer);
+                Err(AuthError::Unavailable(503))
+            },
+        );
+
+        assert!(matches!(answer, Err(AuthError::Unavailable(503))));
+        assert_eq!(asked, [false; 3]);
+    }
+
+    #[test]
     fn a_refusal_says_why() {
         let answer = |code: i64| {
             Answer::text(&format!(
@@ -981,6 +1024,10 @@ mod tests {
         assert!(answer(0).refusal("complete").is_none());
         assert!(matches!(
             answer(-22406).refusal("complete"),
+            Some(AuthError::BadCredentials)
+        ));
+        assert!(matches!(
+            answer(-20970).refusal("complete"),
             Some(AuthError::BadCredentials)
         ));
         assert!(matches!(

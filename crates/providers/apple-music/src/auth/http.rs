@@ -66,6 +66,7 @@ pub fn client_with_jar() -> Result<(Client, std::sync::Arc<crate::shim::cookie::
     let client = builder()
         .user_agent(USER_AGENT_VALUE)
         .cookie_provider(jar.clone())
+        .pool_max_idle_per_host(0)
         .build()
         .map_err(|error| AuthError::Transport(error.to_string()))?;
     Ok((client, jar))

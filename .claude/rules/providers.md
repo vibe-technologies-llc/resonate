@@ -1116,6 +1116,11 @@ lossless playback needs the password sign-in.
   reader feeds the init then each decrypted segment in order; the decoder spools the non-seekable
   stream when a seek is wanted. The transport is `ureq` through the crate's small shim so the auth
   flow's cookie jar, Apple root certificates and headers stay verified and bounded.
+- **A sign-in asks GrandSlam over a connection of its own each time** (`pool_max_idle_per_host(0)`),
+  since its servers answer 5xx on a reused one, and a 5xx to either half of the password exchange
+  starts the exchange over with a new challenge, as the other Windows client identity
+  (`asked_until_answered`), never by sending the same proof again. The second-factor pages keep the
+  iCloud identity: they answer the iTunes one 403.
 - **Layering**: reaches `resonate-core`, `resonate-providers` and external crates alone (no
   `resonate-fetch`, UI, engine, library or tokio); registered after the inbox and TIDAL where
   `apple-music-session` is set and `online` is on, played in place with scheme `apple-music`, and

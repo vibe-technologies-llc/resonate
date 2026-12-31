@@ -173,6 +173,7 @@ pub struct ClientBuilder {
     timeout: Option<Duration>,
     roots: Vec<Vec<u8>>,
     no_proxy: bool,
+    idle_per_host: Option<usize>,
 }
 
 impl ClientBuilder {
@@ -183,6 +184,7 @@ impl ClientBuilder {
             timeout: Some(Duration::from_secs(30)),
             roots: Vec::new(),
             no_proxy: false,
+            idle_per_host: None,
         }
     }
 
@@ -206,7 +208,8 @@ impl ClientBuilder {
         self
     }
 
-    pub fn pool_max_idle_per_host(self, _count: usize) -> Self {
+    pub fn pool_max_idle_per_host(mut self, count: usize) -> Self {
+        self.idle_per_host = Some(count);
         self
     }
 
@@ -232,6 +235,10 @@ impl ClientBuilder {
 
         if self.no_proxy {
             builder = builder.proxy(None);
+        }
+
+        if let Some(count) = self.idle_per_host {
+            builder = builder.max_idle_connections_per_host(count);
         }
         Ok(Client {
             agent: builder.build().new_agent(),
@@ -589,6 +596,47 @@ mod tests {
         assert!(!error.contains("CryptoProvider"), "{error}");
 
         serving.join().expect("served").expect("a connection");
+    }
+
+    fn connections_two_requests_open(client: &Client) -> usize {
+        use std::io::{Read as _, Write as _};
+
+        let server = TcpListener::bind("127.0.0.1:0").expect("a port");
+        let url = format!("http://{}/", server.local_addr().expect("an address"));
+        let opened = Arc::new(Mutex::new(0));
+        let counted = Arc::clone(&opened);
+
+        std::thread::spawn(move || {
+            for mut stream in server.incoming().flatten() {
+                *counted.lock() += 1;
+                std::thread::spawn(move || {
+                    let mut request = [0u8; 4096];
+
+                    while stream.read(&mut request).is_ok_and(|read| read > 0) {
+                        let _ = stream.write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nok");
+                    }
+                });
+            }
+        });
+
+        for _ in 0..2 {
+            client.get(url.as_str()).send().map(drop).expect("answered");
+        }
+
+        *opened.lock()
+    }
+
+    #[test]
+    fn a_client_told_to_keep_no_connection_opens_one_a_request() {
+        let keeping = Client::builder().no_proxy().build().expect("a client");
+        let fresh = Client::builder()
+            .no_proxy()
+            .pool_max_idle_per_host(0)
+            .build()
+            .expect("a client");
+
+        assert_eq!(connections_two_requests_open(&keeping), 1);
+        assert_eq!(connections_two_requests_open(&fresh), 2);
     }
 
     #[test]
