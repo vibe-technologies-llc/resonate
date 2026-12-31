@@ -3,6 +3,7 @@ use crate::{ResonateApp, icons::Icon, views::settings::Group, words};
 #[derive(Clone, Copy, Debug, Hash, PartialEq, Eq)]
 pub(crate) enum Account {
     Tidal,
+    AppleMusic,
     MediaServer,
     YoutubeMusic,
     Spotify,
@@ -15,8 +16,9 @@ fn given(text: &str) -> bool {
 }
 
 impl Account {
-    pub(crate) const ALL: [Self; 6] = [
+    pub(crate) const ALL: [Self; 7] = [
         Self::Tidal,
+        Self::AppleMusic,
         Self::MediaServer,
         Self::YoutubeMusic,
         Self::Spotify,
@@ -39,6 +41,7 @@ impl Account {
         let reachable = app.online.enabled || !self.needs_the_network();
         let built = match self {
             Self::Tidal => app.signs_in.is_some(),
+            Self::AppleMusic => app.signs_in_to_apple_music.is_some(),
             Self::MediaServer => app.signs_in_to_jellyfin.is_some(),
             Self::YoutubeMusic => app.signs_in_to_youtube_music.is_some(),
             Self::Spotify => app.spotify.is_some(),
@@ -54,6 +57,7 @@ impl Account {
 
         match self {
             Self::Tidal => given(&online.tidal_refresh_token),
+            Self::AppleMusic => given(&online.apple_music_session),
 
             Self::MediaServer => {
                 given(&online.jellyfin_token)
@@ -70,6 +74,7 @@ impl Account {
     pub(crate) const fn groups(self) -> &'static [Group] {
         match self {
             Self::Tidal => &[Group::Tidal],
+            Self::AppleMusic => &[Group::AppleMusic],
             Self::MediaServer => &[Group::Jellyfin, Group::Subsonic],
             Self::YoutubeMusic => &[Group::YoutubeMusic],
             Self::Spotify => &[Group::Spotify],
@@ -81,6 +86,7 @@ impl Account {
     pub(crate) fn name(self) -> &'static str {
         match self {
             Self::Tidal => words::welcome::account_tidal(),
+            Self::AppleMusic => words::welcome::account_apple_music(),
             Self::MediaServer => words::welcome::account_media_server(),
             Self::YoutubeMusic => words::welcome::account_youtube_music(),
             Self::Spotify => words::welcome::account_spotify(),
@@ -92,6 +98,7 @@ impl Account {
     pub(crate) fn about(self) -> &'static str {
         match self {
             Self::Tidal => words::welcome::account_tidal_about(),
+            Self::AppleMusic => words::welcome::account_apple_music_about(),
             Self::MediaServer => words::welcome::account_media_server_about(),
             Self::YoutubeMusic => words::welcome::account_youtube_music_about(),
             Self::Spotify => words::welcome::account_spotify_about(),
@@ -104,6 +111,7 @@ impl Account {
         match self {
             Self::Devices => words::welcome::syncing_on(),
             Self::Tidal
+            | Self::AppleMusic
             | Self::MediaServer
             | Self::YoutubeMusic
             | Self::Spotify
@@ -114,6 +122,7 @@ impl Account {
     pub(crate) const fn icon(self) -> Icon {
         match self {
             Self::Tidal => Icon::Globe,
+            Self::AppleMusic => Icon::Tracks,
             Self::MediaServer => Icon::Server,
             Self::YoutubeMusic => Icon::Play,
             Self::Spotify => Icon::Playlists,
@@ -125,6 +134,7 @@ impl Account {
     pub(crate) const fn key(self) -> &'static str {
         match self {
             Self::Tidal => "tidal",
+            Self::AppleMusic => "apple-music",
             Self::MediaServer => "media-server",
             Self::YoutubeMusic => "youtube-music",
             Self::Spotify => "spotify",

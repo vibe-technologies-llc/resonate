@@ -286,6 +286,7 @@ impl RootView {
             .iter()
             .chain(&fields.jellyfin)
             .chain(&fields.tidal)
+            .chain(&fields.apple_music)
             .chain(&fields.lastfm)
             .chain(&fields.youtube_music)
             .chain([&fields.spotify_client, &fields.torbox])

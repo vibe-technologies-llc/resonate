@@ -286,6 +286,7 @@ pub enum Setting {
     TidalClientId(String),
     TidalClientSecret(String),
     TidalRefreshToken(String),
+    AppleMusicSession(String),
     SpotifyClientId(String),
     SpotifyRefreshToken(String),
     HifiApi(String),
@@ -439,6 +440,7 @@ impl Setting {
             Self::TidalClientId(_) => ConfigKey::TidalClientId,
             Self::TidalClientSecret(_) => ConfigKey::TidalClientSecret,
             Self::TidalRefreshToken(_) => ConfigKey::TidalRefreshToken,
+            Self::AppleMusicSession(_) => ConfigKey::AppleMusicSession,
             Self::SpotifyClientId(_) => ConfigKey::SpotifyClientId,
             Self::SpotifyRefreshToken(_) => ConfigKey::SpotifyRefreshToken,
             Self::HifiApi(_) => ConfigKey::HifiApi,
@@ -501,6 +503,7 @@ pub struct Online {
     pub tidal_client_id: String,
     pub tidal_client_secret: String,
     pub tidal_refresh_token: String,
+    pub apple_music_session: String,
     pub spotify_client_id: String,
     pub spotify_refresh_token: String,
     pub hifi_api: String,
@@ -610,6 +613,7 @@ impl fmt::Debug for Online {
             tidal_client_id,
             tidal_client_secret,
             tidal_refresh_token,
+            apple_music_session,
             spotify_client_id,
             spotify_refresh_token,
             hifi_api,
@@ -659,6 +663,7 @@ impl fmt::Debug for Online {
             .field("tidal_client_id", tidal_client_id)
             .field("tidal_client_secret", &withheld(tidal_client_secret))
             .field("tidal_refresh_token", &withheld(tidal_refresh_token))
+            .field("apple_music_session", apple_music_session)
             .field("spotify_client_id", spotify_client_id)
             .field("spotify_refresh_token", &withheld(spotify_refresh_token))
             .field("hifi_api", hifi_api)
@@ -755,6 +760,49 @@ pub trait SignsInToJellyfin: Send + Sync {
     fn approved(&self, code: &str, stopped: &AtomicBool) -> JellyfinSignIn;
 
     fn logged_out(&self, address: &str, session: &JellyfinSession);
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum AppleMusicCode {
+    ToTrustedDevices,
+    Texted(Option<String>),
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum AppleMusicRefusal {
+    WrongPassword,
+    WrongCode,
+    Locked,
+    Busy,
+    Unreached,
+    NotKept,
+    Failed,
+}
+
+impl AppleMusicRefusal {
+    #[must_use]
+    pub const fn leaves_the_code_standing(self) -> bool {
+        matches!(self, Self::WrongCode | Self::Busy | Self::Unreached)
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum AppleMusicAnswer {
+    SignedIn { session: String },
+    CodeSent(AppleMusicCode),
+    Refused(AppleMusicRefusal),
+}
+
+pub trait SignsInToAppleMusic: Send + Sync {
+    fn begun(&self, apple_id: &str, password: &str) -> AppleMusicAnswer;
+
+    fn texted(&self) -> AppleMusicAnswer;
+
+    fn verified(&self, code: &str) -> AppleMusicAnswer;
+
+    fn gave_up(&self);
+
+    fn signed_out(&self, session: &str) -> bool;
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]

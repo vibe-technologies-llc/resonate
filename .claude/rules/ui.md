@@ -683,6 +683,24 @@ so `editing` sees it.
   go (`let_go_of_the_jellyfin_session`;
   `a_jellyfin_code_approved_elsewhere_signs_in_and_empties_the_password`,
   `a_password_typed_after_a_quick_connect_lets_the_kept_session_go`).
+- **Apple Music is signed in to with an Apple ID from its group** (`Group::AppleMusic`,
+  `views/settings/apple_music.rs`): the `SignsInToAppleMusic` seam (`Lookups::signs_in_to_apple_music`,
+  the binary's `apple_music::FromTheWindow`; `AppleMusicAnswer`, `AppleMusicCode`,
+  `AppleMusicRefusal`), each call on the background executor, stepped by `Step`. *Sign in to Apple
+  Music* (`apple-music-sign-in`, or enter in the password) stands under the Apple ID and a masked
+  password that is never trimmed, held in no setting and emptied as Apple takes it. A code asked for
+  swaps the fields for where it went (the trusted devices, or the number texted), the code field and
+  *Check the code* (`apple-music-verify`), *Text me a code* (`apple-music-text-a-code`) and *Cancel*
+  (`apple-music-cancel`, which drops the waiting sign-in through `gave_up`). A refusal that
+  `leaves_the_code_standing` (a wrong code, Apple busy or unreached) keeps the code step, any other
+  goes back to the password; the binary keeps its waiting sign-in by the same answer. Signed in, the
+  session's path lands in the global and `apple-music-session` and the sources move, so the service
+  plays without a restart; *Sign out* (`apple-music-sign-out`, and the group put back) clears the
+  setting and removes the file. Greyed without `online` or with Online off
+  (`an_apple_id_signs_in_through_its_code_and_the_password_is_let_go`,
+  `a_wrong_apple_code_can_be_typed_again_and_cancel_goes_back`,
+  `an_apple_password_refused_keeps_no_session_and_stays_on_the_sign_in`,
+  `signing_out_of_apple_music_lets_the_session_go`).
 - **A Spotify account is signed in to, followed and let go from its group, and offered only with a
   client ID.** `views/settings/spotify.rs` holds one `Field` (`spotify-client-id`, an app the listener
   registered). `SignsInToSpotify` is the seam, `Lookups::spotify` the binary's
@@ -2718,7 +2736,8 @@ redraws on a timer while shown, reading in-memory state only (the party pane's, 
     reads it, then `Group::Folders`. So a choice there is the pane's: written through the same
     `Setting`, worn at once, nothing copied.
   - **Accounts offers only what this build and these settings can sign in to**
-    (`Account::offered_in`): TIDAL where `signs_in` is held, a media server (Jellyfin and Subsonic)
+    (`Account::offered_in`): TIDAL where `signs_in` is held, Apple Music where
+    `signs_in_to_apple_music` is, a media server (Jellyfin and Subsonic)
     where `signs_in_to_jellyfin` is, YouTube Music where `signs_in_to_youtube_music` is, Spotify
     where `spotify` is, scrobbling where `scrobblers` are, each also asking Online on; your devices
     where `syncing` is. A card says whether it is set up (`is_linked_in`, read from the settings

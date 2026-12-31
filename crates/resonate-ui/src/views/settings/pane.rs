@@ -11,9 +11,9 @@ use crate::{
         pulse::{Beat, Pulse},
         remote::RemoteSong,
         settings::{
-            Armed, Capturing, Category, CheckingYoutubeMusic, Fitting, LastfmSigning,
-            ListeningTest, Page, QuickConnecting, Setup, SigningIn, SigningInToYoutubeMusic,
-            SpotifyState, Tending, sync::DRIVEN_ROWS_AT_FIRST,
+            AppleMusicSigning, Armed, Capturing, Category, CheckingYoutubeMusic, Fitting,
+            LastfmSigning, ListeningTest, Page, QuickConnecting, Setup, SigningIn,
+            SigningInToYoutubeMusic, SpotifyState, Tending, sync::DRIVEN_ROWS_AT_FIRST,
         },
         slider::Rail,
     },
@@ -38,6 +38,7 @@ pub(crate) struct Accounts {
     pub(crate) youtube_music_sign_in: SigningInToYoutubeMusic,
     pub(crate) jellyfin_quick: QuickConnecting,
     pub(crate) signing_in: SigningIn,
+    pub(crate) apple_music: AppleMusicSigning,
     pub(crate) lastfm: LastfmSigning,
     pub(crate) _token_checked: Task<()>,
 }
@@ -122,6 +123,7 @@ impl SettingsPane {
                 youtube_music_sign_in: SigningInToYoutubeMusic::default(),
                 jellyfin_quick: QuickConnecting::default(),
                 signing_in: SigningIn::default(),
+                apple_music: AppleMusicSigning::default(),
                 lastfm: LastfmSigning::default(),
                 _token_checked: Task::ready(()),
             },

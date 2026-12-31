@@ -4,7 +4,10 @@ use crate::{
     ResonateApp,
     views::{
         field::{Blurred, Field, Submitted},
-        settings::{Account, LastfmAccount, Service, TidalAccount, YoutubeMusicField, spotify},
+        settings::{
+            Account, AppleMusicField, LastfmAccount, Service, TidalAccount, YoutubeMusicField,
+            spotify,
+        },
     },
     words,
 };
@@ -17,6 +20,7 @@ pub(crate) enum Entered {
     ListenbrainzToken,
     Account(Service, Account),
     Tidal(TidalAccount),
+    AppleMusic(AppleMusicField),
     Lastfm(LastfmAccount),
     SpotifyClient,
     YoutubeMusic(YoutubeMusicField),
@@ -57,6 +61,7 @@ pub(crate) struct SettingsFields {
     pub(crate) jellyfin: [Entity<Field>; 3],
     pub(crate) torbox: Entity<Field>,
     pub(crate) tidal: [Entity<Field>; 6],
+    pub(crate) apple_music: [Entity<Field>; 3],
     pub(crate) lastfm: [Entity<Field>; 2],
     pub(crate) spotify_client: Entity<Field>,
     pub(crate) youtube_music: [Entity<Field>; 2],
@@ -166,6 +171,7 @@ impl SettingsFields {
                 cx,
             ),
             tidal: TidalAccount::fields(&online, window, cx),
+            apple_music: AppleMusicField::fields(window, cx),
             lastfm: LastfmAccount::fields(&online, window, cx),
             spotify_client: spotify::field(&online, window, cx),
             youtube_music: YoutubeMusicField::fields(&online, window, cx),
@@ -301,6 +307,7 @@ impl SettingsFields {
         .chain(&self.subsonic)
         .chain(&self.jellyfin)
         .chain(&self.tidal)
+        .chain(&self.apple_music)
         .chain(&self.lastfm)
         .chain(&self.youtube_music)
     }

@@ -1119,8 +1119,10 @@ lossless playback needs the password sign-in.
 - **Layering**: reaches `resonate-core`, `resonate-providers` and external crates alone (no
   `resonate-fetch`, UI, engine, library or tokio); registered after the inbox and TIDAL where
   `apple-music-session` is set and `online` is on, played in place with scheme `apple-music`, and
-  its provider is asked for wants like TIDAL's. It holds no UI; the window's live settings do not
-  register it.
+  its provider is asked for wants like TIDAL's. The window
+  registers it off its live settings and signs in from the Accounts category (`ui.md`), always into
+  `default_session_path`; a session saved by `resonate apple-music` reaches a window when it next
+  opens (no `Reloadable`).
 
 ## A hifi-api server
 

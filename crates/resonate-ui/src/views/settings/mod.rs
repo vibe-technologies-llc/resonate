@@ -1,6 +1,7 @@
 mod about;
 mod abx;
 mod appearance;
+mod apple_music;
 mod backends;
 pub(crate) mod curve;
 mod defaults;
@@ -44,6 +45,7 @@ use resonate_listen::{CLIP_BY_DEFAULT, Listening};
 pub(crate) use crate::views::{
     kit::{Rows, note, switch_row},
     settings::{
+        apple_music::{AppleMusicField, AppleMusicSigning},
         equaliser::{Fitting, marked_at},
         fields::{Entered, Left, SettingsFields},
         find::{Category, Group, Page},
@@ -652,6 +654,7 @@ impl RootView {
             Group::ResonateKey => self.resonate_key_group(cx),
             Group::Torbox => self.torbox_group(cx),
             Group::Tidal => self.tidal_group(cx),
+            Group::AppleMusic => self.apple_music_group(cx),
             Group::Spotify => self.spotify_group(cx),
             Group::Backends => self.backends_group(cx),
             Group::Resuming => self.resuming_group(cx),
@@ -855,6 +858,7 @@ impl RootView {
             Group::ResonateKey => self.forget_the_resonate_key(cx),
             Group::Torbox => self.forget_the_torbox_key(cx),
             Group::Tidal => self.forget_the_tidal_account(cx),
+            Group::AppleMusic => self.sign_out_of_apple_music(cx),
             Group::Spotify => self.forget_the_spotify_account(cx),
             Group::YoutubeMusic => self.forget_youtube_music(cx),
             Group::Backends => self.put_the_backends_back(cx),
@@ -994,6 +998,12 @@ impl RootView {
                     .is_empty()
             })
             || cx.global::<ResonateApp>().online.hosted_services;
+        let apple_music_given = !cx
+            .global::<ResonateApp>()
+            .online
+            .apple_music_session
+            .trim()
+            .is_empty();
         let resonate_key_given = !self.settings_fields.read(cx).tidal
             [TidalAccount::HifiSecret.nth()]
         .read(cx)
@@ -1065,6 +1075,7 @@ impl RootView {
             jellyfin_given,
             torbox_given,
             tidal_given,
+            apple_music_given,
             spotify_given,
             resonate_key_given,
             youtube_music_given,

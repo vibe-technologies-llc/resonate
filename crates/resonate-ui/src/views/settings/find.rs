@@ -318,6 +318,7 @@ pub(crate) enum Group {
     Jellyfin,
     Torbox,
     Tidal,
+    AppleMusic,
     YoutubeMusic,
     Spotify,
     Backends,
@@ -351,7 +352,7 @@ pub(crate) enum Group {
 }
 
 impl Group {
-    pub(crate) const ALL: [Self; 91] = [
+    pub(crate) const ALL: [Self; 92] = [
         Self::Device,
         Self::Setups,
         Self::DeviceVolume,
@@ -413,6 +414,7 @@ impl Group {
         Self::Jellyfin,
         Self::Torbox,
         Self::Tidal,
+        Self::AppleMusic,
         Self::YoutubeMusic,
         Self::Spotify,
         Self::Backends,
@@ -1037,6 +1039,14 @@ impl Group {
                     ConfigKey::Monochrome,
                     ConfigKey::HostedServices,
                 ],
+            },
+            Self::AppleMusic => Described {
+                category: Category::Accounts,
+                page: None,
+                title: words::settings_find::an_apple_music_account(),
+                hint: words::settings_find::apple_music_hint(),
+                also_called: words::settings_find::apple_music_streaming_service_subscription(),
+                keys: &[ConfigKey::AppleMusicSession],
             },
             Self::YoutubeMusic => Described {
                 category: Category::Accounts,

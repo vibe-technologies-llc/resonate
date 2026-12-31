@@ -9926,6 +9926,207 @@ mod tests {
         );
     }
 
+    struct AnswersForApple {
+        begun: crate::AppleMusicAnswer,
+        verified: crate::AppleMusicAnswer,
+        asked: parking_lot::Mutex<Vec<(String, String)>>,
+        codes: parking_lot::Mutex<Vec<String>>,
+        left: parking_lot::Mutex<Vec<String>>,
+        given_up: AtomicBool,
+    }
+
+    impl AnswersForApple {
+        fn answering(
+            begun: crate::AppleMusicAnswer,
+            verified: crate::AppleMusicAnswer,
+        ) -> Arc<Self> {
+            Arc::new(Self {
+                begun,
+                verified,
+                asked: parking_lot::Mutex::default(),
+                codes: parking_lot::Mutex::default(),
+                left: parking_lot::Mutex::default(),
+                given_up: AtomicBool::new(false),
+            })
+        }
+    }
+
+    impl crate::SignsInToAppleMusic for AnswersForApple {
+        fn begun(&self, apple_id: &str, password: &str) -> crate::AppleMusicAnswer {
+            self.asked
+                .lock()
+                .push((apple_id.to_owned(), password.to_owned()));
+            self.begun.clone()
+        }
+
+        fn texted(&self) -> crate::AppleMusicAnswer {
+            crate::AppleMusicAnswer::CodeSent(crate::AppleMusicCode::Texted(None))
+        }
+
+        fn verified(&self, code: &str) -> crate::AppleMusicAnswer {
+            self.codes.lock().push(code.to_owned());
+            self.verified.clone()
+        }
+
+        fn gave_up(&self) {
+            self.given_up
+                .store(true, std::sync::atomic::Ordering::SeqCst);
+        }
+
+        fn signed_out(&self, session: &str) -> bool {
+            self.left.lock().push(session.to_owned());
+            true
+        }
+    }
+
+    const APPLE_SESSION: &str = "/data/resonate/apple-music-session.json";
+
+    fn signed_in_to_apple() -> crate::AppleMusicAnswer {
+        crate::AppleMusicAnswer::SignedIn {
+            session: APPLE_SESSION.to_owned(),
+        }
+    }
+
+    fn apple_code_sent() -> crate::AppleMusicAnswer {
+        crate::AppleMusicAnswer::CodeSent(crate::AppleMusicCode::ToTrustedDevices)
+    }
+
+    fn apple_field_text(driven: &mut Driven, nth: usize) -> String {
+        driven.read(move |root, cx| {
+            root.settings_fields.read(cx).apple_music[nth]
+                .read(cx)
+                .text()
+                .to_owned()
+        })
+    }
+
+    fn apple_music_shown(cx: &mut TestAppContext, apple: Arc<AnswersForApple>) -> Driven {
+        let library = Arc::new(Library::open_in_memory().expect("a catalog in memory"));
+        let mut driven = Driven::open(cx, library);
+
+        driven.cx.update(|_, cx| {
+            cx.update_global::<ResonateApp, _>(move |global, _| {
+                global.online.enabled = true;
+                global.signs_in_to_apple_music = Some(apple as Arc<dyn crate::SignsInToAppleMusic>);
+            });
+        });
+        driven.click("tab-settings");
+        driven.focus_on(|root, cx| root.settings_fields.read(cx).finding.clone());
+        driven.cx.simulate_input("apple music");
+        driven.settle();
+        driven.focus_on(|root, cx| root.settings_fields.read(cx).apple_music[0].clone());
+        driven.cx.simulate_input("listener@example.com");
+        driven.cx.simulate_keystrokes("enter");
+        driven.settle();
+        driven.cx.simulate_input(" sesame ");
+        driven.settle();
+        driven
+    }
+
+    fn apple_code_typed(driven: &mut Driven, code: &str) {
+        driven.until(|root, cx| {
+            root.settings_fields.read(cx).apple_music[1]
+                .read(cx)
+                .text()
+                .is_empty()
+        });
+        driven.settle();
+        driven.focus_on(|root, cx| root.settings_fields.read(cx).apple_music[2].clone());
+        driven.cx.simulate_input(code);
+        driven.settle();
+    }
+
+    #[gpui::test]
+    fn an_apple_id_signs_in_through_its_code_and_the_password_is_let_go(cx: &mut TestAppContext) {
+        let apple = AnswersForApple::answering(apple_code_sent(), signed_in_to_apple());
+        let mut driven = apple_music_shown(cx, Arc::clone(&apple));
+
+        driven.cx.simulate_keystrokes("enter");
+        apple_code_typed(&mut driven, "123 456");
+
+        assert_eq!(
+            *apple.asked.lock(),
+            [("listener@example.com".to_owned(), " sesame ".to_owned())]
+        );
+        assert!(driven.cx.debug_bounds("apple-music-sign-in").is_none());
+
+        driven.click("apple-music-verify");
+        driven
+            .until(|_, cx| cx.global::<ResonateApp>().online.apple_music_session == APPLE_SESSION);
+        driven.settle();
+
+        assert_eq!(*apple.codes.lock(), ["123456"]);
+        assert_eq!(apple_field_text(&mut driven, 0), "");
+        assert_eq!(apple_field_text(&mut driven, 2), "");
+        assert!(driven.cx.debug_bounds("apple-music-sign-out").is_some());
+    }
+
+    #[gpui::test]
+    fn a_wrong_apple_code_can_be_typed_again_and_cancel_goes_back(cx: &mut TestAppContext) {
+        let apple = AnswersForApple::answering(
+            apple_code_sent(),
+            crate::AppleMusicAnswer::Refused(crate::AppleMusicRefusal::WrongCode),
+        );
+        let mut driven = apple_music_shown(cx, Arc::clone(&apple));
+
+        driven.click("apple-music-sign-in");
+        apple_code_typed(&mut driven, "000000");
+        driven.cx.simulate_keystrokes("enter");
+        driven.until_said(|said| said.contains("wrong or has lapsed"));
+        driven.settle();
+
+        assert_eq!(apple_field_text(&mut driven, 2), "");
+        assert!(driven.cx.debug_bounds("apple-music-verify").is_some());
+
+        driven.click("apple-music-cancel");
+        driven.settle();
+
+        assert!(apple.given_up.load(std::sync::atomic::Ordering::SeqCst));
+        assert!(driven.cx.debug_bounds("apple-music-sign-in").is_some());
+    }
+
+    #[gpui::test]
+    fn an_apple_password_refused_keeps_no_session_and_stays_on_the_sign_in(
+        cx: &mut TestAppContext,
+    ) {
+        let apple = AnswersForApple::answering(
+            crate::AppleMusicAnswer::Refused(crate::AppleMusicRefusal::WrongPassword),
+            signed_in_to_apple(),
+        );
+        let mut driven = apple_music_shown(cx, apple);
+
+        driven.click("apple-music-sign-in");
+        driven.until_said(|said| said.contains("refused this Apple ID"));
+        driven.settle();
+
+        assert!(driven.cx.debug_bounds("apple-music-sign-in").is_some());
+        assert_eq!(
+            driven.read(|_, cx| cx
+                .global::<ResonateApp>()
+                .online
+                .apple_music_session
+                .clone()),
+            ""
+        );
+    }
+
+    #[gpui::test]
+    fn signing_out_of_apple_music_lets_the_session_go(cx: &mut TestAppContext) {
+        let apple = AnswersForApple::answering(signed_in_to_apple(), signed_in_to_apple());
+        let mut driven = apple_music_shown(cx, Arc::clone(&apple));
+
+        driven.click("apple-music-sign-in");
+        driven
+            .until(|_, cx| cx.global::<ResonateApp>().online.apple_music_session == APPLE_SESSION);
+        driven.settle();
+        driven.click("apple-music-sign-out");
+        driven.until_said(|said| said.contains("Signed out of Apple Music"));
+        driven.settle();
+
+        assert_eq!(*apple.left.lock(), [APPLE_SESSION]);
+        assert!(driven.cx.debug_bounds("apple-music-sign-in").is_some());
+    }
+
     struct SignsInToYoutubeOnce {
         offered: bool,
         answer: crate::YoutubeMusicSignIn,

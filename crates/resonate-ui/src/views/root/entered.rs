@@ -21,6 +21,7 @@ impl RootView {
             }
 
             Entered::Tidal(account) => self.tidal_given(account, window, cx),
+            Entered::AppleMusic(named) => self.apple_music_given(named, window, cx),
             Entered::Lastfm(account) => self.lastfm_given(account, window, cx),
             Entered::SpotifyClient => self.spotify_client_given(window, cx),
             Entered::YoutubeMusic(named) => self.youtube_music_given(named, window, cx),

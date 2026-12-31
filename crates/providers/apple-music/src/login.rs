@@ -23,6 +23,10 @@ impl PasswordSignIn {
         &self.outcome
     }
 
+    pub fn text_a_code(&self, pending: crate::PendingTwoFactor) -> Result<crate::PendingTwoFactor> {
+        self.sign_in.send_sms(pending)
+    }
+
     pub fn verify(&self, pending: crate::PendingTwoFactor, code: &str) -> Result<SignedIn> {
         self.sign_in.verify(pending, code)
     }

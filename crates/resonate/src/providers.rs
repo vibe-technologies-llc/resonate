@@ -354,6 +354,16 @@ pub fn signs_in_to_jellyfin() -> Option<Arc<dyn resonate_ui::SignsInToJellyfin>>
 }
 
 #[cfg(all(feature = "ui", feature = "online"))]
+pub fn signs_in_to_apple_music() -> Option<Arc<dyn resonate_ui::SignsInToAppleMusic>> {
+    Some(Arc::new(crate::apple_music::FromTheWindow::default()))
+}
+
+#[cfg(all(feature = "ui", not(feature = "online")))]
+pub fn signs_in_to_apple_music() -> Option<Arc<dyn resonate_ui::SignsInToAppleMusic>> {
+    None
+}
+
+#[cfg(all(feature = "ui", feature = "online"))]
 pub fn signs_in_to_youtube_music() -> Option<Arc<dyn resonate_ui::SignsInToYoutubeMusic>> {
     Some(Arc::new(crate::signing_in::FromTheWindow::here()))
 }
@@ -548,7 +558,7 @@ impl Accounts {
                 online.youtube_music_cookies.as_str(),
                 online.yt_dlp.as_str(),
             ]),
-            apple_music_session: "",
+            apple_music_session: &online.apple_music_session,
             hosted_services: online.hosted_services,
             backends: &online.backends,
             suggestions: online.suggestion_algorithm,

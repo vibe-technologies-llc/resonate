@@ -161,6 +161,7 @@ pub(crate) fn app_over(parts: Parts) -> ResonateApp {
         reaches_services: None,
         signs_in_to_youtube_music: None,
         signs_in_to_jellyfin: None,
+        signs_in_to_apple_music: None,
         attention,
         places,
         resume: false,

@@ -505,6 +505,7 @@ fn stored(editing: &mut Editing<'_>, setting: &Setting) -> resonate_ui::Result<(
         Setting::TidalClientId(given) => given_or_cleared(given),
         Setting::TidalClientSecret(given) => given_or_cleared(given),
         Setting::TidalRefreshToken(given) => given_or_cleared(given),
+        Setting::AppleMusicSession(given) => given_or_cleared(given),
         Setting::SpotifyClientId(given) => given_or_cleared(given),
         Setting::SpotifyRefreshToken(given) => given_or_cleared(given),
         Setting::HifiApi(given) => given_or_cleared(given),
