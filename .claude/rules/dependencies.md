@@ -195,7 +195,9 @@ here, add it there.
 crates (no `resonate-fetch`: its Apple root certificates, cookie jar and sync HTTP shim are its own),
 with `ureq`, `serde`, `serde_json`, `url`, `regex`, `uuid`, `tempfile`, `tracing`, `thiserror`,
 `aes` (0.8, for the ADI/SAP/FairPlay block primitives), `hmac`, `sha1`, `sha2`, `num-bigint`,
-`num-traits`, `plist`, `rand` and `zeroize`; it is reached by the binary alone behind `online`.
+`num-traits`, `plist`, `rand`, `zeroize`, `rustls` (its `ring` provider named to every agent, since
+`ureq` is built with none) and `webpki-root-certs` (the public roots, which Apple's stand beside and
+never replace: `gsa.apple.com` chains to Apple's, the other hosts to public ones); it is reached by the binary alone behind `online`.
 - A provider crate reaches core, the seam and (a network one) `resonate-fetch` alone. The one
   exception is `resonate-dlna`, which reaches core, the seam and `resonate-upnp` (and through it
   `resonate-audio`) instead: a media server on the local network speaks SSDP, a description, SOAP,

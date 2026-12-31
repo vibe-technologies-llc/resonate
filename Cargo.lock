@@ -6806,6 +6806,7 @@ dependencies = [
  "regex",
  "resonate-core",
  "resonate-providers",
+ "rustls",
  "serde",
  "serde_json",
  "sha1",
@@ -6816,6 +6817,7 @@ dependencies = [
  "ureq",
  "url",
  "uuid",
+ "webpki-root-certs",
  "zeroize",
 ]
 

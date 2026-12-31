@@ -1,7 +1,12 @@
-use std::{fmt, sync::Arc, time::Duration};
+use std::{
+    fmt,
+    sync::{Arc, LazyLock},
+    time::Duration,
+};
 
 use base64::{Engine as _, engine::general_purpose::STANDARD};
 use parking_lot::Mutex;
+use rustls::crypto::CryptoProvider;
 pub use ureq::http::Method;
 use ureq::{
     Agent,
@@ -90,13 +95,19 @@ impl Jar {
             }
         }
 
-        self.cookies.lock().push(StoredCookie {
+        let given = StoredCookie {
             name: name.trim().to_owned(),
             value: value.trim().trim_matches('"').to_owned(),
             domain,
             path,
             secure,
+        };
+        let mut cookies = self.cookies.lock();
+
+        cookies.retain(|held| {
+            (&held.name, &held.domain, &held.path) != (&given.name, &given.domain, &given.path)
         });
+        cookies.push(given);
     }
 
     pub fn cookies(&self, uri: &Url) -> Option<HeaderValue> {
@@ -130,6 +141,30 @@ impl Jar {
             }
         }
     }
+}
+
+static RING_PROVIDER: LazyLock<Arc<CryptoProvider>> = LazyLock::new(|| {
+    #[expect(deprecated)]
+    let provider = rustls::crypto::ring::default_provider();
+    Arc::new(provider)
+});
+
+fn trusting(added: &[Vec<u8>]) -> TlsConfig {
+    let public = webpki_root_certs::TLS_SERVER_ROOT_CERTS
+        .iter()
+        .map(|der| UreqCertificate::from_der(der.as_ref()));
+    let roots = public
+        .chain(
+            added
+                .iter()
+                .map(|der| UreqCertificate::from_der(der).to_owned()),
+        )
+        .collect();
+
+    TlsConfig::builder()
+        .unversioned_rustls_crypto_provider(Arc::clone(&RING_PROVIDER))
+        .root_certs(RootCerts::Specific(Arc::new(roots)))
+        .build()
 }
 
 pub struct ClientBuilder {
@@ -181,18 +216,7 @@ impl ClientBuilder {
     }
 
     pub fn build(self) -> std::result::Result<Client, Error> {
-        let certs = self
-            .roots
-            .iter()
-            .map(|der| Ok::<_, Error>(UreqCertificate::from_der(der).to_owned()))
-            .collect::<std::result::Result<Vec<_>, _>>()?;
-        let tls = if certs.is_empty() {
-            TlsConfig::builder().root_certs(RootCerts::WebPki).build()
-        } else {
-            TlsConfig::builder()
-                .root_certs(RootCerts::new_with_certs(&certs))
-                .build()
-        };
+        let tls = trusting(&self.roots);
         let mut builder = Agent::config_builder()
             .http_status_as_error(false)
             .max_redirects(10)
@@ -539,5 +563,58 @@ impl AsHeaderName for &HeaderName {
 impl AsHeaderName for &String {
     fn header_name(self) -> String {
         self.clone()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::net::TcpListener;
+
+    use super::*;
+
+    #[test]
+    fn an_https_request_gets_as_far_as_the_server() {
+        let server = TcpListener::bind("127.0.0.1:0").expect("a port");
+        let url = format!("https://{}/", server.local_addr().expect("an address"));
+        let serving = std::thread::spawn(move || server.accept().map(drop));
+
+        let client = Client::builder().no_proxy().build().expect("a client");
+        let error = client
+            .get(url)
+            .send()
+            .map(drop)
+            .expect_err("a server that hangs up")
+            .to_string();
+
+        assert!(!error.contains("CryptoProvider"), "{error}");
+
+        serving.join().expect("served").expect("a connection");
+    }
+
+    #[test]
+    fn a_root_added_stands_beside_the_public_ones() {
+        let public = webpki_root_certs::TLS_SERVER_ROOT_CERTS.len();
+        let tls = trusting(&[vec![1, 2, 3]]);
+
+        let RootCerts::Specific(roots) = tls.root_certs() else {
+            panic!("the roots are named");
+        };
+
+        assert!(public > 0);
+        assert_eq!(roots.len(), public + 1);
+    }
+
+    #[test]
+    fn a_cookie_set_again_replaces_the_one_held() {
+        let jar = Jar::default();
+        let url = Url::parse("https://music.apple.com/").expect("a url");
+
+        jar.add_cookie_str("session=old; Path=/", &url);
+        jar.add_cookie_str("session=new; Path=/", &url);
+
+        assert_eq!(
+            jar.cookies(&url).expect("a cookie").to_str().expect("text"),
+            "session=new"
+        );
     }
 }
