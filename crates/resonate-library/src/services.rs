@@ -160,19 +160,91 @@ pub enum Reachable {
     AppleMusic(AppleMusicLogin),
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ServiceKind {
+    Resonate,
+    Subsonic,
+    Jellyfin,
+    Tidal,
+    AppleMusic,
+    HifiApi,
+    Monochrome,
+    YoutubeMusic,
+}
+
+impl ServiceKind {
+    pub const ALL: [Self; 8] = [
+        Self::Resonate,
+        Self::Subsonic,
+        Self::Jellyfin,
+        Self::Tidal,
+        Self::AppleMusic,
+        Self::HifiApi,
+        Self::Monochrome,
+        Self::YoutubeMusic,
+    ];
+
+    #[must_use]
+    pub const fn scheme(self) -> &'static str {
+        match self {
+            Self::Subsonic => "subsonic",
+            Self::Jellyfin => "jellyfin",
+            Self::Tidal => "tidal",
+            Self::Resonate => "resonate",
+            Self::HifiApi => "hifi-api",
+            Self::Monochrome => "monochrome",
+            Self::YoutubeMusic => YOUTUBE_MUSIC,
+            Self::AppleMusic => "apple-music",
+        }
+    }
+
+    #[must_use]
+    pub const fn title(self) -> &'static str {
+        match self {
+            Self::Subsonic => "Subsonic",
+            Self::Jellyfin => "Jellyfin",
+            Self::Tidal => "TIDAL",
+            Self::Resonate => "Resonate server",
+            Self::HifiApi => "hifi-api",
+            Self::Monochrome => "Monochrome",
+            Self::YoutubeMusic => "YouTube Music",
+            Self::AppleMusic => "Apple Music",
+        }
+    }
+
+    #[must_use]
+    pub const fn offers(self) -> Roles {
+        match self {
+            Self::Resonate
+            | Self::Subsonic
+            | Self::Jellyfin
+            | Self::Tidal
+            | Self::AppleMusic
+            | Self::HifiApi
+            | Self::Monochrome
+            | Self::YoutubeMusic => Roles::BOTH,
+        }
+    }
+}
+
 impl Reachable {
     #[must_use]
-    pub const fn scheme(&self) -> &'static str {
+    pub const fn kind(&self) -> ServiceKind {
         match self {
-            Self::Subsonic(_) => "subsonic",
-            Self::Jellyfin(_) => "jellyfin",
-            Self::Tidal(_) => "tidal",
-            Self::Resonate(_) => "resonate",
-            Self::HifiApi(_) => "hifi-api",
-            Self::Monochrome(_) => "monochrome",
-            Self::YoutubeMusic(_) => YOUTUBE_MUSIC,
-            Self::AppleMusic(_) => "apple-music",
+            Self::Subsonic(_) => ServiceKind::Subsonic,
+            Self::Jellyfin(_) => ServiceKind::Jellyfin,
+            Self::Tidal(_) => ServiceKind::Tidal,
+            Self::Resonate(_) => ServiceKind::Resonate,
+            Self::HifiApi(_) => ServiceKind::HifiApi,
+            Self::Monochrome(_) => ServiceKind::Monochrome,
+            Self::YoutubeMusic(_) => ServiceKind::YoutubeMusic,
+            Self::AppleMusic(_) => ServiceKind::AppleMusic,
         }
+    }
+
+    #[must_use]
+    pub const fn scheme(&self) -> &'static str {
+        self.kind().scheme()
     }
 
     pub fn song_catalog_namespace(&self) -> Option<String> {
@@ -196,38 +268,12 @@ impl Reachable {
 
     #[must_use]
     pub const fn title(&self) -> &'static str {
-        match self {
-            Self::Subsonic(_) => "Subsonic",
-            Self::Jellyfin(_) => "Jellyfin",
-            Self::Tidal(_) => "TIDAL",
-            Self::Resonate(_) => "Resonate server",
-            Self::HifiApi(_) => "hifi-api",
-            Self::Monochrome(_) => "Monochrome",
-            Self::YoutubeMusic(_) => "YouTube Music",
-            Self::AppleMusic(_) => "Apple Music",
-        }
+        self.kind().title()
     }
 
     #[must_use]
     pub const fn offers(&self) -> Roles {
-        match self {
-            Self::Jellyfin(_) => Roles {
-                stream: true,
-                download: false,
-            },
-            Self::Subsonic(_)
-            | Self::Tidal(_)
-            | Self::Resonate(_)
-            | Self::HifiApi(_)
-            | Self::Monochrome(_)
-            | Self::YoutubeMusic(_)
-            | Self::AppleMusic(_) => Roles::BOTH,
-        }
-    }
-
-    #[must_use]
-    pub const fn fetches_for_wants(&self) -> bool {
-        self.offers().download
+        self.kind().offers()
     }
 
     const fn rank(&self) -> u8 {
@@ -407,14 +453,22 @@ mod tests {
     }
 
     #[test]
-    fn each_service_offers_the_roles_it_plays_today() {
-        let login = || YoutubeMusicLogin {
-            cookies: String::new(),
-            program: None,
-        };
+    fn every_service_offers_to_stream_and_to_download() {
+        for kind in ServiceKind::ALL {
+            assert_eq!(kind.offers(), Roles::BOTH, "{}", kind.title());
+        }
+    }
 
-        assert_eq!(Reachable::YoutubeMusic(login()).offers(), Roles::BOTH);
-        assert_eq!(Reachable::Monochrome(Hosting::Hosted).offers(), Roles::BOTH);
+    #[test]
+    fn no_two_services_share_a_scheme_or_a_title() {
+        for kind in ServiceKind::ALL {
+            let sharing = ServiceKind::ALL
+                .into_iter()
+                .filter(|other| other.scheme() == kind.scheme() || other.title() == kind.title())
+                .count();
+
+            assert_eq!(sharing, 1, "{}", kind.title());
+        }
     }
 
     fn hifi(server: &str, key: &str) -> ServiceAccount {
@@ -521,7 +575,7 @@ mod tests {
     }
 
     #[test]
-    fn a_jellyfin_account_is_ready_with_a_password_or_a_whole_kept_session_and_fetches_nothing() {
+    fn a_jellyfin_account_is_ready_with_a_password_or_a_whole_kept_session() {
         let jellyfin = |user: &str, password: &str, session: [&str; 3]| ServiceAccount::Jellyfin {
             server: "https://jellyfin.home.arpa".to_owned(),
             user: user.to_owned(),
@@ -545,7 +599,6 @@ mod tests {
         );
 
         assert_eq!(schemes(&by_password), ["jellyfin"]);
-        assert!(!by_password[0].fetches_for_wants());
         assert!(matches!(
             &by_session[0],
             Reachable::Jellyfin(JellyfinLogin { session: Some(_), password, .. }) if password.is_empty()

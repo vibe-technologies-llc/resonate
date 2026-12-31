@@ -369,7 +369,7 @@ ignorées. Supprimez une entrée pour effacer les résultats du test. Par défau
 .SH SERVICES EN LIGNE
 .TP
 .B backends
-Table associant le schéma d’un service (\fBsubsonic\fR, \fBjellyfin\fR, \fBtidal\fR, \fBresonate\fR, \fBhifi\-api\fR, \fBmonochrome\fR, \fBytmusic\fR) aux rôles activés pour lui, un tableau de \fBstream\fR (ses morceaux sont lus sur place) et \fBdownload\fR (une envie ou une conservation en récupère les morceaux). Un service absent de la table garde tous les rôles qu’il offre ; un rôle qu’il n’offre pas est ignoré ; un tableau vide ne liste le service pour aucun rôle, son compte restant en place. Un mot inconnu est refusé. Par défaut : table vide.
+Table associant le schéma d’un service (\fBsubsonic\fR, \fBjellyfin\fR, \fBtidal\fR, \fBresonate\fR, \fBhifi\-api\fR, \fBmonochrome\fR, \fBytmusic\fR, \fBapple\-music\fR) aux rôles activés pour lui, un tableau de \fBstream\fR (ses morceaux sont lus sur place) et \fBdownload\fR (une envie ou une conservation en récupère les morceaux). Un service absent de la table garde tous les rôles qu’il offre ; un rôle qu’il n’offre pas est ignoré ; un tableau vide ne liste le service pour aucun rôle, son compte restant en place. Un mot inconnu est refusé. Par défaut : table vide.
 .TP
 .B online
 Booléen. False arrête toutes les requêtes réseau. Par défaut: true.
@@ -511,8 +511,8 @@ Chaîne. Le compte Subsonic. Par défaut: none.
 Chaîne, secret. Le mot de passe du compte Subsonic. Par défaut: none.
 .TP
 .B jellyfin
-Chaîne. L’adresse d’un serveur Jellyfin ou Emby, a parcouru et joué en place et n’a jamais été
-récupéré pour un besoin. Par défaut: none.
+Chaîne. L’adresse d’un serveur Jellyfin ou Emby, parcouru et lu sur place, et interrogé
+pour les envies. Par défaut: none.
 .TP
 .B jellyfin-user
 Chaîne. Le compte Jellyfin ou Emby. Par défaut : none.

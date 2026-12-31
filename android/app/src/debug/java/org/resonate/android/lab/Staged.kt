@@ -1081,7 +1081,7 @@ private fun stagedBackends() =
             scheme = "jellyfin",
             title = "Jellyfin",
             offersStream = true,
-            offersDownload = false,
+            offersDownload = true,
             stream = true,
             download = false,
         ),

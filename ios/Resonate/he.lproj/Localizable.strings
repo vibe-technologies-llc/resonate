@@ -1097,7 +1097,7 @@
 "providers.missing.sign-in" = "נדרשת התחברות";
 "providers.off" = "כבוי";
 "providers.purpose.hifi-api" = "TIDAL דרך שרת hifi-api.";
-"providers.purpose.jellyfin" = "שרת Jellyfin או Emby משלך, שמעיינים בו ומנגנים ממנו במקום.";
+"providers.purpose.jellyfin" = "שרת Jellyfin או Emby משלך, לניגון במקום או להורדה.";
 "providers.purpose.monochrome" = "מזרים הרצועות שמאחורי Monochrome.";
 "providers.purpose.subsonic" = "שרת Subsonic, Navidrome או תואם משלך, ששולח את קובצי המקור.";
 "providers.purpose.tidal" = "המנוי שלך ל-TIDAL, ללא אובדן בלבד, עם מזהה לקוח משלך.";

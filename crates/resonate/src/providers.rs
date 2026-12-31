@@ -172,15 +172,15 @@ impl Built {
         }
     }
 
-    fn provider(self) -> Option<Arc<dyn resonate_providers::Provider>> {
+    fn provider(self) -> Arc<dyn resonate_providers::Provider> {
         match self {
-            Self::Subsonic(service) => Some(service),
-            Self::Tidal(service) => Some(service),
-            Self::HifiApi(service) => Some(service),
-            Self::Monochrome(service) => Some(service),
-            Self::YtMusic(service) => Some(service),
-            Self::AppleMusic(service) => Some(service),
-            Self::Jellyfin(_) => None,
+            Self::Subsonic(service) => service,
+            Self::Jellyfin(service) => service,
+            Self::Tidal(service) => service,
+            Self::HifiApi(service) => service,
+            Self::Monochrome(service) => service,
+            Self::YtMusic(service) => service,
+            Self::AppleMusic(service) => service,
         }
     }
 }
@@ -214,26 +214,6 @@ pub fn checks_youtube_music(settings: Option<PathBuf>) -> Option<resonate_ui::Ch
             Connection::CouldNotCheck => resonate_ui::YoutubeMusicConnection::CouldNotCheck,
         })
     }))
-}
-
-#[cfg(all(feature = "ui", feature = "online"))]
-pub fn reaches_services() -> Option<resonate_ui::ReachesServices> {
-    Some(Arc::new(|online: &resonate_ui::Online| {
-        Accounts::given(online)
-            .0
-            .iter()
-            .map(|reachable| resonate_ui::ServiceRoles {
-                scheme: reachable.scheme().to_owned(),
-                title: reachable.title(),
-                offered: reachable.offers(),
-            })
-            .collect()
-    }))
-}
-
-#[cfg(all(feature = "ui", not(feature = "online")))]
-pub const fn reaches_services() -> Option<resonate_ui::ReachesServices> {
-    None
 }
 
 #[cfg(all(feature = "ui", feature = "online"))]
@@ -911,22 +891,15 @@ fn registry(inbox: Option<&Path>, accounts: &Accounts, made: &Made) -> Providers
         let built = made.built(reachable);
         let providers = match reachable.song_catalog_namespace() {
             Some(namespace) => {
-                let given = Roles {
-                    stream: roles.stream,
-                    download: roles.download || !reachable.offers().download,
-                };
                 let catalog = SongCatalog::new(namespace, built.clone().in_place());
-                providers.with_song_catalog(catalog.given(given))
+                providers.with_song_catalog(catalog.given(roles))
             }
 
             None => providers,
         };
 
-        if roles.download
-            && reachable.fetches_for_wants()
-            && let Some(provider) = built.provider()
-        {
-            return providers.and(provider);
+        if roles.download {
+            return providers.and(built.provider());
         }
         providers
     })
@@ -1113,8 +1086,7 @@ mod tests {
 
     #[cfg(feature = "online")]
     #[test]
-    fn a_jellyfin_server_is_played_in_place_only_with_its_account_and_while_online_and_is_no_provider()
-     {
+    fn a_jellyfin_server_is_played_in_place_only_with_its_account_and_while_online() {
         let schemes = |config: &Config| -> Vec<String> {
             in_place(
                 &Accounts::of(config),
@@ -1139,7 +1111,6 @@ mod tests {
         };
 
         assert!(schemes(&whole).contains(&"jellyfin".to_owned()));
-        assert!(!named(&whole).contains(&"jellyfin".to_owned()));
 
         let offline = Config {
             switches: whole.switches.with(Switch::Online, false),
@@ -1227,19 +1198,6 @@ mod tests {
 
     #[cfg(feature = "online")]
     #[test]
-    fn a_jellyfin_server_keeps_its_song_catalog_though_it_downloads_nothing() {
-        let config = Config {
-            jellyfin: Some("http://music.local:8096".to_owned()),
-            jellyfin_user: Some("listener".to_owned()),
-            jellyfin_password: Some("sesame".to_owned()),
-            ..Config::default()
-        };
-
-        assert!(has_catalog(&config, "http://music.local:8096"));
-    }
-
-    #[cfg(feature = "online")]
-    #[test]
     fn a_service_with_download_off_keeps_its_song_catalog_and_with_both_off_has_none() {
         let stream_only = tidal_with(Some(Roles {
             stream: true,
@@ -1288,12 +1246,6 @@ mod tests {
                 .find(|served| served.scheme().as_str() == scheme)
                 .is_some_and(|served| served.delivers_songs())
         };
-        let jellyfin = Config {
-            jellyfin: Some("http://music.local:8096".to_owned()),
-            jellyfin_user: Some("listener".to_owned()),
-            jellyfin_password: Some("sesame".to_owned()),
-            ..Config::default()
-        };
         let stream_only = tidal_with(Some(Roles {
             stream: true,
             download: false,
@@ -1306,7 +1258,6 @@ mod tests {
         assert!(delivers(&tidal_with(None), "tidal"));
         assert!(delivers(&download_only, "tidal"));
         assert!(!delivers(&stream_only, "tidal"));
-        assert!(!delivers(&jellyfin, "jellyfin"));
     }
 
     #[cfg(feature = "online")]
@@ -1320,16 +1271,27 @@ mod tests {
 
     #[cfg(feature = "online")]
     #[test]
-    fn a_role_the_service_does_not_offer_is_ignored_where_it_is_registered() {
-        let mut config = tidal_with(None);
+    fn a_jellyfin_server_is_asked_for_wants_until_its_download_is_turned_off() {
+        let mut config = Config {
+            jellyfin: Some("http://music.local:8096".to_owned()),
+            jellyfin_user: Some("listener".to_owned()),
+            jellyfin_password: Some("sesame".to_owned()),
+            ..Config::default()
+        };
 
-        config.backends.choose("jellyfin", Roles::BOTH);
-        config.jellyfin = Some("http://music.local:8096".to_owned());
-        config.jellyfin_user = Some("listener".to_owned());
-        config.jellyfin_password = Some("sesame".to_owned());
+        assert!(named(&config).contains(&"jellyfin".to_owned()));
+
+        config.backends.choose(
+            "jellyfin",
+            Roles {
+                stream: true,
+                download: false,
+            },
+        );
 
         assert!(schemes_in_place(&config).contains(&"jellyfin".to_owned()));
         assert!(!named(&config).contains(&"jellyfin".to_owned()));
+        assert!(has_catalog(&config, "http://music.local:8096"));
     }
 
     #[cfg(feature = "online")]
@@ -1435,8 +1397,7 @@ mod tests {
 
     #[cfg(all(feature = "ui", feature = "online"))]
     #[test]
-    fn the_window_is_told_each_reachable_service_and_the_roles_it_offers_and_a_role_turned_off_is_not_registered()
-     {
+    fn a_role_turned_off_in_the_window_is_not_registered() {
         let mut online = resonate_ui::Online {
             enabled: true,
             tidal_client_id: "client".to_owned(),
@@ -1444,14 +1405,6 @@ mod tests {
             tidal_refresh_token: "token".to_owned(),
             ..resonate_ui::Online::default()
         };
-        let reaches = reaches_services().expect("a build that can say");
-
-        let told = reaches(&online);
-
-        assert_eq!(told.len(), 1);
-        assert_eq!(told[0].scheme, "tidal");
-        assert_eq!(told[0].offered, Roles::BOTH);
-
         let kept = |online: &resonate_ui::Online| {
             in_place_given(online, None)
                 .iter()

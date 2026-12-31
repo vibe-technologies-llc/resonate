@@ -131,13 +131,6 @@ impl Service {
         self.reachable == planned.reachable && self.roles == planned.roles
     }
 
-    const fn given(&self) -> Roles {
-        Roles {
-            stream: self.roles.stream,
-            download: self.roles.download || !self.reachable.offers().download,
-        }
-    }
-
     fn refused(&self, error: &resonate_providers::Error) -> Error {
         failure_of(self.account.provider, error)
     }
@@ -286,7 +279,7 @@ impl Served {
     pub(crate) fn downloading_services(&self) -> Vec<Arc<dyn PlaysInPlace>> {
         self.services()
             .into_iter()
-            .filter(|service| service.given().download)
+            .filter(|service| service.roles.download)
             .map(|service| service.plays)
             .collect()
     }
@@ -320,7 +313,7 @@ impl Served {
                     service.reachable.song_catalog_namespace()?,
                     Arc::clone(&service.asked),
                 );
-                Some(catalog.given(service.given()))
+                Some(catalog.given(service.roles))
             })
             .collect()
     }
@@ -503,7 +496,7 @@ impl Served {
         };
         let provider = service.account.provider;
 
-        if !service.given().download {
+        if !service.roles.download {
             return Err(Error::NoProvider);
         }
         service
@@ -578,7 +571,7 @@ impl MobilePlayer {
                 title: service.plays.title().to_owned(),
                 favourites: service.plays.keeps_favourites(),
                 plays: service.plays.plays_songs(),
-                downloads: service.given().download,
+                downloads: service.roles.download,
             })
             .collect()
     }
@@ -1220,8 +1213,8 @@ mod tests {
                 (
                     "jellyfin".to_owned(),
                     "Jellyfin".to_owned(),
-                    [true, false],
-                    [true, false]
+                    [true, true],
+                    [true, true]
                 ),
             ]
         );
@@ -1503,8 +1496,7 @@ mod tests {
     }
 
     #[test]
-    fn a_jellyfin_server_is_browsed_and_its_song_is_queued_and_played_and_is_never_asked_for_a_want()
-     {
+    fn a_jellyfin_server_is_browsed_and_its_song_is_queued_and_played() {
         let harness = online();
 
         harness

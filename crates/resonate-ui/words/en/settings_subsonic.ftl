@@ -1,5 +1,5 @@
 subsonic-note = A Subsonic server of your own — Navidrome, Airsonic, Gonic — is asked for every track marked wanted, by the recording's MusicBrainz id or its ISRC and never by a title, and what it holds is kept in the vault. Asked as soon as all three are given, and only while Online is on; the password is sent as a salted token, never as it was typed.
-jellyfin-note = A Jellyfin or Emby server of your own is browsed and played where it is, in the Services pane, with nothing downloaded. Asked as soon as all three are given, and only while Online is on; the password is sent to sign in and the token it answers with is what every later request carries.
+jellyfin-note = A Jellyfin or Emby server of your own is browsed and played where it is, in the Services pane, and the tracks marked wanted are downloaded from it as the server stores them. Asked as soon as all three are given, and only while Online is on; the password is sent to sign in and the token it answers with is what every later request carries.
 not-a-server = A server's address starts with http:// or https://, as http://music.local:4533
 the-servers-address-as-http-music = The server's address, as http://music.local:4533, then press enter
 the-servers-address-as-http-music-2 = The server's address, as http://music.local:8096, then press enter

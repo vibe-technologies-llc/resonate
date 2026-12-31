@@ -1095,7 +1095,7 @@
     <string name="provider_detail_monochrome">A Monochrome server, or the hosted one</string>
     <string name="provider_detail_hifi_api">A hifi-api server, or the hosted one</string>
     <string name="provider_detail_subsonic">Your own Subsonic or Navidrome server</string>
-    <string name="provider_detail_jellyfin">Your own Jellyfin or Emby server, browsed and played where it is</string>
+    <string name="provider_detail_jellyfin">Your own Jellyfin or Emby server, played where it is or downloaded from</string>
     <string name="provider_detail_tidal">Your TIDAL subscription</string>
     <string name="provider_ready">Ready</string>
     <string name="provider_missing_server">Needs a server address</string>

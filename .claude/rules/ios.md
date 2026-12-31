@@ -2246,7 +2246,7 @@ the backdrop, the toolbar's menu (refresh, add lyrics) and the `LyricAttribution
 - **Every provider is configured at once, as on the desktop** (`ProviderView`, Settings' *Download sources*): one section per
   `MusicProvider.every`, each with its switch, its own credentials and Save, and a status
   (`DownloadAccount.readiness`): Monochrome and hifi-api are always ready (a blank server is the
-  hosted service); Subsonic and Jellyfin need a server, user and password (the desktop's three; a Jellyfin account is browsed and played in place and never asked for a want); TIDAL a client
+  hosted service); Subsonic and Jellyfin need a server, user and password (the desktop's three); TIDAL a client
   ID and refresh token. Every provider is on until switched off. Last on the page, *Stream and
   download* (`ServiceRolesSection`) draws a toggle for each role each reachable service offers
   (`service_backends`), kept in `ServiceRoleChoices` as the ones turned off (`service-roles-off`,

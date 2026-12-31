@@ -1097,7 +1097,7 @@
 "providers.missing.sign-in" = "Connexion requise";
 "providers.off" = "Désactivé";
 "providers.purpose.hifi-api" = "TIDAL via un serveur hifi-api.";
-"providers.purpose.jellyfin" = "Votre propre serveur Jellyfin ou Emby, parcouru et lu sur place.";
+"providers.purpose.jellyfin" = "Votre propre serveur Jellyfin ou Emby, lu sur place ou source de téléchargement.";
 "providers.purpose.monochrome" = "Le service de streaming derrière Monochrome.";
 "providers.purpose.subsonic" = "Votre propre serveur Subsonic, Navidrome ou compatible, qui envoie ses fichiers d’origine.";
 "providers.purpose.tidal" = "Votre abonnement TIDAL, sans perte uniquement, connecté avec votre propre ID client.";

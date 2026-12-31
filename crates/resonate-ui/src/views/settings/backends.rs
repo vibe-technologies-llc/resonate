@@ -1,15 +1,40 @@
 use gpui::{BorrowAppContext as _, Context, ParentElement as _};
+use resonate_library::ServiceKind;
 use resonate_providers::{Backends, Role, Roles};
 
 use crate::{
-    ConfigKey, ResonateApp, ServiceRoles, Setting,
+    ResonateApp, Setting,
     views::{
-        kit,
         root::RootView,
-        settings::{Rows, switch_row},
+        settings::{Group, Rows, switch_row},
     },
     words,
 };
+
+const fn group_of(service: ServiceKind) -> Group {
+    match service {
+        ServiceKind::Resonate => Group::ResonateKey,
+        ServiceKind::Subsonic => Group::Subsonic,
+        ServiceKind::Jellyfin => Group::Jellyfin,
+        ServiceKind::Tidal | ServiceKind::HifiApi | ServiceKind::Monochrome => Group::Tidal,
+        ServiceKind::AppleMusic => Group::AppleMusic,
+        ServiceKind::YoutubeMusic => Group::YoutubeMusic,
+    }
+}
+
+fn services_of(group: Group) -> impl Iterator<Item = ServiceKind> {
+    ServiceKind::ALL
+        .into_iter()
+        .filter(move |service| group_of(*service) == group)
+}
+
+fn chosen(service: ServiceKind, backends: &Backends) -> Roles {
+    backends.of(service.scheme(), service.offers())
+}
+
+pub(super) fn a_role_is_off(group: Group, backends: &Backends) -> bool {
+    services_of(group).any(|service| chosen(service, backends) != service.offers())
+}
 
 fn with(chosen: Roles, role: Role, on: bool) -> Roles {
     match role {
@@ -29,94 +54,90 @@ fn id_of(scheme: &str, role: Role) -> String {
 }
 
 impl RootView {
-    fn reachable_services(cx: &Context<Self>) -> Vec<ServiceRoles> {
-        let app = cx.global::<ResonateApp>();
-
-        app.reaches_services
-            .as_ref()
-            .map(|reaches| reaches(&app.online))
-            .unwrap_or_default()
-    }
-
-    fn turn_a_backend(
-        &mut self,
-        service: &ServiceRoles,
-        role: Role,
-        on: bool,
-        cx: &mut Context<Self>,
-    ) {
-        let held = cx
-            .global::<ResonateApp>()
-            .online
-            .backends
-            .chosen(&service.scheme)
-            .and(service.offered);
-        let roles = with(held, role, on);
-        let scheme = service.scheme.clone();
-
+    fn choose_the_roles(&mut self, service: ServiceKind, roles: Roles, cx: &mut Context<Self>) {
         cx.update_global::<ResonateApp, _>(|global, _| {
-            global.online.backends.choose(&scheme, roles);
+            global.online.backends.choose(service.scheme(), roles);
         });
-        self.store(&Setting::Roles { scheme, roles }, cx);
+        self.store(
+            &Setting::Roles {
+                scheme: service.scheme().to_owned(),
+                roles,
+            },
+            cx,
+        );
         self.the_sources_moved(cx);
         cx.notify();
     }
 
-    pub(crate) fn put_the_backends_back(&mut self, cx: &mut Context<Self>) {
-        cx.update_global::<ResonateApp, _>(|global, _| {
-            global.online.backends = Backends::default();
-        });
-        self.forget(ConfigKey::Backends, cx);
-        self.the_sources_moved(cx);
+    pub(super) fn put_the_roles_back(&mut self, group: Group, cx: &mut Context<Self>) {
+        for service in services_of(group) {
+            let standing = chosen(service, &cx.global::<ResonateApp>().online.backends);
+
+            if standing != service.offers() {
+                self.choose_the_roles(service, service.offers(), cx);
+            }
+        }
     }
 
-    pub(super) fn backends_group(&mut self, cx: &mut Context<Self>) -> Rows {
-        let services = Self::reachable_services(cx);
-        let mut body = kit::rows();
-
-        if services.is_empty() {
-            return body.note(words::settings_backends::none_reachable());
-        }
-
-        for service in services {
-            let chosen = cx
-                .global::<ResonateApp>()
-                .online
-                .backends
-                .chosen(&service.scheme)
-                .and(service.offered);
+    pub(super) fn with_the_roles_of(
+        &self,
+        group: Group,
+        mut body: Rows,
+        cx: &mut Context<Self>,
+    ) -> Rows {
+        for service in services_of(group) {
+            let standing = chosen(service, &cx.global::<ResonateApp>().online.backends);
 
             for role in [Role::Stream, Role::Download] {
-                if !service.offered.has(role) {
+                if !service.offers().has(role) {
                     continue;
                 }
 
-                let on = chosen.has(role);
-                let id = id_of(&service.scheme, role);
+                let on = standing.has(role);
+                let id = id_of(service.scheme(), role);
                 let (label, under) = match role {
                     Role::Stream => (
-                        words::settings_backends::stream_from(service.title),
+                        words::settings_backends::stream_from(service.title()),
                         words::settings_backends::stream_under(),
                     ),
                     Role::Download => (
-                        words::settings_backends::download_from(service.title),
+                        words::settings_backends::download_from(service.title()),
                         words::settings_backends::download_under(),
                     ),
                 };
-                let moved = service.clone();
 
                 body = body.child(self.in_the_ring_at(
                     id.clone(),
                     switch_row(label, under, on, id),
-                    move |this, _, cx| this.turn_a_backend(&moved, role, !on, cx),
+                    move |this, _, cx| {
+                        this.choose_the_roles(service, with(standing, role, !on), cx);
+                    },
                     cx,
                 ));
             }
 
-            if !chosen.any() {
-                body = body.note(words::settings_backends::turned_off(service.title));
+            if !standing.any() {
+                body = body.note(words::settings_backends::turned_off(service.title()));
             }
         }
         body
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_service_has_its_switches_in_the_group_of_its_account() {
+        for service in ServiceKind::ALL {
+            let mut backends = Backends::default();
+
+            assert!(!a_role_is_off(group_of(service), &backends));
+
+            backends.choose(service.scheme(), Roles::NONE);
+
+            assert!(a_role_is_off(group_of(service), &backends));
+        }
     }
 }

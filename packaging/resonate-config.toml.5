@@ -315,7 +315,7 @@ Table. Maps a UPnP renderer's or a Google Cast receiver's name (\fBupnp:\fR and 
 .SH ONLINE
 .TP
 .B backends
-Table. Maps a service's scheme (\fBsubsonic\fR, \fBjellyfin\fR, \fBtidal\fR, \fBresonate\fR, \fBhifi\-api\fR, \fBmonochrome\fR, \fBytmusic\fR) to the roles turned on for it, an array of \fBstream\fR (its songs are played in place) and \fBdownload\fR (a want or a keep fetches songs from it). A service missing from the table keeps every role it offers; a role it does not offer is ignored; an empty array lists the service for neither, though its account stays. An unknown word is refused. Default: empty.
+Table. Maps a service's scheme (\fBsubsonic\fR, \fBjellyfin\fR, \fBtidal\fR, \fBresonate\fR, \fBhifi\-api\fR, \fBmonochrome\fR, \fBytmusic\fR, \fBapple\-music\fR) to the roles turned on for it, an array of \fBstream\fR (its songs are played in place) and \fBdownload\fR (a want or a keep fetches songs from it). A service missing from the table keeps every role it offers; a role it does not offer is ignored; an empty array lists the service for neither, though its account stays. An unknown word is refused. Default: empty.
 .TP
 .B online
 Boolean. False stops every network request. Default: true.
@@ -428,7 +428,7 @@ String. The Subsonic account. Default: none.
 String, secret. The Subsonic account's password. Default: none.
 .TP
 .B jellyfin
-String. The address of a Jellyfin or Emby server, browsed and played in place and never fetched for a want. Default: none.
+String. The address of a Jellyfin or Emby server, browsed and played in place, and asked for wants. Default: none.
 .TP
 .B jellyfin-user
 String. The Jellyfin or Emby account. Default: none.

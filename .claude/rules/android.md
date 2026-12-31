@@ -1893,8 +1893,7 @@ any number of Monochrome, hifi-api, Subsonic and Jellyfin accounts, each its own
 most one TIDAL account, because the boundary hands back one renewed refresh token
 (`refreshed_tidal_token`) that cannot say which account it renews. An account is asked when it is on
 and ready (`Readiness`, iOS's `DownloadAccount.readiness`: Monochrome and hifi-api always, Subsonic and Jellyfin
-with a server, user and password, TIDAL with a client ID and refresh token; a Jellyfin account is
-browsed and played in place and never asked for a want, the boundary leaving it out of `find_download`), and `find_download`
+with a server, user and password, TIDAL with a client ID and refresh token), and `find_download`
 takes every such account, the boundary registering them in the desktop's one order (`providers.md`'s
 *Writing one*: a listener's own servers before the hosted services) and racing them; there is no order
 of the listener's, as on iOS and the desktop. The stored form is version 2, in the

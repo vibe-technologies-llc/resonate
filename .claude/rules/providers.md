@@ -359,25 +359,24 @@ away**: `StillArriving` counts `refused`, the want stays unstamped and due.
    account's key the `resonate` service *beside* whatever its server names (a hosted one only while
    `HostedServices::Allowed`), then the fixed rank (`resonate`, Subsonic, Jellyfin, TIDAL, hifi-api,
    Monochrome, YouTube Music), the first account of a scheme kept;
-   `Reachable::fetches_for_wants` is false for Jellyfin alone, **and a service offers two roles**
-   (`Reachable::offers` answers `Roles`): *stream* (`PlaysInPlace` plays its songs) and *download*
+   **and a service offers two roles** (`ServiceKind`, the closed list of them with each one's scheme and
+   title, answers `Roles` from `offers`, and every one offers both:
+   `every_service_offers_to_stream_and_to_download`): *stream* (`PlaysInPlace` plays its songs) and *download*
    (its `Provider` fetches a want or a keep). Browsing belongs to the service whichever is on.
    `Backends` (the settings file's `[backends]`, `binary.md`) turns a role off per scheme and
    `Accounts::roles_of` is `offers` ANDed with it: `registry` registers a `Provider` only where
    download is on and a `SongCatalog` where either role is, `SongCatalog::given` telling it whether
    its songs may be played (`plays`, what Explore searches) and downloaded (`keeps`, what an
-   explored song is kept from; a service that never fetches for wants, Jellyfin, keeps where it
-   streams:
+   explored song is kept from:
    `a_service_with_download_off_keeps_its_song_catalog_and_with_both_off_has_none`,
-   `a_jellyfin_server_keeps_its_song_catalog_though_it_downloads_nothing`), `in_place` lists a service where either is on, wrapped in
+   `a_jellyfin_server_is_asked_for_wants_until_its_download_is_turned_off`), `in_place` lists a service where either is on, wrapped in
    `Roled`, which answers `plays_songs` and `keeps_songs` by the roles and opens a song whose
    stream role is off as `Error::NotOffered` under `ProviderOp::Stream`, so a queue row of it is
-   skipped as an unplayable one is. The settings pane's *Stream and download* group
-   (`Group::Backends`, `backends_group`) draws a switch for each role each reachable service offers
-   (`ReachesServices`, filled by `providers::reaches_services` off `Accounts::given`), writes
-   `Setting::Roles` and asks the library for its sources again, so a role turned off is gone from
+   skipped as an unplayable one is. The settings pane draws a *Stream from* and a *Download from*
+   switch for each service under the fields of its own account group (`with_the_roles_of`,
+   `ui.md`), signed in or not, writes `Setting::Roles` and asks the library for its sources again, so a role turned off is gone from
    the registry at once. *Find another version* asks only a service whose songs its provider can be
-   asked for (`PlaysInPlace::delivers_songs`: false for Jellyfin and DLNA, and for a `Roled` whose
+   asked for (`PlaysInPlace::delivers_songs`: false for DLNA, and for a `Roled` whose
    download role is off), since what it finds is queued as a keep
    (`a_service_with_download_off_is_not_asked_for_another_version_to_download`). The phones hold the
    same roles (`mobile.md`'s *Stream and download on a phone*). A role off outranks every other
@@ -725,13 +724,13 @@ never copied into `resonate-library` (the local source's catalog alone). `Source
   copy. The window's pane is `ui.md`'s *The server pane*; the phones' boundary is `mobile.md`'s
   *Services played in place*; the terminal's is `resonate served` (`binary.md`).
 
-## A Jellyfin or Emby server played in place
+## A Jellyfin or Emby server
 
 `resonate-jellyfin` reaches the listener's server named by `jellyfin`, `jellyfin-user`,
 `jellyfin-password`, one `Jellyfin` for both products (`Flavour`, read off where the sign-in
-answered). It is a source played in place beside Subsonic and no `Provider`: nothing is asked of it
-for a want, no delivery is made, and `providers::registry` never registers it; `providers::in_place`
-does, after Subsonic and only where all three are given and `online` is on. `SourceId` `jellyfin`:
+answered). It is played in place and a `Provider`, as Subsonic is: `providers::registry` and
+`providers::in_place` each register it after Subsonic, only where all three are given and `online` is
+on, and each as its role is left on. `SourceId` `jellyfin`:
 `jellyfin:track/<id>`, `jellyfin:album/<id>`, `jellyfin:artist/<id>`; a mix is never named. The
 catalog is the server's, browsed through its API and never copied into `resonate-library`.
 
@@ -819,6 +818,18 @@ catalog is the server's, browsed through its API and never copied into `resonate
   (`a_song_is_streamed_as_stored_and_a_seek_back_asks_the_server_from_there`). A cover is
   `Items/<id>/Images/Primary` at `maxWidth` and `maxHeight` of the side. The star is the server's
   own mark: `POST` and `DELETE Users/<user>/FavoriteItems/<id>`.
+- **A want is filled with the file as stored.** No title, or neither a recording MBID nor
+  `may_be_listed`: `Nothing`, no request. Else the user's `Audio` items by `SearchTerm`, which the
+  server matches against the name alone, so the title is asked, then the bare one where it differs,
+  never a `wordings` with the artist in it; `LISTINGS_A_PAGE` at a time up to
+  `LISTING_PAGES_AT_MOST`, the whole search within `answered_within`. A song whose `ProviderIds` name
+  the recording (`MusicBrainzRecording`, only newer servers) is taken at once, else the songs go to a
+  `Choosing` by title, artist and length, since no server lists an ISRC. The delivery is
+  `Audio/<id>/stream?static=true` through `Ranged`, keyed by the item's id, its extension `Container`'s
+  (`a_song_named_alike_is_delivered_as_the_server_stores_it`,
+  `a_song_known_by_its_recording_is_taken_whatever_it_is_named`,
+  `a_song_the_server_holds_only_under_another_artist_is_not_found`,
+  `a_search_for_a_song_over_a_vast_library_stops_at_the_most_pages`).
 - **Paces and trusts as Subsonic does**: `ASKED_APART`, 429 and 503 asked again after
   `Retry-After`, `Trusted::SystemStoreToo`, a deadline for an answer and silence alone for a
   download, a refused certificate `Error::Untrusted`.

@@ -1,11 +1,14 @@
 use std::time::Duration;
 
+use resonate_core::Mbid;
 use resonate_providers::{
-    Album, AlbumSongs, Artist, ArtistAlbums, ArtistNames, Found, Id, Song, rating_in_the_title,
+    Album, AlbumSongs, Artist, ArtistAlbums, ArtistNames, Choosing, Found, Id, Identity, Listed,
+    Song, rating_in_the_title,
 };
 use serde::{Deserialize, Deserializer, de::DeserializeOwned};
 use serde_json::Value;
 
+const KNOWN_BY_ITS_RECORDING: &str = "MusicBrainzRecording";
 const NANOSECONDS_A_TICK: u64 = 100;
 const CONTAINERS_IN_ORDER_OF_TRUST: [&str; 12] = [
     "flac", "mp3", "m4a", "ogg", "opus", "wav", "aac", "wma", "aiff", "ape", "wv", "dsf",
@@ -116,6 +119,13 @@ impl ItemsDoc {
     pub(crate) fn songs(self) -> Vec<Song> {
         self.items.into_iter().filter_map(ItemDoc::song).collect()
     }
+
+    pub(crate) fn listings(self) -> Vec<Listing> {
+        self.items
+            .into_iter()
+            .filter_map(ItemDoc::listing)
+            .collect()
+    }
 }
 
 #[derive(Deserialize)]
@@ -164,6 +174,8 @@ pub(crate) struct ItemDoc {
     images: Option<Value>,
     #[serde(default, rename = "UserData")]
     user: Option<UserDataDoc>,
+    #[serde(default, rename = "ProviderIds")]
+    known_as: Option<Value>,
 }
 
 impl ItemDoc {
@@ -236,6 +248,19 @@ impl ItemDoc {
         })
     }
 
+    fn listing(self) -> Option<Listing> {
+        let recording = self
+            .known_as
+            .as_ref()
+            .and_then(|known_as| known_as.get(KNOWN_BY_ITS_RECORDING))
+            .and_then(Value::as_str)
+            .and_then(|recording| Mbid::new(recording.trim()).ok());
+        Some(Listing {
+            recording,
+            song: self.song()?,
+        })
+    }
+
     pub(crate) fn with_albums(self, albums: Vec<Album>) -> Option<ArtistAlbums> {
         Some(ArtistAlbums {
             artist: self.artist()?,
@@ -249,6 +274,50 @@ impl ItemDoc {
             songs,
         })
     }
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) struct Listing {
+    pub(crate) recording: Option<Mbid>,
+    pub(crate) song: Song,
+}
+
+impl Listing {
+    fn listed(&self) -> Listed<'_> {
+        Listed {
+            isrcs: Vec::new(),
+            title: &self.song.title,
+            version: None,
+            artists: self
+                .song
+                .artists
+                .iter()
+                .flat_map(ArtistNames::names)
+                .map(String::as_str)
+                .collect(),
+            length: self.song.length,
+            stated: None,
+        }
+    }
+}
+
+pub(crate) fn weighed(
+    identity: &Identity,
+    listings: &[Listing],
+    choosing: &mut Choosing<Song>,
+) -> Option<Song> {
+    let by_recording = listings
+        .iter()
+        .find(|listing| listing.recording.is_some() && listing.recording == identity.recording);
+
+    if let Some(listing) = by_recording {
+        return Some(listing.song.clone());
+    }
+
+    for listing in listings {
+        choosing.weigh(identity, &listing.listed(), listing.song.clone());
+    }
+    None
 }
 
 pub(crate) fn found(artists: ItemsDoc, albums: ItemsDoc, songs: ItemsDoc) -> Found {

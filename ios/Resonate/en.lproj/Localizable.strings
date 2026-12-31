@@ -1097,7 +1097,7 @@
 "providers.missing.sign-in" = "Needs sign-in";
 "providers.off" = "Off";
 "providers.purpose.hifi-api" = "TIDAL through a hifi-api server.";
-"providers.purpose.jellyfin" = "Your own Jellyfin or Emby server, browsed and played where it is.";
+"providers.purpose.jellyfin" = "Your own Jellyfin or Emby server, played where it is or downloaded from.";
 "providers.purpose.monochrome" = "The track streamer behind Monochrome.";
 "providers.purpose.subsonic" = "Your own Subsonic, Navidrome or compatible server, sending its original files.";
 "providers.purpose.tidal" = "Your TIDAL subscription, lossless only, signed in with your own client ID.";

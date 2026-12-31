@@ -13,7 +13,7 @@ use crate::{
         field::Field,
         kit,
         root::RootView,
-        settings::{Entered, Rows, SettingsFields, action, note, reading},
+        settings::{Entered, Group, Rows, SettingsFields, action, note, reading},
     },
     words,
 };
@@ -452,7 +452,7 @@ impl RootView {
         let signed_in = !app.online.apple_music_session.trim().is_empty();
 
         if signed_in {
-            return kit::rows()
+            let body = kit::rows()
                 .child(reading(
                     words::settings_apple_music::account(),
                     words::settings_apple_music::signed_in(),
@@ -465,7 +465,10 @@ impl RootView {
                     |this, _, cx| this.sign_out_of_apple_music(cx),
                     self,
                     cx,
-                )))
+                )));
+
+            return self
+                .with_the_roles_of(Group::AppleMusic, body, cx)
                 .note(words::settings_apple_music::account_note());
         }
 
@@ -482,7 +485,7 @@ impl RootView {
             words::settings_apple_music::sign_in_label()
         };
 
-        kit::rows()
+        let body = kit::rows()
             .child(self.apple_music_row(AppleMusicField::AppleId, cx))
             .child(self.apple_music_row(AppleMusicField::Password, cx))
             .child(kit::action_row().child(action(
@@ -493,7 +496,8 @@ impl RootView {
                 |this, window, cx| this.sign_in_to_apple_music(window, cx),
                 self,
                 cx,
-            )))
+            )));
+        self.with_the_roles_of(Group::AppleMusic, body, cx)
             .note(words::settings_apple_music::account_note())
     }
 }

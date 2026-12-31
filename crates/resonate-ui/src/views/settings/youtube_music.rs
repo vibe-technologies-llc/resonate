@@ -14,7 +14,7 @@ use crate::{
         field::Field,
         kit,
         root::RootView,
-        settings::{Entered, Rows, SettingsFields, action, note, switch_row},
+        settings::{Entered, Group, Rows, SettingsFields, action, note, switch_row},
     },
     words,
 };
@@ -564,7 +564,8 @@ impl RootView {
             Some(said) => body.note(said),
             None => body,
         };
-        body.note(words::settings_youtube_music::youtube_music_note())
+        self.with_the_roles_of(Group::YoutubeMusic, body, cx)
+            .note(words::settings_youtube_music::youtube_music_note())
     }
 }
 

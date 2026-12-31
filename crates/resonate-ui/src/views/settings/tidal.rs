@@ -19,7 +19,7 @@ use crate::{
         kit,
         root::RootView,
         settings::{
-            Entered, Rows, SettingsFields, action, note,
+            Entered, Group, Rows, SettingsFields, action, note,
             subsonic::{not_a_server, reads_as_a_server},
             switch_row,
         },
@@ -627,33 +627,35 @@ impl RootView {
         }
 
         let allowed = cx.global::<ResonateApp>().online.hosted_services;
-        body.child(self.in_the_ring(
-            "hosted-services",
-            switch_row(
-                words::settings_tidal::ask_the_hosted_services(),
-                words::settings_tidal::off_hifi_api_and_monochrome_are(),
-                allowed,
+        let body = body
+            .child(self.signing_in_to_tidal(cx))
+            .child(self.in_the_ring(
                 "hosted-services",
-            ),
-            move |this, _, cx| this.set_hosted_services(!allowed, cx),
-            cx,
-        ))
-        .child(self.signing_in_to_tidal(cx))
-        .note(words::settings_tidal::tidal_note())
+                switch_row(
+                    words::settings_tidal::ask_the_hosted_services(),
+                    words::settings_tidal::off_hifi_api_and_monochrome_are(),
+                    allowed,
+                    "hosted-services",
+                ),
+                move |this, _, cx| this.set_hosted_services(!allowed, cx),
+                cx,
+            ));
+        self.with_the_roles_of(Group::Tidal, body, cx)
+            .note(words::settings_tidal::tidal_note())
     }
 
     pub(super) fn resonate_key_group(&mut self, cx: &mut Context<Self>) -> Rows {
         let account = TidalAccount::HifiSecret;
-        kit::rows()
-            .child(kit::field(
-                account.label(),
-                self.text_field(
-                    account.id(),
-                    &self.tidal_field(account, cx),
-                    |this, window, cx| this.leave_the_account(window, cx),
-                    cx,
-                ),
-            ))
+        let body = kit::rows().child(kit::field(
+            account.label(),
+            self.text_field(
+                account.id(),
+                &self.tidal_field(account, cx),
+                |this, window, cx| this.leave_the_account(window, cx),
+                cx,
+            ),
+        ));
+        self.with_the_roles_of(Group::ResonateKey, body, cx)
             .note(SharedString::from(
                 words::settings_tidal::resonate_key_note(RESONATE_HOST),
             ))

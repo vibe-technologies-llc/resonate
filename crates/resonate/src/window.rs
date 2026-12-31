@@ -259,7 +259,6 @@ pub(crate) fn launch(cli: Cli, config: Config, library: Arc<Library>) -> Result<
             signs_in: providers::signs_in(),
             spotify: online::signs_in_to_spotify(&config),
             checks_youtube_music: providers::checks_youtube_music(settings_path(&cli).ok()),
-            reaches_services: providers::reaches_services(),
             signs_in_to_youtube_music: providers::signs_in_to_youtube_music(),
             signs_in_to_jellyfin: providers::signs_in_to_jellyfin(),
             signs_in_to_apple_music: providers::signs_in_to_apple_music(),

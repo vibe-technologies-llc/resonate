@@ -258,7 +258,8 @@ pub use crate::{
     },
     services::{
         AppleMusicLogin, HostedServices, Hosting, JellyfinLogin, JellyfinSession, Key, Reachable,
-        ServiceAccount, SubsonicLogin, TidalLogin, YoutubeMusicLogin, planned, reachable,
+        ServiceAccount, ServiceKind, SubsonicLogin, TidalLogin, YoutubeMusicLogin, planned,
+        reachable,
     },
     share::Shared,
     sheet::{

@@ -656,7 +656,6 @@ impl RootView {
             Group::Tidal => self.tidal_group(cx),
             Group::AppleMusic => self.apple_music_group(cx),
             Group::Spotify => self.spotify_group(cx),
-            Group::Backends => self.backends_group(cx),
             Group::Resuming => self.resuming_group(cx),
             Group::History => self.history_group(cx),
             Group::Shuffling => self.shuffling_group(cx),
@@ -861,7 +860,6 @@ impl RootView {
             Group::AppleMusic => self.sign_out_of_apple_music(cx),
             Group::Spotify => self.forget_the_spotify_account(cx),
             Group::YoutubeMusic => self.forget_youtube_music(cx),
-            Group::Backends => self.put_the_backends_back(cx),
             Group::RoomCorrection => self.correct_the_room(None, cx),
 
             Group::Speakers => {
@@ -886,6 +884,8 @@ impl RootView {
             Group::KeyBindings => self.put_every_key_back(cx),
             _ => {}
         }
+
+        self.put_the_roles_back(group, cx);
 
         for key in group.keys() {
             self.forget(*key, cx);
@@ -1025,8 +1025,7 @@ impl RootView {
                 .spotify_refresh_token
                 .trim()
                 .is_empty();
-        let backends_moved =
-            cx.global::<ResonateApp>().online.backends != resonate_providers::Backends::default();
+        let backends = cx.global::<ResonateApp>().online.backends.clone();
         let youtube_music_given = {
             let online = &cx.global::<ResonateApp>().online;
             online.youtube_music
@@ -1079,7 +1078,7 @@ impl RootView {
             spotify_given,
             resonate_key_given,
             youtube_music_given,
-            backends_moved,
+            backends,
             suggestion_algorithm: cx.global::<ResonateApp>().online.suggestion_algorithm,
             convolving,
             speakers_moved,

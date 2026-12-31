@@ -321,7 +321,6 @@ pub(crate) enum Group {
     AppleMusic,
     YoutubeMusic,
     Spotify,
-    Backends,
     Lastfm,
     Submitting,
     Syncing,
@@ -352,7 +351,7 @@ pub(crate) enum Group {
 }
 
 impl Group {
-    pub(crate) const ALL: [Self; 92] = [
+    pub(crate) const ALL: [Self; 91] = [
         Self::Device,
         Self::Setups,
         Self::DeviceVolume,
@@ -417,7 +416,6 @@ impl Group {
         Self::AppleMusic,
         Self::YoutubeMusic,
         Self::Spotify,
-        Self::Backends,
         Self::Lastfm,
         Self::Submitting,
         Self::Syncing,
@@ -1068,14 +1066,6 @@ impl Group {
                 hint: words::settings_find::spotify_hint(),
                 also_called: words::settings_find::spotify_account_sign_in_playlists_liked(),
                 keys: &[ConfigKey::SpotifyClientId, ConfigKey::SpotifyRefreshToken],
-            },
-            Self::Backends => Described {
-                category: Category::Accounts,
-                page: None,
-                title: words::settings_find::stream_and_download(),
-                hint: words::settings_find::backends_hint(),
-                also_called: words::settings_find::stream_download_backends_keep_play_in_place(),
-                keys: &[ConfigKey::Backends],
             },
             Self::Lastfm => Described {
                 category: Category::Accounts,

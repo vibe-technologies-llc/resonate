@@ -708,15 +708,6 @@ pub enum YoutubeMusicConnection {
     CouldNotCheck,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct ServiceRoles {
-    pub scheme: String,
-    pub title: &'static str,
-    pub offered: Roles,
-}
-
-pub type ReachesServices = Arc<dyn Fn(&Online) -> Vec<ServiceRoles> + Send + Sync>;
-
 pub type ChecksYoutubeMusic = Arc<dyn Fn(&Online) -> Option<YoutubeMusicConnection> + Send + Sync>;
 
 #[derive(Clone, PartialEq, Eq)]

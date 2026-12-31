@@ -1588,8 +1588,8 @@ iOS, `cargo clippy -p resonate-mobile --target aarch64-apple-ios` with the envir
 
 ## Services played in place
 
-`served.rs` is the phones' half of `providers.md`'s *A Subsonic server played in place*, *A Jellyfin or Emby server
-played in place* and *Other services played in place*: Subsonic, Jellyfin or Emby, TIDAL, the keyed Resonate server, hifi-api and Monochrome
+`served.rs` is the phones' half of `providers.md`'s *A Subsonic server played in place*, *A Jellyfin or Emby server*
+and *Other services played in place*: Subsonic, Jellyfin or Emby, TIDAL, the keyed Resonate server, hifi-api and Monochrome
 browsed and played where they are, never copied into the document catalog. The front end hands the
 download accounts that are on and ready (`serve_from(Vec<DownloadAccount>)`, the list a download is
 given; empty while online is off). `Downloads::planned` turns the accounts into the desktop's plan (`DownloadAccount::service_account`,
@@ -1597,8 +1597,8 @@ then `resonate_library::planned` under the hosted switch, each service tagged wi
 from, `providers.md`'s *Writing one*: readiness, a hifi-api key as the `resonate` service beside the
 `hifi-api` the account names, one fixed order, the first account of a scheme kept), and
 `Downloads::in_place_of` builds each service as a download would (`Downloads::reached`, one
-construction for both; a TIDAL account hands a rotated token to `refreshed_tidal_token`, a Jellyfin password account the device id it minted to `minted_jellyfin_devices`, which the front end keeps as the account's `device`). Jellyfin is
-in-place only: `Reachable::offers` gives it no download role, which leaves it out of `find`, so a want is never asked of it (`a_jellyfin_server_is_browsed_and_its_song_is_queued_and_played_and_is_never_asked_for_a_want`).
+construction for both; a TIDAL account hands a rotated token to `refreshed_tidal_token`, a Jellyfin password account the device id it minted to `minted_jellyfin_devices`, which the front end keeps as the account's `device`). Jellyfin
+is browsed, played and asked for a want as the others are (`a_jellyfin_server_is_browsed_and_its_song_is_queued_and_played`).
 The plan is compared with the one held, so a call with the same accounts and roles builds nothing and every
 read may bind first; a service whose account stands keeps its `Arc` (one TIDAL session). One slot
 (`Arc<RwLock<Vec<Service>>>`) is read on each open by a `resonate_library::PlayedInPlace` per scheme of
@@ -1845,7 +1845,7 @@ playing at the next `serve_from`, which a front end calls after a change.
 title, the roles it offers and the ones on), which is all a settings screen draws, so neither phone
 holds a list of its own. A service with stream off is browsed and downloaded from and its songs are
 `NotOffered`; one with download off plays, and a download, a keep of its song or another version
-from it is `NoProvider`; a service that offers no download (Jellyfin) is never said to be off
+from it is `NoProvider`; a service that offers no download is never said to be off
 (`each_service_says_the_roles_it_offers_and_the_ones_left_on`,
 `a_service_that_may_not_stream_is_browsed_and_downloaded_from_but_plays_nothing`,
 `a_service_that_may_not_download_is_played_and_nothing_is_taken_from_it`,

@@ -12,9 +12,13 @@ use resonate_engine::{
 };
 use resonate_library::{Ceiling, HistoryKept, MinimumLength, MusicExtensions, MusicFilters};
 use resonate_listen::{CLIP_BY_DEFAULT, Listening};
+use resonate_providers::Backends;
 use resonate_words::{LanguageChoice, RegionChoice};
 
-use crate::{Synchronised, Tabs, WindowButtons, views::settings::find::Group};
+use crate::{
+    Synchronised, Tabs, WindowButtons,
+    views::settings::{backends::a_role_is_off, find::Group},
+};
 
 pub(crate) const HISTORY_KEPT: HistoryKept = HistoryKept::Forever;
 pub(crate) const RECOMPRESS_TO: Ceiling = Ceiling::Kept;
@@ -73,7 +77,7 @@ pub(crate) struct Standing {
     pub(crate) spotify_given: bool,
     pub(crate) resonate_key_given: bool,
     pub(crate) youtube_music_given: bool,
-    pub(crate) backends_moved: bool,
+    pub(crate) backends: Backends,
     pub(crate) suggestion_algorithm: SuggestionAlgorithm,
     pub(crate) convolving: bool,
     pub(crate) speakers_moved: bool,
@@ -122,7 +126,7 @@ impl Standing {
             spotify_given: false,
             resonate_key_given: false,
             youtube_music_given: false,
-            backends_moved: false,
+            backends: Backends::default(),
             suggestion_algorithm: SuggestionAlgorithm::default(),
             convolving: false,
             speakers_moved: false,
@@ -135,6 +139,7 @@ static AS_BUILT: LazyLock<Standing> = LazyLock::new(Standing::as_built);
 
 pub(crate) fn differs(group: Group, standing: &Standing) -> bool {
     switched_from_as_built(group, &standing.switches)
+        || a_role_is_off(group, &standing.backends)
         || differs_but_for_its_switches(group, standing)
 }
 
@@ -241,7 +246,6 @@ fn differs_but_for_its_switches(group: Group, standing: &Standing) -> bool {
         Group::AppleMusic => standing.apple_music_given,
         Group::Spotify => standing.spotify_given,
         Group::YoutubeMusic => standing.youtube_music_given,
-        Group::Backends => standing.backends_moved,
         Group::Lookups => standing.suggestion_algorithm != SuggestionAlgorithm::default(),
 
         Group::Colour => {

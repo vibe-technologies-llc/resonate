@@ -670,6 +670,16 @@ so `editing` sees it.
     (`a_song_asked_for_before_any_provider_was_set_up_is_fetched_once_one_is`).
   - A server address must begin `http://` or `https://` with a host (`reads_as_a_server`); else a
     toast, nothing stored.
+- **Every music service is set to stream, to download, both or neither in its own account group**
+  (`views/settings/backends.rs`): `with_the_roles_of` draws a *Stream from* and a *Download from*
+  switch (`backend-<scheme>-stream`, `backend-<scheme>-download`) under the group's fields and sign-in,
+  whether or not the account is signed in, so a choice stands before the first sign-in; TIDAL's group
+  holds hifi-api's and Monochrome's beside its own. `group_of` matches every `ServiceKind`, so a new
+  service does not compile without a group. A service with both off says so under them. The group's
+  undo turns its services' roles on again and leaves the others' (`put_the_roles_back`,
+  `a_role_is_off`), and no group claims `ConfigKey::Backends`, since the table is shared
+  (`every_service_shows_its_stream_and_download_switches_in_its_own_accounts_group`,
+  `putting_the_jellyfin_group_back_turns_its_own_roles_on_again_and_leaves_the_others`).
 - **Jellyfin is signed in to with Quick Connect from its group** (`views/settings/jellyfin.rs`): the
   `SignsInToJellyfin` seam (`Lookups::signs_in_to_jellyfin`, the binary's `QuickConnects`;
   `JellyfinBegun`, `JellyfinSignIn`, `JellyfinSession` with its token withheld) behind *Sign in with

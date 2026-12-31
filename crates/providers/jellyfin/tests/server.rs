@@ -8,10 +8,13 @@ use std::{
 
 use flate2::{Compression, write::GzEncoder};
 use parking_lot::Mutex;
+use resonate_core::Mbid;
 use resonate_jellyfin::{
     Flavour, Id, Jellyfin, KeptSession, Named, Patience, PlaysInPlace as _, QuickConnect, Server,
 };
-use resonate_providers::{Error, ProviderOp, Unfollowed};
+use resonate_providers::{
+    Delivery, Error, Extension, Identity, Obtained, Opened, Provider as _, ProviderOp, Unfollowed,
+};
 
 const AUDIO: &[u8] = b"fLaC and the rest of the file";
 const TOKEN: &str = "token-1";
@@ -1887,4 +1890,134 @@ fn a_stream_that_keeps_coming_is_read_however_long_it_takes_in_all() {
 
     assert!(started.elapsed() > IMPATIENT);
     assert_eq!(bytes, AUDIO);
+}
+
+const PAPER_BOATS: &str = "83d91898-7763-47d7-b03b-b92132375c47";
+const LISTINGS_A_PAGE: usize = 100;
+const LISTING_PAGES_AT_MOST: usize = 5;
+
+fn wanted() -> Identity {
+    Identity {
+        artist: Some("Example Band".to_owned()),
+        length: Some(Duration::from_secs(286)),
+        ..Identity::named("Paper Boats")
+    }
+}
+
+fn holding(listed: &'static str, total: usize) -> impl Fn(&Asked, usize) -> Canned {
+    move |asked, nth| {
+        if asked.parameter("SearchTerm").is_some() && asked.carries_the_token() {
+            return items(listed, total);
+        }
+        library(asked, nth)
+    }
+}
+
+fn taken(obtained: Obtained) -> (String, Extension, Vec<u8>) {
+    let Obtained::Found(Delivery::Stream {
+        key,
+        extension,
+        opening,
+    }) = obtained
+    else {
+        panic!("the server holds the song");
+    };
+    let Opened::Reading { mut reader, length } = opening.open().expect("the song opens") else {
+        panic!("the song is still there");
+    };
+    let mut bytes = Vec::new();
+
+    reader.read_to_end(&mut bytes).expect("the whole song");
+
+    assert_eq!(length, Some(bytes.len() as u64));
+    (key.into(), extension, bytes)
+}
+
+#[test]
+fn a_song_named_alike_is_delivered_as_the_server_stores_it() {
+    let fake = Fake::serving(holding(
+        r#"{"Id":"so-7","Name":"Paper Boats","Artists":["Another Band"],"RunTimeTicks":2860000000,"Container":"flac"},
+           {"Id":"so-8","Name":"Paper Boats","Artists":["Example Band"],"RunTimeTicks":4000000000,"Container":"flac"},
+           {"Id":"so-1","Name":"Paper Boats","Artists":["Example Band"],"RunTimeTicks":2860000000,"Container":"flac"}"#,
+        3,
+    ));
+
+    let (key, extension, bytes) = taken(fake.jellyfin().find(&wanted()).expect("an answer"));
+
+    assert_eq!(key, "so-1");
+    assert_eq!(extension.as_str(), "flac");
+    assert_eq!(bytes, AUDIO);
+    assert_eq!(
+        fake.heard_at("/Audio/so-1/stream")[0].parameter("static"),
+        Some("true")
+    );
+}
+
+#[test]
+fn a_song_known_by_its_recording_is_taken_whatever_it_is_named() {
+    let fake = Fake::serving(holding(
+        r#"{"Id":"so-1","Name":"Paper Boats (take two)","Container":"flac","ProviderIds":{"MusicBrainzRecording":"83d91898-7763-47d7-b03b-b92132375c47"}}"#,
+        1,
+    ));
+    let identity = Identity {
+        recording: Mbid::new(PAPER_BOATS).ok(),
+        ..Identity::named("Paper Boats")
+    };
+
+    let (key, _, _) = taken(fake.jellyfin().find(&identity).expect("an answer"));
+
+    assert_eq!(key, "so-1");
+}
+
+#[test]
+fn a_song_the_server_holds_only_under_another_artist_is_not_found() {
+    let fake = Fake::serving(holding(
+        r#"{"Id":"so-7","Name":"Paper Boats","Artists":["Another Band"],"RunTimeTicks":2860000000,"Container":"flac"}"#,
+        1,
+    ));
+
+    assert!(matches!(
+        fake.jellyfin().find(&wanted()),
+        Ok(Obtained::Nothing)
+    ));
+}
+
+#[test]
+fn a_song_with_nothing_to_tell_it_by_is_never_asked_for() {
+    let fake = Fake::serving(library);
+
+    assert!(matches!(
+        fake.jellyfin().find(&Identity::named("Paper Boats")),
+        Ok(Obtained::Nothing)
+    ));
+    assert!(fake.heard().is_empty());
+}
+
+#[test]
+fn a_search_for_a_song_over_a_vast_library_stops_at_the_most_pages() {
+    let fake = Fake::serving(|asked, nth| {
+        if asked.parameter("SearchTerm").is_none() || !asked.carries_the_token() {
+            return library(asked, nth);
+        }
+
+        let entries: Vec<String> = (0..LISTINGS_A_PAGE)
+            .map(|song| {
+                format!(r#"{{"Id":"x-{nth}-{song}","Name":"Paper Boats","Container":"flac"}}"#)
+            })
+            .collect();
+        items(&entries.join(","), CLAIMED_TOTAL)
+    });
+
+    let answer = fake.jellyfin().find(&wanted());
+    let starts: Vec<_> = fake
+        .heard_at(&format!("/Users/{USER_ID}/Items"))
+        .iter()
+        .map(|asked| asked.parameter("StartIndex").map(str::to_owned))
+        .collect();
+    let expected: Vec<_> = (0..LISTING_PAGES_AT_MOST)
+        .map(|page| Some((page * LISTINGS_A_PAGE).to_string()))
+        .collect();
+
+    assert!(matches!(answer, Ok(Obtained::Nothing)));
+    assert_eq!(starts, expected);
 }

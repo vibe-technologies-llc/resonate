@@ -6,17 +6,18 @@ use std::{
 };
 
 use parking_lot::Mutex;
-use resonate_core::{MediaLocation, SourceId};
+use resonate_core::{MediaLocation, SourceId, titles};
 pub use resonate_fetch::Patience;
 use resonate_fetch::{
-    Seeking, Trusted, Unanswered, asking_agent, configured, downloading_agent, escaped, followed,
-    is_a_document, retry_after_of, unreached,
+    Ranged, Seeking, Trusted, Unanswered, asking_agent, configured, downloading_agent, escaped,
+    followed, is_a_document, retry_after_of, unreached,
 };
 pub use resonate_providers::{
     Album, AlbumSongs, Artist, ArtistAlbums, Found, Id, Named, PlaysInPlace, Song, Streamed,
 };
 use resonate_providers::{
-    Error, Pacing, ProviderOp, Result, is_a_page, not_offered, songs_of_an_artist,
+    Choosing, Delivery, Error, Extension, Identity, Obtained, Opened, Opening, Pacing, Provider,
+    ProviderOp, Result, is_a_page, not_offered, songs_of_an_artist,
 };
 use serde::de::DeserializeOwned;
 use ureq::{Agent, Body, RequestBuilder, http};
@@ -25,7 +26,7 @@ use uuid::Uuid;
 pub use crate::quick_connect::{
     A_QUICK_CONNECT_LAPSES_AFTER, Approving, QUICK_CONNECT_ASKED_EVERY, QuickConnect, SignedIn,
 };
-use crate::served::{Authenticated, ItemDoc, ItemsDoc, found};
+use crate::served::{Authenticated, ItemDoc, ItemsDoc, found, weighed};
 
 mod quick_connect;
 mod served;
@@ -36,6 +37,9 @@ const DEVICE: &str = "Resonate";
 const VERSION: &str = env!("CARGO_PKG_VERSION");
 const EMBY_ROUTE: &str = "/emby";
 const ITEM_FIELDS: &str = "ChildCount,ItemCounts";
+const LISTING_FIELDS: &str = "ProviderIds";
+const LISTINGS_A_PAGE: usize = 100;
+const LISTING_PAGES_AT_MOST: usize = 5;
 const ARTISTS_A_PAGE: usize = 500;
 const ARTIST_PAGES_AT_MOST: usize = 40;
 const BROWSED_AT_MOST: usize = 20;
@@ -819,29 +823,95 @@ impl Jellyfin {
         Named::read(location, &self.source).filter(|named| !matches!(named, Named::Mix(_)))
     }
 
-    pub fn streamed(&self, id: &Id) -> Result<Streamed> {
-        let op = ProviderOp::Stream;
+    fn as_stored(&self, id: &Id, op: ProviderOp) -> Result<(String, http::Response<Body>)> {
         let id = self.item_id(id, op)?;
         let url_of = |session: &Session| {
             session.reopenable_url(&format!("/Audio/{id}/stream"), &[("static", "true")])
         };
 
         let response = self.asked(&self.downloading, op, &Call::Get, None, url_of)?;
-        let media_type = response.body().mime_type().map(str::to_owned);
 
-        if is_a_document(media_type.as_deref()) {
+        if is_a_document(response.body().mime_type()) {
             return Err(self.unreadable(op));
         }
 
         let session = self.session(None)?;
+        Ok((url_of(&session), response))
+    }
+
+    pub fn streamed(&self, id: &Id) -> Result<Streamed> {
+        let (url, response) = self.as_stored(id, ProviderOp::Stream)?;
+        let media_type = response.body().mime_type().map(str::to_owned);
+
         let reader = Seeking::continuing(
             self.downloading.clone(),
-            url_of(&session),
+            url,
             response,
             self.patience.resumed_after,
         );
         let length = reader.length();
         Ok(Streamed::seeking(reader, length, media_type))
+    }
+
+    fn downloaded(&self, id: &Id) -> Result<Opened> {
+        let (url, response) = self.as_stored(id, ProviderOp::Download)?;
+
+        let reader = Ranged::continuing(
+            self.downloading.clone(),
+            url,
+            response,
+            self.patience.resumed_after,
+        );
+        Ok(Opened::Reading {
+            length: reader.length(),
+            reader: Box::new(reader),
+        })
+    }
+
+    fn listed(&self, title: &str, start: usize, deadline: Instant) -> Result<ItemsDoc> {
+        let op = ProviderOp::Search;
+        let response = self.asked(&self.asking, op, &Call::Get, Some(deadline), |session| {
+            session.url(
+                &format!("/Users/{}/Items", session.user),
+                &[
+                    ("IncludeItemTypes", "Audio"),
+                    ("SearchTerm", title),
+                    ("Recursive", "true"),
+                    ("Fields", LISTING_FIELDS),
+                    ("StartIndex", &start.to_string()),
+                    ("Limit", &LISTINGS_A_PAGE.to_string()),
+                ],
+            )
+        })?;
+
+        let bytes = self.read_whole(op, response)?;
+        self.document(&bytes, op)
+    }
+
+    fn held_as(&self, identity: &Identity) -> Result<Option<Song>> {
+        let deadline = Instant::now() + self.patience.answered_within;
+        let whole = identity.title.trim();
+        let bare = titles::bare(whole);
+        let mut choosing = Choosing::default();
+
+        for title in std::iter::once(whole).chain((bare != whole).then_some(bare)) {
+            for page in 0..LISTING_PAGES_AT_MOST {
+                let listed = self.listed(title, page * LISTINGS_A_PAGE, deadline)?;
+                let listed_here = listed.listed();
+
+                if let Some(song) = weighed(identity, &listed.listings(), &mut choosing) {
+                    return Ok(Some(song));
+                }
+
+                if listed_here < LISTINGS_A_PAGE {
+                    break;
+                }
+            }
+        }
+        Ok(choosing.chosen().map(|(song, taken)| {
+            tracing::debug!(song = %song.id, ?taken, "the Jellyfin server holds the song");
+            song
+        }))
     }
 }
 
@@ -864,10 +934,6 @@ impl PlaysInPlace for Jellyfin {
 
     fn album(&self, id: &Id) -> Result<AlbumSongs> {
         Self::album(self, id)
-    }
-
-    fn delivers_songs(&self) -> bool {
-        false
     }
 
     fn search(&self, words: &str) -> Result<Found> {
@@ -904,6 +970,37 @@ impl PlaysInPlace for Jellyfin {
 
     fn favour(&self, song: &Id, favoured: bool) -> Result<()> {
         Self::favour(self, song, favoured)
+    }
+}
+
+impl Provider for Jellyfin {
+    fn source(&self) -> &SourceId {
+        &self.source
+    }
+
+    fn find(&self, identity: &Identity) -> Result<Obtained> {
+        if identity.title.trim().is_empty()
+            || (identity.recording.is_none() && !identity.may_be_listed())
+        {
+            return Ok(Obtained::Nothing);
+        }
+
+        let Some(song) = self.held_as(identity)? else {
+            return Ok(Obtained::Nothing);
+        };
+        let Some(extension) = song
+            .suffix
+            .as_deref()
+            .and_then(|suffix| Extension::new(suffix).ok())
+        else {
+            return Ok(Obtained::Nothing);
+        };
+        let downloading = self.clone();
+        Ok(Obtained::Found(Delivery::Stream {
+            key: song.id.as_str().into(),
+            extension,
+            opening: Opening::new(move || downloading.downloaded(&song.id)),
+        }))
     }
 }
 

@@ -215,13 +215,13 @@ enum Reached {
 }
 
 impl Reached {
-    fn provider(self) -> Option<Box<dyn Provider>> {
+    fn provider(self) -> Box<dyn Provider> {
         match self {
-            Self::Monochrome(service) => Some(Box::new(service)),
-            Self::Subsonic(service) => Some(Box::new(service)),
-            Self::Tidal(service) => Some(Box::new(service)),
-            Self::HifiApi(service) => Some(Box::new(service)),
-            Self::Jellyfin(_) => None,
+            Self::Monochrome(service) => Box::new(service),
+            Self::Subsonic(service) => Box::new(service),
+            Self::Tidal(service) => Box::new(service),
+            Self::HifiApi(service) => Box::new(service),
+            Self::Jellyfin(service) => Box::new(service),
         }
     }
 
@@ -891,8 +891,7 @@ impl Downloads {
 
         for planned in planned {
             let provider = planned.account.provider;
-            let Some(searching) = self.reached(&planned.reachable).and_then(Reached::provider)
-            else {
+            let Some(searching) = self.reached(&planned.reachable).map(Reached::provider) else {
                 continue;
             };
 

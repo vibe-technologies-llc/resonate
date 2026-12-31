@@ -1173,7 +1173,7 @@
     <string name="provider_detail_monochrome">שרת Monochrome, או זה המתארח</string>
     <string name="provider_detail_hifi_api">שרת hifi-api, או זה המתארח</string>
     <string name="provider_detail_subsonic">שרת Subsonic או Navidrome משלך</string>
-    <string name="provider_detail_jellyfin">שרת Jellyfin או Emby משלך, שמעיינים בו ומנגנים ממנו במקום</string>
+    <string name="provider_detail_jellyfin">שרת Jellyfin או Emby משלך, לניגון במקום או להורדה</string>
     <string name="provider_detail_tidal">המינוי שלך ל-TIDAL</string>
     <string name="provider_ready">מוכן</string>
     <string name="provider_missing_server">נדרשת כתובת שרת</string>

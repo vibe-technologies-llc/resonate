@@ -4,7 +4,7 @@ use std::{
     time::{Duration, Instant},
 };
 
-use gpui::{Action, BorrowAppContext as _, Keystroke, OperatingSystem, TestAppContext};
+use gpui::{Action, Keystroke, OperatingSystem, TestAppContext};
 use parking_lot::Mutex;
 use resonate_core::{SuggestionAlgorithm, Switch};
 use resonate_library::{Ceiling, Library, MusicExtensions};
@@ -1025,45 +1025,52 @@ fn a_key_taken_away_writes_what_is_left_and_putting_it_back_clears_the_entry(
     assert!(pane.app(|app| app.keys.is_empty()));
 }
 
-fn reaching_tidal_and_jellyfin() -> crate::ReachesServices {
-    Arc::new(|_| {
-        vec![
-            crate::ServiceRoles {
-                scheme: "tidal".to_owned(),
-                title: "TIDAL",
-                offered: resonate_providers::Roles::BOTH,
-            },
-            crate::ServiceRoles {
-                scheme: "jellyfin".to_owned(),
-                title: "Jellyfin",
-                offered: resonate_providers::Roles {
-                    stream: true,
-                    download: false,
-                },
-            },
-        ]
-    })
-}
+#[gpui::test]
+fn every_service_shows_its_stream_and_download_switches_in_its_own_accounts_group(
+    cx: &mut TestAppContext,
+) {
+    let mut pane = Pane::open(cx);
 
-fn reaching_services(pane: &mut Pane) {
-    pane.driven.cx.update(|_, cx| {
-        cx.update_global::<ResonateApp, _>(|global, _| {
-            global.reaches_services = Some(reaching_tidal_and_jellyfin());
-        });
-    });
+    pane.category(Category::Accounts);
+
+    for service in resonate_library::ServiceKind::ALL {
+        for role in ["stream", "download"] {
+            pane.reach(format!("backend-{}-{role}-track", service.scheme()).leak());
+        }
+    }
 }
 
 #[gpui::test]
-fn each_service_shows_a_switch_for_each_role_it_offers(cx: &mut TestAppContext) {
+fn putting_the_jellyfin_group_back_turns_its_own_roles_on_again_and_leaves_the_others(
+    cx: &mut TestAppContext,
+) {
     let mut pane = Pane::open(cx);
+    let chosen = |pane: &mut Pane, scheme: &str| pane.app(|app| app.online.backends.chosen(scheme));
 
-    reaching_services(&mut pane);
     pane.category(Category::Accounts);
+    pane.pressing("backend-jellyfin-stream-track", 1);
+    pane.pressing("backend-tidal-stream-track", 1);
 
-    pane.reach("backend-tidal-stream-track");
-    pane.reach("backend-tidal-download-track");
-    pane.reach("backend-jellyfin-stream-track");
-    pane.not_drawn("backend-jellyfin-download-track");
+    let download_only = resonate_providers::Roles {
+        stream: false,
+        download: true,
+    };
+
+    assert_eq!(chosen(&mut pane, "jellyfin"), download_only);
+
+    let root = pane.driven.root.clone();
+
+    pane.driven.cx.update(|_, cx| {
+        root.update(cx, |root, cx| {
+            root.put_back(crate::views::settings::Group::Jellyfin, cx);
+        });
+    });
+
+    assert_eq!(
+        chosen(&mut pane, "jellyfin"),
+        resonate_providers::Roles::BOTH
+    );
+    assert_eq!(chosen(&mut pane, "tidal"), download_only);
 }
 
 #[gpui::test]
@@ -1072,7 +1079,6 @@ fn turning_tidals_download_off_writes_the_table_and_takes_its_provider_away(
 ) {
     let mut pane = Pane::open(cx);
 
-    reaching_services(&mut pane);
     pane.category(Category::Accounts);
 
     let written = pane.pressing("backend-tidal-download-track", 1);
@@ -1102,7 +1108,6 @@ fn turning_tidals_download_off_writes_the_table_and_takes_its_provider_away(
 fn the_backend_switches_are_found_by_search(cx: &mut TestAppContext) {
     let mut pane = Pane::open(cx);
 
-    reaching_services(&mut pane);
     pane.driven
         .focus_on(|root, cx| root.settings_fields.read(cx).finding.clone());
     pane.driven.cx.simulate_input("download");
