@@ -794,6 +794,7 @@ impl RootView {
         let opened = match row {
             Row::Artist(_) => Some((Icon::Artists, words::menu::open_artist())),
             Row::Album(_) => Some((Icon::Albums, words::menu::open_album())),
+
             Row::Heading(_) | Row::Mix(_) | Row::Station(_) | Row::Broadcast(_) | Row::Song(_) => {
                 None
             }
@@ -1009,9 +1010,11 @@ fn describe(row: &Row) -> (String, Option<String>, Option<String>) {
             )
             .filter(|said| !said.is_empty()),
         ),
+
         Row::Mix(mix) | Row::Station(mix) | Row::Broadcast(mix) => {
             (mix.name.clone(), mix.artist.clone(), None)
         }
+
         Row::Song(song) => (
             song.title.clone(),
             by_line(song),
@@ -1149,9 +1152,11 @@ fn names_served(row: &Row) -> Vec<(&'static str, SharedString)> {
         Row::Heading(_) => (None, None, None),
         Row::Artist(artist) => (None, Some(artist.name.clone()), None),
         Row::Album(album) => (None, album.artist.clone(), Some(album.name.clone())),
+
         Row::Mix(mix) | Row::Station(mix) | Row::Broadcast(mix) => {
             (Some(mix.name.clone()), None, None)
         }
+
         Row::Song(song) => (
             Some(song.title.clone()),
             song.artist_line(),

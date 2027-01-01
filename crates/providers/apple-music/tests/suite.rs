@@ -270,3 +270,29 @@ fn a_live_channel_is_one_song_that_is_never_kept() {
 
     let _ = handle;
 }
+
+#[test]
+fn a_radio_nobody_answers_for_is_a_failure_and_half_of_one_is_listed() {
+    let folder = tempfile::tempdir().expect("a folder");
+
+    let (silent, unanswered) = serving(2, |_, _| "unreadable".to_owned());
+    let (halved, half_answered) = serving(2, |path, _| {
+        if path.starts_with("/v1/editorial") {
+            "unreadable"
+        } else {
+            r#"{"data":[{"id":"ra.u-1","type":"stations","attributes":{"name":"Own Station","playParams":{"format":"tracks"}}}]}"#
+        }
+        .to_owned()
+    });
+
+    let refused = a_listener_at(silent, &folder).radio();
+    let listed = a_listener_at(halved, &folder)
+        .radio()
+        .expect("its own stations");
+
+    assert!(refused.is_err());
+    assert_eq!(listed.stations.len(), 1);
+    assert_eq!(listed.stations[0].name, "Own Station");
+
+    let _ = (unanswered, half_answered);
+}
