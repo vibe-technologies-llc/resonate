@@ -1208,6 +1208,7 @@ mod tests {
                     into.fill(0);
                     into.len()
                 }
+
                 read => read,
             };
 

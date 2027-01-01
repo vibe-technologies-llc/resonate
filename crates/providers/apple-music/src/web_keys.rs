@@ -21,6 +21,7 @@ impl Licensed {
     fn request(&self) -> Value {
         match self {
             Self::LiveChannel => json!({ "event": "beats1" }),
+
             Self::Show { station } => {
                 json!({ "adamId": station, "isLibrary": false, "user-initiated": true })
             }

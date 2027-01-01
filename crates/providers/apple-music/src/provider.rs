@@ -350,7 +350,7 @@ impl AppleMusic {
         Ok(MixSongs { mix, songs })
     }
 
-    fn stations_offered(&self) -> Vec<StationResource> {
+    fn stations_offered(&self) -> Result<Vec<StationResource>> {
         let (own, listed) = std::thread::scope(|scope| {
             let own = scope.spawn(|| self.client.own_stations());
             let listed = self.client.radio_page();
@@ -358,16 +358,20 @@ impl AppleMusic {
         });
         let own = own.unwrap_or_else(|_| Ok(Vec::new()));
 
-        [own, listed]
+        let answered = match (own, listed) {
+            (Ok(own), Ok(listed)) => [own, listed].concat(),
+
+            (Ok(answered), Err(error)) | (Err(error), Ok(answered)) => {
+                tracing::warn!(%error, "some of Apple Music's stations could not be listed");
+                answered
+            }
+
+            (Err(_), Err(error)) => return Err(error),
+        };
+        Ok(answered
             .into_iter()
-            .flat_map(|stations| {
-                stations.unwrap_or_else(|error| {
-                    tracing::warn!(%error, "some of Apple Music's stations could not be listed");
-                    Vec::new()
-                })
-            })
             .filter(StationResource::is_playable)
-            .collect()
+            .collect())
     }
 
     fn mix_of(resource: crate::model::PlaylistResource) -> Option<Mix> {
@@ -646,9 +650,15 @@ impl PlaysInPlace for AppleMusic {
         let (stations, favourites) = std::thread::scope(|scope| {
             let stations = scope.spawn(|| self.stations_offered());
             let favourites = self.favourites();
-            (stations.join().unwrap_or_default(), favourites)
+            (stations.join(), favourites)
         });
         let mut found = favourites?;
+        let stations = stations
+            .unwrap_or_else(|_| Ok(Vec::new()))
+            .unwrap_or_else(|error| {
+                tracing::warn!(%error, "Apple Music's stations could not be listed");
+                Vec::new()
+            });
 
         found
             .mixes
@@ -676,9 +686,12 @@ impl PlaysInPlace for AppleMusic {
 
         self.ready().map_err(|error| self.seam(op, error))?;
 
+        let stations = self
+            .stations_offered()
+            .map_err(|error| self.seam(op, error))?;
         let mut radio = Listings::default();
 
-        for station in self.stations_offered() {
+        for station in stations {
             let Some(mix) = Self::station_as_a_mix(&station) else {
                 continue;
             };
@@ -709,7 +722,9 @@ impl PlaysInPlace for AppleMusic {
             Named::Song(id) if !is_a_station(id.as_str()) => {
                 self.client.station_from_a_song(id.as_str())
             }
+
             Named::Artist(id) => self.client.station_of_an_artist(id.as_str()),
+
             Named::Song(_) | Named::Album(_) | Named::Mix(_) => {
                 return Err(not_offered(&self.source, op));
             }
@@ -775,6 +790,7 @@ impl PlaysInPlace for AppleMusic {
             Named::Song(id) | Named::Mix(id) if is_a_station(id.as_str()) => {
                 format!("station:{}", id.as_str())
             }
+
             Named::Song(id) => format!("song:{}", id.as_str()),
             Named::Album(id) => format!("album:{}", id.as_str()),
             Named::Artist(id) => format!("artist:{}", id.as_str()),

@@ -1141,7 +1141,9 @@ lossless playback needs the password sign-in.
   most `SHOWS_LISTED_AT_MOST` recorded shows, each once) and by a search
   (`a_page_lists_each_station_once_with_those_of_songs_first_and_shows_last`).
   - **`PlaysInPlace::radio` answers them apart** (`has_a_radio`; live, stations, shows, by
-    `kind_of`), which the window's Radio page asks.
+    `kind_of`), which the window's Radio page asks. It is an error only where neither the listener's
+    own stations nor the radio page answered, so an empty page is never a lost connection
+    (`a_radio_nobody_answers_for_is_a_failure_and_half_of_one_is_listed`).
   - **A station of songs** (`StationFormat::Tracks`) gives its next ten each time `mix` is asked, so
     it `goes_on`; its songs are catalog songs, lossless like any other. `station_from` starts one
     from a song (`/v1/me/stations/continuous`) or an artist (`ra.<artist>`)
