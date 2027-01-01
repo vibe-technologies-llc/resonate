@@ -301,6 +301,9 @@ fn served_song_of(location: &MediaLocation, song: &Song) -> ServedSong {
         format: song.suffix.clone(),
         cover: None,
         favourite: None,
+        explicit: song.rating == Rating::Explicit,
+        live: false,
+        downloads: true,
     }
 }
 

@@ -128,6 +128,32 @@ fn a_session_is_saved_owner_only_and_read_back() {
 }
 
 #[test]
+fn a_refreshed_session_is_kept_only_over_the_one_it_was_refreshed_from() {
+    let folder = tempfile::tempdir().expect("a folder");
+    let store = SessionStore::new(folder.path().join("session.json"));
+    let first = Session::new("media-token", "first");
+    let refreshed = Session::new("media-token", "refreshed");
+    let another = Session::new("another-token", "another");
+
+    store.save(&first).expect("saved");
+    store.refresh(&first, &refreshed).expect("refreshed");
+
+    let over_its_own = store.load();
+
+    store.save(&another).expect("another account");
+    store.refresh(&first, &refreshed).expect("passed over");
+
+    let over_another = store.load();
+
+    store.clear().expect("signed out");
+    store.refresh(&another, &refreshed).expect("passed over");
+
+    assert_eq!(over_its_own, Some(refreshed));
+    assert_eq!(over_another, Some(another));
+    assert_eq!(store.load(), None);
+}
+
+#[test]
 fn the_web_bundle_names_the_developer_token() {
     let token = jwt(future_expiry());
     let written = token.clone();

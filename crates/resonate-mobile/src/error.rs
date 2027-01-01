@@ -185,6 +185,11 @@ pub enum Error {
     QuickConnectOff,
     #[error("{}", words::errors::sign_in_cancelled())]
     SignInCancelled,
+    #[error("{}", words::apple_music::not_forgotten())]
+    AppleMusicNotForgotten {
+        #[source]
+        source: Box<resonate_apple_music::Error>,
+    },
     #[error("{}", words::errors::unknown_download())]
     UnknownDownload,
     #[error("{}", words::errors::download_too_large())]
@@ -315,6 +320,10 @@ pub enum Error {
     #[error("{}", words::errors::no_served_server())]
     NoServedServer,
 
+    #[error("{}", words::errors::on_the_air())]
+    OnTheAir,
+    #[error("{}", words::errors::station_silent())]
+    StationSilent,
     #[error("{}", words::errors::explore_already_held())]
     ExploreAlreadyHeld,
     #[error("{}", words::errors::heard(.0.to_string()))]

@@ -38,7 +38,7 @@ pub use error::{Error, Result};
 pub use key_source::{FpsKeySource, KeySource};
 pub use login::{
     PasswordSignIn, begin_password_sign_in, default_session_path, finish_password_sign_in,
-    provision_device_state, refresh_session, sign_in_with_cookie,
+    provision_device_state, refresh_session, sign_in_with_cookie, signed_session,
 };
 pub use model::{
     AlbumResource, ArtistResource, ArtworkUrl, LyricsBody, PlaylistResource, ResourceList,

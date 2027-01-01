@@ -1,5 +1,5 @@
 use std::{
-    collections::BTreeMap,
+    collections::{BTreeMap, BTreeSet},
     mem,
     sync::{
         Arc, OnceLock,
@@ -9,9 +9,11 @@ use std::{
 
 use parking_lot::{Mutex, RwLock};
 use resonate_codec::Sources;
-use resonate_core::{MediaLocation, Resumable, Resumption, SourceId, SuggestionAlgorithm, TrackId};
+use resonate_core::{
+    MediaLocation, Resumable, Resumption, SourceId, SuggestionAlgorithm, TrackId, titles::Rating,
+};
 use resonate_engine::{Command, Placement, QueueItem, QueueRows, Unclaimed};
-use resonate_library::{ExploreSources, PlayedInPlace, Reachable};
+use resonate_library::{ExploreSources, Offers, PlayedInPlace, Reachable, ServiceKind};
 use resonate_providers::{
     Album, Artist, Found, Id, Mix, Named, PlaysInPlace, Roled, Roles, Song, SongCatalog,
 };
@@ -21,6 +23,7 @@ use crate::{
     Error, MobilePlayer, Result, Track,
     documents::location,
     downloads::{DownloadAccount, MusicProvider, Planned, failure_of},
+    explore::ExploreSong,
 };
 
 #[derive(Clone, Debug, PartialEq, Eq, uniffi::Enum)]
@@ -29,10 +32,11 @@ pub enum QueueSong {
     Served { uri: String },
 }
 
-pub(crate) const PLAYED_IN_PLACE: [&str; 6] = [
+pub(crate) const PLAYED_IN_PLACE: [&str; 7] = [
     "subsonic",
     "jellyfin",
     "tidal",
+    "apple-music",
     "resonate",
     "hifi-api",
     "monochrome",
@@ -62,6 +66,8 @@ pub struct ServedService {
     pub favourites: bool,
     pub plays: bool,
     pub downloads: bool,
+    #[uniffi(default)]
+    pub radio: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
@@ -80,6 +86,10 @@ pub struct ServedAlbum {
     pub year: Option<u16>,
     pub songs: Option<u32>,
     pub cover: Option<String>,
+    #[uniffi(default)]
+    pub explicit: bool,
+    #[uniffi(default)]
+    pub station: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
@@ -93,6 +103,12 @@ pub struct ServedSong {
     pub format: Option<String>,
     pub cover: Option<String>,
     pub favourite: Option<bool>,
+    #[uniffi(default)]
+    pub explicit: bool,
+    #[uniffi(default)]
+    pub live: bool,
+    #[uniffi(default = true)]
+    pub downloads: bool,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, uniffi::Record)]
@@ -103,12 +119,12 @@ pub struct ServedFound {
 }
 
 #[derive(Clone)]
-struct Service {
+pub(crate) struct Service {
     account: DownloadAccount,
     reachable: Reachable,
     roles: Roles,
     asked: Arc<dyn PlaysInPlace>,
-    plays: Arc<dyn PlaysInPlace>,
+    pub(crate) plays: Arc<dyn PlaysInPlace>,
 }
 
 impl Service {
@@ -131,11 +147,11 @@ impl Service {
         self.reachable == planned.reachable && self.roles == planned.roles
     }
 
-    fn refused(&self, error: &resonate_providers::Error) -> Error {
+    pub(crate) fn refused(&self, error: &resonate_providers::Error) -> Error {
         failure_of(self.account.provider, error)
     }
 
-    fn uri_of(&self, named: Named) -> String {
+    pub(crate) fn uri_of(&self, named: Named) -> String {
         self.plays.location_of(&named).to_uri()
     }
 
@@ -156,11 +172,15 @@ impl Service {
             year: album.year,
             songs: album.songs,
             cover: cover_name(album.cover),
+            explicit: album.rating == Rating::Explicit,
+            station: false,
         }
     }
 
     fn mix_of(&self, mix: Mix) -> ServedAlbum {
         ServedAlbum {
+            explicit: false,
+            station: self.asked.goes_on(&Named::Mix(mix.id.clone())),
             uri: self.uri_of(Named::Mix(mix.id)),
             name: mix.name,
             artist: mix.subtitle,
@@ -170,8 +190,22 @@ impl Service {
         }
     }
 
-    fn song_of(&self, song: Song) -> ServedSong {
+    pub(crate) fn is_a_station_itself(&self, song: &Id) -> bool {
+        self.asked.goes_on(&Named::Mix(song.clone()))
+    }
+
+    fn downloads(&self, song: &Id) -> bool {
+        self.roles.download
+            && !self.is_a_station_itself(song)
+            && (!self.asked.keeps_songs() || self.asked.keeps(&Named::Song(song.clone())))
+    }
+
+    pub(crate) fn song_of(&self, song: Song) -> ServedSong {
+        let on_air = self.is_a_station_itself(&song.id);
         ServedSong {
+            explicit: song.rating == Rating::Explicit,
+            live: on_air && song.length.is_none(),
+            downloads: self.downloads(&song.id),
             artist: song.artist_line(),
             uri: self.uri_of(Named::Song(song.id)),
             title: song.title,
@@ -182,9 +216,7 @@ impl Service {
                 .map(|length| u64::try_from(length.as_millis()).unwrap_or(u64::MAX)),
             format: song.suffix,
             cover: cover_name(song.cover),
-            favourite: self
-                .plays
-                .keeps_favourites()
+            favourite: (self.plays.keeps_favourites() && !on_air)
                 .then(|| song.favourite.unwrap_or(false)),
         }
     }
@@ -210,7 +242,7 @@ impl Service {
         }
     }
 
-    fn named(&self, uri: &str) -> Result<Named> {
+    pub(crate) fn named(&self, uri: &str) -> Result<Named> {
         MediaLocation::from_uri(uri)
             .and_then(|location| self.plays.named_by(&location))
             .ok_or(Error::InvalidUri)
@@ -238,9 +270,10 @@ pub(crate) struct Served {
     leaving: Mutex<Leaving>,
     known: Mutex<BTreeMap<MediaLocation, ServedSong>>,
     marked: Mutex<BTreeMap<MediaLocation, bool>>,
-    explored_songs: Mutex<BTreeMap<MediaLocation, crate::explore::ExploreSong>>,
+    explored_songs: Mutex<BTreeMap<MediaLocation, ExploreSong>>,
     algorithm: Mutex<SuggestionAlgorithm>,
     signed_out: OnceLock<Arc<YtMusic>>,
+    pub(crate) tuned: crate::radio::Stations,
     pub(crate) explore: resonate_library::ExploreCache,
 }
 
@@ -264,7 +297,7 @@ impl Served {
         self.slot.read().clone()
     }
 
-    fn leaving(&self) -> impl Fn() -> bool + Sync + use<> {
+    pub(crate) fn leaving(&self) -> impl Fn() -> bool + Sync + use<> {
         let leaving = self.leaving.lock().clone();
         move || leaving.is_raised()
     }
@@ -318,6 +351,55 @@ impl Served {
             .collect()
     }
 
+    pub(crate) fn catalogs(&self) -> Vec<SongCatalog> {
+        Self::catalogs_of(&self.slot.read())
+    }
+
+    pub(crate) fn refusal_of(&self, scheme: &str, error: &resonate_providers::Error) -> Error {
+        match self.named(scheme) {
+            Ok(service) => service.refused(error),
+            Err(gone) => gone,
+        }
+    }
+
+    pub(crate) fn offered(
+        &self,
+        offers: &Offers,
+    ) -> (Vec<ExploreSong>, Vec<ServedAlbum>, Vec<ServedArtist>) {
+        let services = self.services();
+        let serving = |location: &MediaLocation| {
+            services
+                .iter()
+                .find(|service| service.plays.scheme() == location.source())
+        };
+        let browsed =
+            |location: &MediaLocation| serving(location).filter(|service| service.roles.stream);
+
+        let mut songs: Vec<ExploreSong> = Vec::with_capacity(offers.songs.len());
+
+        for offer in offers.songs.iter() {
+            let Some(service) = serving(&offer.location) else {
+                continue;
+            };
+            let mut song = service.song_of(offer.song.clone());
+
+            self.remember(std::slice::from_mut(&mut song));
+            songs.push(ExploreSong::offered(offer.clone(), song));
+        }
+
+        let albums = offers
+            .albums
+            .iter()
+            .filter_map(|offer| Some(browsed(&offer.location)?.album_of(offer.album.clone())))
+            .collect();
+        let artists = offers
+            .artists
+            .iter()
+            .filter_map(|offer| Some(browsed(&offer.location)?.artist_of(offer.artist.clone())))
+            .collect();
+        (songs, albums, artists)
+    }
+
     pub(crate) fn explored(
         &self,
         expected: &ExploreSources,
@@ -354,7 +436,7 @@ impl Served {
         Ok(rows)
     }
 
-    fn named(&self, scheme: &str) -> Result<Service> {
+    pub(crate) fn named(&self, scheme: &str) -> Result<Service> {
         self.slot
             .read()
             .iter()
@@ -363,7 +445,7 @@ impl Served {
             .ok_or(Error::NoServedServer)
     }
 
-    fn serving(&self, uri: &str) -> Result<Service> {
+    pub(crate) fn serving(&self, uri: &str) -> Result<Service> {
         let location = MediaLocation::from_uri(uri).ok_or(Error::InvalidUri)?;
 
         if !Self::names(&location) {
@@ -409,14 +491,92 @@ impl Served {
             services.push(Service::new(planned, asked));
         }
 
+        let stays = |service: &Service| {
+            services
+                .iter()
+                .any(|now| now.reachable == service.reachable && now.roles == service.roles)
+        };
+
+        if !held.iter().all(stays) {
+            mem::take(&mut *self.leaving.lock()).raise();
+        }
+
+        let still_served: BTreeSet<SourceId> = services
+            .iter()
+            .filter(|now| {
+                held.iter()
+                    .any(|service| service.reachable == now.reachable)
+            })
+            .map(|now| now.plays.scheme().clone())
+            .collect();
+
         *held = services;
-        mem::take(&mut *self.leaving.lock()).raise();
-        self.known.lock().clear();
-        self.marked.lock().clear();
-        self.explored_songs.lock().clear();
+        self.known
+            .lock()
+            .retain(|location, _| still_served.contains(location.source()));
+        self.marked
+            .lock()
+            .retain(|location, _| still_served.contains(location.source()));
+        self.explored_songs
+            .lock()
+            .retain(|location, _| still_served.contains(location.source()));
     }
 
-    pub(crate) fn remember_explore_songs(&self, songs: &[crate::explore::ExploreSong]) {
+    #[cfg(test)]
+    pub(crate) fn hold(&self, kind: ServiceKind, roles: Roles, asked: Arc<dyn PlaysInPlace>) {
+        let (provider, reachable) = match kind {
+            ServiceKind::Tidal => (
+                MusicProvider::Tidal,
+                Reachable::Tidal(resonate_library::TidalLogin {
+                    client_id: "client".to_owned(),
+                    client_secret: None,
+                    refresh_token: "token".to_owned(),
+                }),
+            ),
+
+            _ => (
+                MusicProvider::AppleMusic,
+                Reachable::AppleMusic(resonate_library::AppleMusicLogin {
+                    session: "nowhere".to_owned(),
+                }),
+            ),
+        };
+        let account = DownloadAccount {
+            provider,
+            server: String::new(),
+            user: String::new(),
+            password: String::new(),
+            client_id: String::new(),
+            client_secret: String::new(),
+            refresh_token: String::new(),
+            token: String::new(),
+            user_id: String::new(),
+            device: String::new(),
+        };
+
+        self.slot.write().push(Service::new(
+            Planned {
+                account,
+                reachable,
+                roles,
+            },
+            asked,
+        ));
+    }
+
+    pub(crate) fn forget_service(&self, kind: ServiceKind) {
+        let mut held = self.slot.write();
+
+        let standing = held.len();
+
+        held.retain(|service| service.reachable.kind() != kind);
+
+        if held.len() < standing {
+            mem::take(&mut *self.leaving.lock()).raise();
+        }
+    }
+
+    pub(crate) fn remember_explore_songs(&self, songs: &[ExploreSong]) {
         let mut held = self.explored_songs.lock();
 
         for song in songs {
@@ -426,12 +586,12 @@ impl Served {
         }
     }
 
-    pub(crate) fn explore_song_at(&self, uri: &str) -> Option<crate::explore::ExploreSong> {
+    pub(crate) fn explore_song_at(&self, uri: &str) -> Option<ExploreSong> {
         let location = MediaLocation::from_uri(uri)?;
         self.explored_songs.lock().get(&location).cloned()
     }
 
-    fn remember(&self, songs: &mut [ServedSong]) {
+    pub(crate) fn remember(&self, songs: &mut [ServedSong]) {
         let marked = self.marked.lock();
         let mut known = self.known.lock();
 
@@ -460,9 +620,43 @@ impl Served {
         PLAYED_IN_PLACE.contains(&location.source().as_str())
     }
 
+    pub(crate) fn is_live(&self, location: &MediaLocation) -> bool {
+        let length = self
+            .known
+            .lock()
+            .get(location)
+            .and_then(|song| song.duration_ms);
+        length.is_none() && self.is_sent_on_air(location)
+    }
+
+    fn song_standing<T: Default>(
+        &self,
+        location: &MediaLocation,
+        standing: impl FnOnce(&Service, &Id) -> T,
+    ) -> T {
+        self.slot
+            .read()
+            .iter()
+            .find(|service| service.plays.scheme() == location.source())
+            .and_then(|service| match service.plays.named_by(location)? {
+                Named::Song(song) => Some(standing(service, &song)),
+                _ => None,
+            })
+            .unwrap_or_default()
+    }
+
+    pub(crate) fn is_sent_on_air(&self, location: &MediaLocation) -> bool {
+        self.song_standing(location, Service::is_a_station_itself)
+    }
+
+    pub(crate) fn downloads(&self, location: &MediaLocation) -> bool {
+        self.song_standing(location, Service::downloads)
+    }
+
     pub(crate) fn song_at(&self, location: &MediaLocation) -> ServedSong {
         let known = self.known.lock().get(location).cloned();
-        known.unwrap_or_else(|| {
+        let on_air = self.is_sent_on_air(location);
+        let song = known.unwrap_or_else(|| {
             let uri = location.to_uri();
             ServedSong {
                 uri: uri.clone(),
@@ -474,8 +668,16 @@ impl Served {
                 format: None,
                 cover: None,
                 favourite: self.marked.lock().get(location).copied(),
+                explicit: false,
+                live: false,
+                downloads: true,
             }
-        })
+        });
+        ServedSong {
+            live: on_air && song.duration_ms.is_none(),
+            downloads: song.downloads && !on_air,
+            ..song
+        }
     }
 
     pub(crate) fn streamed_to_keep(
@@ -499,11 +701,20 @@ impl Served {
         if !service.roles.download {
             return Err(Error::NoProvider);
         }
-        service
+
+        if !service.downloads(&id) {
+            return Err(Error::OnTheAir);
+        }
+
+        let streamed = service
             .asked
             .streamed(&id)
-            .map(|streamed| (streamed, provider))
-            .map_err(|source| failure_of(provider, &source))
+            .map_err(|source| failure_of(provider, &source))?;
+
+        if streamed.is_live() {
+            return Err(Error::OnTheAir);
+        }
+        Ok((streamed, provider))
     }
 
     pub(crate) fn serves(&self, location: &MediaLocation) -> bool {
@@ -534,6 +745,7 @@ impl Served {
             codec: song.format.unwrap_or_default(),
             track_number: song.track,
             favourite: song.favourite.unwrap_or(false),
+            live: song.live,
             queue_id: Some(item.id.get()),
             ..Track::default()
         }
@@ -572,6 +784,7 @@ impl MobilePlayer {
                 favourites: service.plays.keeps_favourites(),
                 plays: service.plays.plays_songs(),
                 downloads: service.roles.download,
+                radio: service.plays.has_a_radio(),
             })
             .collect()
     }
@@ -684,6 +897,10 @@ impl MobilePlayer {
             .plays
             .cover(&cover, side)
             .map_err(|error| service.refused(&error))
+    }
+
+    pub fn downloads_served_song(&self, uri: String) -> bool {
+        MediaLocation::from_uri(&uri).is_some_and(|location| self.served.downloads(&location))
     }
 
     pub fn favour_served_song(&self, uri: String, favoured: bool) -> Result<()> {
@@ -1191,6 +1408,7 @@ mod tests {
             .player
             .service_backends(accounts)
             .into_iter()
+            .filter(|service| service.set_up)
             .map(|service| {
                 (
                     service.scheme,
@@ -1302,7 +1520,16 @@ mod tests {
         harness.player.serve_from(vec![account()]);
 
         assert!(harness.player.served_services().is_empty());
-        assert_eq!(harness.player.service_backends(vec![account()]).len(), 1);
+        assert_eq!(
+            harness
+                .player
+                .service_backends(vec![account()])
+                .iter()
+                .filter(|service| service.set_up)
+                .map(|service| service.scheme.as_str())
+                .collect::<Vec<_>>(),
+            ["subsonic"]
+        );
     }
 
     #[test]
@@ -1576,6 +1803,7 @@ mod tests {
                     favourites: true,
                     plays: true,
                     downloads: true,
+                    radio: false,
                 },
                 ServedService {
                     scheme: "monochrome".to_owned(),
@@ -1583,6 +1811,7 @@ mod tests {
                     favourites: false,
                     plays: true,
                     downloads: true,
+                    radio: false,
                 },
             ]
         );

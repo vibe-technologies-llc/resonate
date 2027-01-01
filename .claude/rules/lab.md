@@ -102,6 +102,9 @@ JVM tests as checked-in JSON, so all three show the same data.
 - **iOS** opens a scene from the `-lab <scene>` launch argument (`ios.md`'s *Lab scenes*);
   **Android** from the `lab` intent extra (`android.md`'s *Lab scenes*). In both the listener's own
   background work stays off. Release builds refuse `--lab` and carry no scenes.
+- **`lantern.rs` (tests only) is a made-up service over `RADIO`**: radio, search and stations answered with no
+  network. A staged player in the app stays offline, so a lab scene opened there shows no radio; the previews read
+  it from the JSON.
 
 ## Android's JSON
 
@@ -118,3 +121,5 @@ JVM tests as checked-in JSON, so all three show the same data.
 - Data a scene cannot hold (online results, party host, handoff, sync and fetch progress) is faked in
   Android's debug source set (`OnlineSearchOnStage`, `PartyHostOnStage`, `ScanAndSyncOnStage`,
   `FetchingOnStage`).
+- **`services` holds the radio, a ranked search and the two rankings** in `playing-with-lyrics`, `hebrew-rtl` and
+  `long-titles` (`null` elsewhere); `radio.covers` is a station's uri to its PNG.

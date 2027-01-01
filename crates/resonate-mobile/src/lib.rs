@@ -1,8 +1,10 @@
 mod abx;
 mod ageing;
 mod album_songs;
+mod apple_music;
 mod arranged;
 mod artist_discography;
+mod beyond;
 #[cfg(any(target_os = "android", test))]
 mod bionic;
 mod bookmarks;
@@ -29,6 +31,8 @@ mod internet;
 #[cfg(any(test, feature = "lab"))]
 mod lab;
 mod language;
+#[cfg(test)]
+mod lantern;
 mod launch;
 mod learnt;
 mod listening;
@@ -54,6 +58,7 @@ mod playlist_links;
 mod playlists;
 mod profile_links;
 mod queue_edit;
+mod radio;
 mod recompressing;
 mod refreshing;
 #[cfg(test)]
@@ -101,6 +106,7 @@ use resonate_core::{
 };
 use resonate_engine::{
     Command, OutputStatus, PlaybackState, PlayerState, QueueItem, QueueRows, RepeatMode,
+    StreamDigest,
 };
 use resonate_library::{NamedByTheFile, named_by_the_file};
 
@@ -180,6 +186,8 @@ pub struct Track {
     pub artist_mbid: Option<String>,
     pub art_revision: u64,
     pub queue_id: Option<u64>,
+    #[uniffi(default)]
+    pub live: bool,
 }
 
 impl Track {
@@ -298,6 +306,25 @@ const fn transport_of(playback: PlaybackState) -> Transport {
     }
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct OnAir {
+    live: bool,
+    seekable: bool,
+}
+
+impl OnAir {
+    fn of(state: &PlayerState, digest: Option<&StreamDigest>, current: Option<&Track>) -> Self {
+        let sounding = state.current.as_ref().map(|track| track.id);
+        let opened = digest.filter(|digest| Some(digest.track) == sounding);
+        let live = opened.is_some_and(|digest| digest.info.is_live)
+            || current.is_some_and(|track| track.live);
+        Self {
+            live,
+            seekable: !live && opened.is_none_or(|digest| digest.info.is_seekable),
+        }
+    }
+}
+
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 struct OutputFigures {
     rate: u32,
@@ -364,6 +391,10 @@ pub struct Snapshot {
     pub looped: Option<looping::LoopedPassage>,
     #[uniffi(default)]
     pub signal_path: Option<SignalPath>,
+    #[uniffi(default)]
+    pub live: bool,
+    #[uniffi(default = true)]
+    pub seekable: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -652,6 +683,10 @@ impl MobilePlayer {
         let player = self.playing.player()?;
         let (state, queue) = (player.state(), player.queued());
 
+        if self.is_on_the_air(&state, &queue.rows, player.digest().as_deref()) {
+            return Ok(());
+        }
+
         if holds_a_place_to_seek(&state, &queue.rows) {
             self.command(Command::SeekToMoment(Duration::from_millis(position_ms)))?;
         }
@@ -663,7 +698,11 @@ impl MobilePlayer {
 
         self.command(Command::JumpTo(index as usize))?;
 
-        if position_ms > 0 && rows.get(index as usize).is_some() {
+        let is_sought = rows
+            .get(index as usize)
+            .is_some_and(|row| !self.served.is_live(&row.location));
+
+        if position_ms > 0 && is_sought {
             self.command(Command::SeekToMoment(Duration::from_millis(position_ms)))?;
         }
         Ok(())
@@ -678,13 +717,13 @@ impl MobilePlayer {
         let zones_revision = self.playing.zones()?.revision();
         let zoned = self.playing.zoned(zone)?;
 
-        let (events, state, queue, signal_path) = {
+        let (events, state, queue, signal_path, digest) = {
             let player = self.playing.player_of(zone)?;
             let events = player.events().try_iter().collect::<Vec<_>>();
             let state = player.state_run_on();
 
             let signal_path = self.signal_path(&player, &zoned, &state);
-            (events, state, player.queued(), signal_path)
+            (events, state, player.queued(), signal_path, player.digest())
         };
 
         if !events.is_empty() {
@@ -699,13 +738,14 @@ impl MobilePlayer {
             .next
             .map_or(0, |next| (next.last() - next.first() + 1) as u32);
         let figures = OutputFigures::of(state.output.as_ref());
+        let on_air = OnAir::of(&state, digest.as_deref(), heard.current.as_ref());
         let pace = self.pace_of(zone, &zoned, state.speed);
         Ok(Snapshot {
             transport: transport_of(state.playback),
             current: heard.current,
             queue_index: state.queue_position.unwrap_or(0) as u32,
             position_ms: heard.position_ms,
-            duration_ms: heard.duration_ms,
+            duration_ms: if on_air.live { 0 } else { heard.duration_ms },
             volume: state.volume.get(),
             shuffle: state.shuffle,
             repeat: u32::from(state.repeat.code()),
@@ -734,6 +774,8 @@ impl MobilePlayer {
             speed_held: pace.speed_held,
             looped: state.current.as_ref().and_then(looping::LoopedPassage::of),
             signal_path,
+            live: on_air.live,
+            seekable: on_air.seekable,
         })
     }
 
@@ -760,6 +802,20 @@ impl MobilePlayer {
 }
 
 impl MobilePlayer {
+    fn is_on_the_air(
+        &self,
+        state: &PlayerState,
+        rows: &QueueRows,
+        digest: Option<&StreamDigest>,
+    ) -> bool {
+        let sounding = state.current.as_ref().map(|track| track.id);
+        digest.is_some_and(|digest| Some(digest.track) == sounding && digest.info.is_live)
+            || state
+                .queue_position
+                .and_then(|at| rows.get(at))
+                .is_some_and(|row| self.served.is_live(&row.location))
+    }
+
     pub(crate) fn save_while(&self, following: impl Fn(ZoneId) -> bool) -> Result<()> {
         self.playing
             .listed()
@@ -791,7 +847,21 @@ impl MobilePlayer {
             let Some(place) = place_saved(following, &state, &queue.rows, queue.revision) else {
                 return Ok(());
             };
-            let rate = state.current.map(|track| track.source.rate.hz());
+            let on_the_air =
+                self.is_on_the_air(&state, &queue.rows, zone.player.digest().as_deref());
+            let rate = state
+                .current
+                .filter(|_| !on_the_air)
+                .map(|track| track.source.rate.hz());
+
+            let place = if on_the_air {
+                SavedPlace {
+                    reached: Reached::At(0),
+                    ..place
+                }
+            } else {
+                place
+            };
             (place, queue, rate)
         };
 
@@ -1002,6 +1072,10 @@ impl MobilePlayer {
     }
 
     fn command(&self, command: Command) -> Result<()> {
+        if matches!(command, Command::Load { .. } | Command::Resume(_)) {
+            self.served.tuned.leave(self.playing.shown());
+        }
+
         self.playing.send(command)
     }
 }

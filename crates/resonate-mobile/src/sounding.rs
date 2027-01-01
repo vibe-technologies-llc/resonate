@@ -1,4 +1,4 @@
-use resonate_core::ZoneId;
+use resonate_core::{TrackId, ZoneId};
 use resonate_engine::{Command, PlayerState, QueueRows};
 
 use crate::{MobilePlayer, Result, Track, Transport, row_being_opened, transport_of};
@@ -26,6 +26,7 @@ impl MobilePlayer {
             .current
             .map(|track| track.id)
             .or_else(|| row_being_opened(state, rows))
+            .or_else(|| self.live_row_left(state, rows))
             .and_then(|id| self.queue_track(rows, state.queue_position, id));
         let duration_ms = state
             .current
@@ -44,6 +45,11 @@ impl MobilePlayer {
             position_ms,
             duration_ms,
         }
+    }
+
+    fn live_row_left(&self, state: &PlayerState, rows: &QueueRows) -> Option<TrackId> {
+        let row = rows.get(state.queue_position?)?;
+        self.served.is_live(&row.location).then_some(row.id)
     }
 
     pub(crate) fn heard_elsewhere(&self, shown: ZoneId) -> Option<HeardElsewhere> {

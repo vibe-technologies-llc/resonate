@@ -1590,6 +1590,14 @@ mod tests {
         })
     }
 
+    fn services_exported(name: SceneName, player: &Arc<MobilePlayer>) -> Option<Value> {
+        matches!(
+            name,
+            SceneName::PlayingWithLyrics | SceneName::HebrewRtl | SceneName::LongTitles
+        )
+        .then(|| crate::lantern::exported(player))
+    }
+
     fn exported(name: SceneName) -> Value {
         let stage = staged_for_a_test(name);
         let library = stage.library();
@@ -1753,6 +1761,8 @@ mod tests {
             &mixes,
             heard.current.as_ref(),
         );
+        let services = services_exported(name, &stage.player);
+
         json!({
             "scene": name.as_str(),
             "language": stage.scene.language.tag(),
@@ -1828,6 +1838,7 @@ mod tests {
             "speakerLimits": speaker_limits_exported(),
             "listeningTest": listening_test_exported(stage.player.playback_preferences()),
             "syncControl": sync_control_exported(),
+            "services": services,
         })
     }
 

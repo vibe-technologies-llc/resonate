@@ -181,3 +181,5 @@ lossy-for-a-replacement = The downloaded file is lossy, and a lossless copy was 
 not-a-variant = That copy is not kept as a version of this song
 
 explore-already-held = This song is already in your library.
+on-the-air = This station only streams, so it cannot be downloaded
+station-silent = The station had nothing to play just now

@@ -202,6 +202,10 @@ pub(crate) fn watch(player: &Weak<MobilePlayer>, zone: ZoneId, events: &Receiver
 
         match absorbed.and_then(|_| player.counted_now(zone)) {
             Ok(playback) => {
+                if let Err(error) = player.follow_the_station(zone) {
+                    tracing::debug!(%error, "a station could not be followed");
+                }
+
                 failing = false;
                 playing = playback == PlaybackState::Playing;
             }

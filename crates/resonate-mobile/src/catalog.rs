@@ -1527,6 +1527,9 @@ impl Catalog {
                                     format: row.get(7)?,
                                     cover: row.get(8)?,
                                     favourite: None,
+                                    explicit: false,
+                                    live: false,
+                                    downloads: true,
                                 },
                                 rate: row.get(9)?,
                             }),
@@ -2019,6 +2022,7 @@ pub(crate) fn read(row: &rusqlite::Row<'_>) -> rusqlite::Result<Track> {
         artist_mbid: row.get(19)?,
         art_revision: row.get::<_, i64>(20)? as u64,
         queue_id: None,
+        live: false,
     })
 }
 

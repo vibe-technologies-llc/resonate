@@ -3,7 +3,7 @@ use std::{
     time::{Duration, SystemTime, UNIX_EPOCH},
 };
 
-use resonate_core::title_words;
+use resonate_core::{title_words, titles::Rating};
 use resonate_engine::{Command, Placement, QueueItem, Unclaimed};
 use resonate_library::{
     ExploreOffer, ExplorePlaylistKind as LibraryExploreKind, ExploreProfile, ExploreSources,
@@ -60,6 +60,27 @@ pub struct ExploreSong {
     pub service: String,
     pub downloads: bool,
     pub download: SearchSong,
+}
+
+impl ExploreSong {
+    pub(crate) fn offered(offer: ExploreOffer, song: ServedSong) -> Self {
+        Self {
+            download: SearchSong {
+                title: song.title.clone(),
+                artist: song.artist.clone().unwrap_or_default(),
+                album: song.album.clone().unwrap_or_default(),
+                duration_ms: song.duration_ms,
+                disc: offer.song.disc,
+                position: song.track,
+                served: Some(song.uri.clone()),
+                served_catalog: Some(offer.catalog),
+                ..SearchSong::default()
+            },
+            service: offer.service,
+            downloads: offer.keeps && song.downloads,
+            song,
+        }
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
@@ -429,22 +450,7 @@ impl MobilePlayer {
             .served
             .explored(sources, offers)?
             .into_iter()
-            .map(|(offer, song)| ExploreSong {
-                download: SearchSong {
-                    title: song.title.clone(),
-                    artist: song.artist.clone().unwrap_or_default(),
-                    album: song.album.clone().unwrap_or_default(),
-                    duration_ms: song.duration_ms,
-                    disc: offer.song.disc,
-                    position: song.track,
-                    served: Some(song.uri.clone()),
-                    served_catalog: Some(offer.catalog),
-                    ..SearchSong::default()
-                },
-                service: offer.service,
-                downloads: offer.keeps,
-                song,
-            })
+            .map(|(offer, song)| ExploreSong::offered(offer, song))
             .collect())
     }
 
@@ -524,7 +530,7 @@ impl MobilePlayer {
     }
 }
 
-fn held_for_keys(current: &Index, keys: &BTreeSet<String>) -> Vec<ExploreTrack> {
+pub(crate) fn held_for_keys(current: &Index, keys: &BTreeSet<String>) -> Vec<ExploreTrack> {
     current
         .rows
         .iter()
@@ -567,7 +573,11 @@ fn offer_from_explore_song(song: &ExploreSong) -> Option<ExploreOffer> {
             suffix: song.song.format.clone(),
             cover,
             favourite: song.song.favourite,
-            rating: resonate_core::titles::Rating::Unmarked,
+            rating: if song.song.explicit {
+                Rating::Explicit
+            } else {
+                Rating::Unmarked
+            },
         },
     })
 }

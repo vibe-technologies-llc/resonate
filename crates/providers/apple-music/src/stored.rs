@@ -5,6 +5,7 @@ use std::{
     time::{Duration, SystemTime},
 };
 
+use parking_lot::Mutex;
 use serde::{Deserialize, Serialize};
 use zeroize::Zeroizing;
 
@@ -90,6 +91,8 @@ fn first(value: &str, count: usize) -> String {
     value.chars().take(count).collect()
 }
 
+static WRITING: Mutex<()> = Mutex::new(());
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SessionStore {
     path: PathBuf,
@@ -110,6 +113,22 @@ impl SessionStore {
     }
 
     pub fn save(&self, session: &Session) -> Result<()> {
+        let _writing = WRITING.lock();
+
+        self.written(session)
+    }
+
+    pub fn refresh(&self, held: &Session, refreshed: &Session) -> Result<()> {
+        let _writing = WRITING.lock();
+
+        if self.load().as_ref() == Some(held) {
+            self.written(refreshed)
+        } else {
+            Ok(())
+        }
+    }
+
+    fn written(&self, session: &Session) -> Result<()> {
         let dir = self.path.parent().unwrap_or(Path::new("."));
 
         std::fs::create_dir_all(dir)?;
@@ -132,6 +151,8 @@ impl SessionStore {
     }
 
     pub fn clear(&self) -> Result<()> {
+        let _writing = WRITING.lock();
+
         match std::fs::remove_file(&self.path) {
             Ok(()) => Ok(()),
 

@@ -84,6 +84,13 @@ pub fn finish_password_sign_in(
     client: &AppleClient,
     signed: SignedIn,
 ) -> Result<Session> {
+    let session = signed_session(store, client, signed);
+
+    store.save(&session)?;
+    Ok(session)
+}
+
+pub fn signed_session(store: &SessionStore, client: &AppleClient, signed: SignedIn) -> Session {
     let previous_store = store.load().and_then(|session| session.store);
     let mut session = Session::new(signed.media_user_token, "pending");
 
@@ -113,9 +120,7 @@ pub fn finish_password_sign_in(
     if let Some(storefront) = session.storefront.as_deref() {
         client.set_storefront(storefront);
     }
-
-    store.save(&session)?;
-    Ok(session)
+    session
 }
 
 pub fn sign_in_with_cookie(store: &SessionStore, cookie: &str) -> Result<Session> {
@@ -164,6 +169,8 @@ pub fn refresh_session(store: &SessionStore) -> Result<Session> {
     client.set_credentials(session.credentials());
 
     if session.needs_refresh(DEFAULT_REFRESH_SKEW) {
+        let held = session.clone();
+
         client.sign_in()?;
 
         let credentials = client.credentials();
@@ -174,7 +181,7 @@ pub fn refresh_session(store: &SessionStore) -> Result<Session> {
                 .ok()
                 .map(|duration| duration.as_secs())
         });
-        store.save(&session)?;
+        store.refresh(&held, &session)?;
     }
     Ok(session)
 }

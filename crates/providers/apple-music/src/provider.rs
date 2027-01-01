@@ -125,7 +125,7 @@ impl AppleMusic {
         if credentials.developer_token != session.developer_token
             && !credentials.developer_token.is_empty()
         {
-            let mut updated = session;
+            let mut updated = session.clone();
 
             updated.developer_token = credentials.developer_token;
             updated.expires_at = credentials.expires_at.and_then(|time| {
@@ -133,7 +133,7 @@ impl AppleMusic {
                     .ok()
                     .map(|duration| duration.as_secs())
             });
-            self.store.save(&updated)?;
+            self.store.refresh(&session, &updated)?;
         }
         Ok(())
     }
@@ -570,7 +570,7 @@ fn open_reader_from(
     if credentials.developer_token != session.developer_token
         && !credentials.developer_token.is_empty()
     {
-        let mut updated = session;
+        let mut updated = session.clone();
 
         updated.developer_token = credentials.developer_token;
         updated.expires_at = credentials.expires_at.and_then(|time| {
@@ -578,7 +578,7 @@ fn open_reader_from(
                 .ok()
                 .map(|duration| duration.as_secs())
         });
-        store.save(&updated)?;
+        store.refresh(&session, &updated)?;
     }
     Ok(stream::open_stream(&client, keys, id, None, format, false)?.open_reader())
 }

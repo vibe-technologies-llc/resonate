@@ -16,6 +16,7 @@ crc32fast.workspace = true
 crossbeam-channel.workspace = true
 parking_lot.workspace = true
 resonate-analysis.workspace = true
+resonate-apple-music.workspace = true
 resonate-library.workspace = true
 resonate-listen.workspace = true
 resonate-lyrics.workspace = true

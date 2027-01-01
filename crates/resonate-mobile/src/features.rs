@@ -35,6 +35,7 @@ use crate::{
 
 pub(crate) struct Services {
     pub(crate) online: Internet,
+    pub(crate) beyond: crate::beyond::Beyond,
     pub(crate) spotify_grants: Arc<crate::spotify::KeptByThePhone>,
     pub(crate) spotify_signing: crate::spotify::SigningIn,
     pub(crate) lastfm_signing: crate::online_tools::LastfmSigning,
@@ -78,6 +79,7 @@ impl Default for Services {
         let auto_eq = resonate_online::AutoEq::new(Arc::clone(online.client()), None);
         Self {
             online: Internet::over(online),
+            beyond: crate::beyond::Beyond::default(),
             spotify_grants,
             spotify_signing: crate::spotify::SigningIn::default(),
             lastfm_signing: crate::online_tools::LastfmSigning::default(),
@@ -985,7 +987,11 @@ pub(crate) fn search_song(song: RecordingMatch, album_asked: &[String]) -> Searc
     }
 }
 
-fn searched_songs(asked: &SongsAsked, songs: Vec<RecordingMatch>) -> Vec<SearchSong> {
+pub(crate) fn is_a_song_link(text: &str) -> bool {
+    SongLink::read(text).is_some()
+}
+
+pub(crate) fn searched_songs(asked: &SongsAsked, songs: Vec<RecordingMatch>) -> Vec<SearchSong> {
     let typed = words_of_a_name(&asked.words);
     ranked_songs(asked, songs)
         .into_iter()

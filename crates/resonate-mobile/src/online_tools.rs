@@ -9,8 +9,8 @@ use std::{
 use resonate_core::{ListenId, Mbid};
 use resonate_eq::Corrections;
 use resonate_library::{
-    Billed, LookupOp, Pending, Reference, SUBMITTED_AT_ONCE, Scrobble, Scrobbler, Submitted,
-    TokenHeld, told_chunk,
+    AlbumMatch, ArtistMatch, Billed, LookupOp, Pending, Reference, SUBMITTED_AT_ONCE, Scrobble,
+    Scrobbler, Submitted, TokenHeld, told_chunk,
 };
 use rusqlite::{OptionalExtension, params};
 
@@ -35,24 +35,47 @@ pub struct AutoEqDevice {
     pub name: String,
 }
 
-#[derive(Clone, Debug, uniffi::Record)]
+#[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
 pub struct SearchAlbum {
     pub id: String,
     pub title: String,
     pub artist: String,
     pub date: String,
 }
+
+impl From<AlbumMatch> for SearchAlbum {
+    fn from(album: AlbumMatch) -> Self {
+        Self {
+            id: album.group.to_string(),
+            artist: album.credited_as(),
+            title: album.title,
+            date: album.first_released.unwrap_or_default(),
+        }
+    }
+}
+
 #[derive(Clone, Debug, uniffi::Record)]
 pub struct SearchDiscography {
     pub albums: Vec<SearchAlbum>,
     pub next: Option<u32>,
 }
-#[derive(Clone, Debug, uniffi::Record)]
+#[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
 pub struct SearchArtist {
     pub id: String,
     pub name: String,
     pub kind: String,
 }
+
+impl From<ArtistMatch> for SearchArtist {
+    fn from(artist: ArtistMatch) -> Self {
+        Self {
+            id: artist.mbid.to_string(),
+            name: artist.name,
+            kind: artist.kind.unwrap_or_default(),
+        }
+    }
+}
+
 #[derive(Clone, Debug, uniffi::Record)]
 pub struct SearchRelease {
     pub id: String,
@@ -104,18 +127,7 @@ impl MobilePlayer {
         self.lookups()
             .find_albums(&text)
             .map_err(|source| Error::reference(LookupOp::FindReleaseGroup, source))
-            .map(|albums| {
-                albums
-                    .into_iter()
-                    .take(50)
-                    .map(|album| SearchAlbum {
-                        id: album.group.to_string(),
-                        artist: album.credited_as(),
-                        title: album.title,
-                        date: album.first_released.unwrap_or_default(),
-                    })
-                    .collect()
-            })
+            .map(|albums| albums.into_iter().take(50).map(SearchAlbum::from).collect())
     }
 
     pub fn search_artists_online(&self, text: String) -> Result<Vec<SearchArtist>> {
@@ -127,11 +139,7 @@ impl MobilePlayer {
                 artists
                     .into_iter()
                     .take(50)
-                    .map(|artist| SearchArtist {
-                        id: artist.mbid.to_string(),
-                        name: artist.name,
-                        kind: artist.kind.unwrap_or_default(),
-                    })
+                    .map(SearchArtist::from)
                     .collect()
             })
     }

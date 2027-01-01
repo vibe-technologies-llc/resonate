@@ -181,3 +181,5 @@ lossy-for-a-replacement = Le fichier téléchargé est avec perte, alors qu’un
 not-a-variant = Cette copie n’est pas conservée comme version de ce morceau
 
 explore-already-held = Ce morceau est déjà dans votre bibliothèque.
+on-the-air = Cette station s’écoute uniquement en flux et ne peut pas être téléchargée
+station-silent = La station n’avait rien à diffuser pour l’instant

@@ -190,7 +190,8 @@ first, then `release_on`).
   to use it. The phones hold the same roles (`mobile.md`'s *Stream and download on a phone*).
 - **The desktop then orders them as the listener ranked them** (`ServiceOrder`, `provider-order`): the fixed rank
   is only the default, and registration order decides who is asked and taken from. The inbox stays ahead and
-  network media servers behind; YouTube Music moved up is still a last resort. The phones keep the fixed rank.
+  network media servers behind; YouTube Music moved up is still a last resort. The phones hold an order of
+  their own (`mobile.md`'s *The order providers are asked in*).
 - **`Accounts` is that plan** on the binary: `of(config)` headless, `given` off the window's live `Online`, so a
   changed setting applies at the next poll. `Made` keeps a provider until its login changes. A provider with a
   setting of its own widens `Online`, `SettingsFields` and the plan.
@@ -440,6 +441,10 @@ lossless HLS through FairPlay Streaming (`am-fps`). Scheme `apple-music`, `onlin
   - A **live channel or show** is one AAC stream (never lossless), key from the web licence server. A
     `LiveReader` stays behind the newest segment and holds some ahead, `OffTheAir` after a silent minute.
     **Neither is ever kept.** A station Apple only links to is not listed.
+- **A refreshed session is written only over the one it was refreshed from** (`SessionStore::refresh`): a provider
+  built before a sign-out or another account's sign-in holds the older session and would otherwise put it back.
+  Saving, refreshing and clearing take one lock. `signed_session` makes a session without saving it, so a caller
+  that numbers its attempts saves only the one still wanted (`mobile.md`'s *An Apple Music account on a phone*).
 - **Sign-in uses a fresh connection per request** (servers 5xx a reused one), and a 5xx restarts the password
   exchange with a new challenge under the other client identity, never replaying the proof. Second-factor pages
   keep the iCloud identity (the iTunes one gets 403).

@@ -2943,6 +2943,399 @@
       }
     ]
   },
+  "services": {
+    "radio": {
+      "covers": {
+        "apple-music:mix/ra.copper": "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",
+        "apple-music:mix/ra.country": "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",
+        "apple-music:mix/ra.engines": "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",
+        "apple-music:mix/ra.ferry": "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",
+        "apple-music:mix/ra.glass": "iVBORw0KGgoAAAANSUhEUgAAAKAAAACgCAIAAAAErfB6AAAGq0lEQVR42u3dvY4cRRAH8L7RvA8JMRnSHQRIZwICJEh5IYiQABE4AEskcDExb8AjkPhCbMv27t6d92Ome+qje7qq5t+BL7Bc6qmfa2a2u7duvP3vRdKPl68qBLmvEOTq3spM0v3/FmYyQrfFTIzo7mhGfQgTVwLdDM2oDwFds7o6YOia11UAQ9eDrhQYuk50RcDQ9aPLB4auK10mMHS96XKAoetQlwwMXZ+6NGDoutUlAEPXs+4SMHSd6xaBoetfNw8M3RC6GWDoRtGdA4ZuIN0JMHRj6Z4DQzec7gkwdCPqPgFDN6juARi6cXVTnWOz0LWqu8vq2P9KoNtMN2krGLq2dXXA0DWvqwCGrgddKTB0neiKgKHrR5cPDF1Xukxg6HrT5QBD16EuGRi6PnVpwNB1q0sAhq5n3SVg6DrXLQJD179uHhi6IXR3Y4Bu3ZncfPKFHd39P7n99zl0BTPJQs6ON293f/z15+/rZ/UcGLrFmfBQz3UvBhdbnNUTYOhmZiJ0zetypTVZfQKG7txMVLQEXQqzMqsHYOhOxs1HN9oQZN0Csz6rV7f//KJPRyTdm48/T6/fKoMIdKfMVbI6QNeU7n4Onz2rmFXtsVno1tV9nMmnt7s/7357rs+qqoLD6O5o7eim1+8efl5/+ZU+q/JncCTdQ1oVT82//9j/mFurerjfCnQ/DEkdn2RVCLxx3UfR00FbiVzwnuhKjM+zKgHesu4MbWKvM88zZ3R5xpOssoE3qztPm+S7CGfMRV2q8VxWecDb1M3Spgp7RHtmgu6ycSarDOAN6pZoU80dQPoL87xxPqsDax4BdB+HJd3EeY2a+a9QzOrAmkcAXeLn3TV1ucasrA7ceUC33dkMovGxiAlZHQTzgG4LXbYxLauDbB7udPfDvC7DmLwmOojn4UuXsr9rQZdkfNC9/uZrOfAGz0Ta0V0wZu5nDMp5uNBdPHljTTdrfK5LKeJRPw/jutoInXRnhmgvcgivqyrf3rrHIs7oLhbxWGUeZnVVw3ntPoxh47rV94iq6979qDoVOSR8F8GwLiWr5bv0sOU7c5Xd+xV0737+VRzDSrdZPHfbZPXVYGMeHXTF56q66EqKWH9sNtQ3PD3X7sxj2Ei3WdyZ22TVRrdZ6LbWTR27zUJ3Bd0keQaH0C18F8Gs7vJ7lpFus6jdNlm10W0Wuk2ymj+ssmq3WSu6Nb4D6EI3UZ/B0DWve/3dt7N/v1K3Weg21d2Nux9+EgFD14NuYTTvNgvdjrqpdbdZ6PbVTdmXrOi63M4KFnQfdxSYzQjGJjm1rcsdTms3AwzdQLoTYKxVmdWVBhkC63bpz1z/WghBch+CT4C3V7vl9yxrurmFqsUxblO3PALcmT+MYcu6s0VsUFdcvqlKt1nLuqt1zq98LZwghQdwlWOzvu/Mp0VsU1devocguoPveO5Wv5baQRQV7ER38S69K2KzuovlO39/rnFsNk7t0jsJtr2WNkFEFexNt1TEB11V6+3USldSvjWOzcasXblxJ13iTJjAbnVninhyZ5YY99O9LN/MTDjAG3ju8oxt1y4T2L/usYiLb1VU4666Z+Wr7zYbpnb3xoR35mVjJ7o04FirGeyOri2uJTW/M5OBN7xWNW/cW/dYvrSZXD178f0GdVkvU8ei77FWpdEtAkevXe6HImW/qmlCuPdkgW4eeBt3Zobx0/k9TUcjzf6uTDcDvKXnLsl4cjpT3PNGtvcn1p0D3t5b1YIx4extwVt2Wr2W7gR4q+/MWeM6v020m2462y7c8Ceih/fkS2b/uifAOJtxYD4ad9VlrVWVxwDdC+NIumlfwdC9yO/h8y7xd5rU1SXuADKBoTt3LQ8vxkJmvi7lbIbsckZ9iHi6x7wLmJm6i6fmlJcz6kNE1b1gJkmTdcun1SteTtdus97OM58uaMxgL+mWUCtmNRnpNuv8tPrl6tXJOjMJslFWk5Fus3G/i2BKVwQMXVdBVu82C911g6zbbRa6qwdZsdssdHsEGfUhoGs5yCrdZqHbL0j7brPQ7RqkcbdZ6PYO0rLbLHQNBBmhGztIm26z0DUTpEG3WehaClK72yx0jQUZoRs7yAjd2EEqdZuFrtUgI3RjB1GfqoSu4SBXL5XHZqFrWzepKhi65nUVwND1oCsFhq4TXREwdP3o8oGh60qXCQxdb7ocYOg61CUDQ9enLg0Yum51CcDQ9ay7BAxd57pFYOj6180DQzeEbgYYulF054ChG0h3AgzdWLrnwNANp3sCDN2Iuk/A0A2quxvvAfzGigHnbKuEAAAAAElFTkSuQmCC",
+        "apple-music:mix/ra.hits": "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",
+        "apple-music:mix/ra.one": "iVBORw0KGgoAAAANSUhEUgAAAKAAAACgCAIAAAAErfB6AAAG9klEQVR42u3dzYokRRAH8JiknsWLJxEFWRAFWVA8+DV99egj+Ag+h9cdUARR8KIXT/omXpzTLszOsjlbQ09NdVVmZEZ+RGT/87CwDBNE5q+zqrsyOmb64b+vSDxeXF8UCPI/acnkepxMJugOrOvTmFTMBLp1dEm4g6GrXFcEDF39uvnA0DWhmwkMXSu6OcDQNaSbDAxdW7ppwNA1p5sADF2Lulxg6BrVZQFD165uHBi6pnUjwNC1rhsChu4AurvA0B1DdxsYusPobgBDdyTdNTB0B9N9BAzd8XQfgKE7pO49MHRH1b0Dhu7AulSmbBa6WnV9GuKyWegq1iVp2Sx0deuKgKGrXzcfGLomdDOBoWtFNwcYuoZ0k4Gha0s3DRi65nQTgKFrUZcLDF2juixg6NrVjQND17RuBBi61nVDwNAdQHcXGLpj6PrhrOs+ee+gcFn1pDFZ0Q1A7v3o73+enbnuGlibbnR3hscH7zz8+p9/XbVc1koLIgLWo/vuWwd5kFcvH/33448uM6St6z4AK9F9/+3D7U2BTFa6p9Ic5gF074E16Hpa/29tXT7zGLp3wN11Z9qWulHmYXRp82PSmeiumIfU7dlt9kjbV3dp7LfyYLok3MFj6B7Hh0+k794VPrzr0G1WruufYOxlsrre8sftzV2Qp58d/vjtWeMFqafrx8X3/36tX3clys+E6T3rHkeGsdoH7znALXUDtPxMwswr3QxjzccqycDNdMO0GZlsMm/qJhkrPzRLA26jG6WVZLJkDugyjfUfiSYAN9Dl0BZZVs8c1Y0amzjwdvIQ5nT9+P0X7pGDf19tV5cLXGQyenTnZc3+OER2dFnADZ5EttedB9N4tYltlSK5emuqXDfP2Fyhmau9ppp1k4zJoG4IuMH5rgZdvvEnTw+10yiuuwt8JnuXb1zkMKNLCbCThzgd0cobbbph46Pu55eZJxnUSZcqdZstcgKo5IZnd+/Ow8lDrEa0JrLqk0jhsq428aluxibu++WM0t1mB/qmifW9Ow8nD5E0meJnRMWXdd7EY+jeA+v5LoKJvcu8Siu5mLmWa1rk9L72svo0fr26EgehEnNR0m0W3/BUvCBOHoI5suuqmi3rMo3sTazt5e7kIY4j7wZsce/u3YYVXswmeQg9k7GeRo1MJnkI6GpekEkeArqaF8TJQ3BG4LsIanWZ77OUv9wneQg9k7GYRu1MJnkI6GrOZJKHgK7mTJw8xDzOql+VP/D+8ttLUpBJdEGcPMQ8rDxnLqLrx88/XnXPpES32RIXIiVHb+dZrDLJQ0BXrW4IGLoD6NJ+2WyBySx1szsrdNRdnijYLSOc5CGius0mU2lNTReJTvIQ0FWruwaG7mC6tLwHy9fUfxQ+E13+h+DuDwCcPARzMsz3WUp0P/3iUh5ETbdZPGcunYaeTFzLyYQ3sR5dK8+ZWcBldc+hc370BqzqKiIvmy3QjUyVrnD7artHTPIQ3SeD+24gEycPsRrRq/RyE2vTjW7fwPVZ5+tskofoOBns3WgmTh7idHA2sULd7O2r+XXm5CEyxu3NxV6LQLW6zTIpuyZOHmJzBDbxsQtotnEX3c3tq/8e4eQhksaqx2uGMfZuUiYVu82ebuLNDr5Jxr10T7cvus2ujQP9mZnG0M1Yk7rdZjm6TGNcmfMyqdhtdh5+EzN7qweMO+qutq+5T94X3/30jTAEZzJJN9pVN7LGz6pG0g0BF59M6hvmmbnjKcIAurvAlSaTavzqJRXpaJRxux1Ddxu46mT4xsvyrmzmvMqbYXQ3gBtMhmMcLt4LeMur1UfSXQM3m0zYuEhpJnTn4bpMJtBeHboFdel4Htx+MrPxaiv30jX9rCo8CnebTR3LrQzd4rp+TEr6Mxf5myapukZPANOANUzm2MFX8lcvknQt1mZkjOfXYuAaPV4zmPm65qrmJLokLputMpPjx1ymNEfXVrV6KV3q2202OpPlA4097DG+A1hJlzp2m02dyebTq/k5s5WORu11qVe32YJrCt2Abg4wqtUN6VL7brPQbalLjbvNQrexLrXsNgvd9rpcYOga1WUBQ9euLjXoNgvdjrpUu9ssdPvqUtVus9DtrrsLDN0xdKlSt1noKtGlGt1moatHl4p3m4WuKt1HwNAdT5cWZbNYU6WZPNfQbRa6OnXpTdks1nRYXaICVZXQ1avrMxmhGSl0A5lMwt+HrmZdst6MFLrRTCbh70NXsy5lVVVC14wupVdVQteSLiVWVULXmC6lVFVC154usasqoWtSl3hVldC1qkuMqkroGtalWFUldG3rUrCqErrmdWm/qhK6I+jSTlUldAfRpa2qSuiOo0snVZXQHUqXHldVQnc0XerYjBS6bTKZoDuwrh+vAVBVeHB/PTHeAAAAAElFTkSuQmCC",
+        "apple-music:mix/ra.own": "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",
+        "apple-music:mix/ra.static": "iVBORw0KGgoAAAANSUhEUgAAAKAAAACgCAIAAAAErfB6AAAGoUlEQVR42u3dO6/dRBAH8L3WfgQKKhpqahCigiKXggb4iHSISDyKmwKqFCDRUdNHSpN0kXITxdG5cnz8WO88vJ4Z/7dIkZuMZvd3x8eP9Zz8/On3STxevLqRB3n5KmkEQSZXI0M3cCY9TZaHsDAT6K7RZHkIrKlZXREwdO3r8oGh60KXCQxdL7ocYOg60iUDQ9eXLg0Yuu50CcDQ9ahbCwxdp7pVwND1q7sNDF3XuhvA0PWuWwKGbgDdVWDoxtBdBoZuGN0FYOhG0p0CQzeY7hUwdOPpfgCGbkjdB2DoRtV9DwzdwLpJZdssdM3q9mlkeQjomtVNwgqGrnFdETB07evygaHrQpcJDF0vuhxg6DrSJQND15cuDRi67nQJwND1qFsLDF2nulXA0PWruw0MXde6G8DQ9a5bAoZuAN1VYOjG0O1Ht8dMJGv68ee3RjIJoJvmFdxsTceQiz+6f5M+uv77/5/e7ZFJYN0p8N66BdTJ6HXn49OvbknY0L0C3k+33rWgu4a9Jg3dK+CddKm0lbpz6QkzdK+A99Bl0DJ0F5mhewWsrsujleiOmV+/vfnvr7sknU4Q3bR4meRUtx+9bv/nZ1/fJtF04ui+lHebHXTZtLq6l3ExZpRyMN0krGCbuhPmM+sm2bZZNd3CRe342pekOxhX1nFI3X7c/PvHD+11n/1zx5vM3LugO4xN46i6TGCJ7oVWOJmBuUZ30ziwLgeYrTvQak3mky+/Jf37RePYumRgnu6YVn0ypDOpiXF4XRowQ3dCu99k6pkH4zPopvrLJMu6iXLJe/lVOIluLTDj7m5LXarxeXSrgBl3Itvr1hv3V95fPBLdy/TV9KILo1tjPNw1Yxu7a2nSyUPY0S0by++JemxY01WGqClfC7prxnNdahE7bUfUaa2pHd258TlrdxWYsfPGmu7YuKBbWcSuW4ll3TU9djLzcebavYxuMwS1fE3tVv/7ycaFU7mIA7QBzOpreuBkdDOJ0eSxE4ZQf0akrrtZxIF1H4BV3kXwW7vzo3SkBq2dJITK03vFyaxlQiriYO130W02sm6fCX9XJXtf1X6TKYyaIg7ZOrsEvPkBHKZ2+4/hqI3R0W32/Xj9VmUuFheECayyWx26DRaEAwxd9TT2WxDySdbmuwgHTqY85udZ4XUTtYJRu+pp7L0gBGDoqqfRYEFqgaGrnkabBVn9DB5fBJ9B95vvHrVMo9mCrAIP95lPUrt//v6kWRotF2TjEB1J95xf4peh2zKN9gvSRZoMdGuBN0PUdFawpks6jVJP46gFyZEmU9A9No0DF+SwbrPQbZNJ026z0G2fSVcIcZ7+zIsXwTF+3Tt2iPl5lmVd6hlWmIPZXt1mD5lMwpF5NjqVflXGdaPeZ64CLv/4DJ3zxx/A8b5uRtpOmNqNrL1uffmG/DIh0cb3+k6CR+kesqamMtmu4LWj9KAracC9t+5m+V6Oz4G/CIxZwahdF7qpclflpIjnuowibqBbU77hv8SPfJK1VrskYwu6KXrt0oAvRVw+MlcaG9F9/HPtHh2/uolUwTWfu5vGRnTvdTZWxuo2W9nts2BsR/e3X6Tl66WlCa3brMQYuu11E7XbbP2YGOPIfIhuInWbvQxq621rusLyddds6ubxTz8yQtRfFN2/YTYyqtStvNV8Tt0S8GaIGuPxzmr1flX1TxFOq7sKXBmibLy4b16loxHp+e6ZdZeBSSHWjMtvRbB73lB33pxcdwGYEWJuTH3nZe6tslsdulNg9mTGxvI3mlTe34XuZXQqkxmunaBrSjcNz4Plk+mN+8kIv7FGS/dU96rKo9OdjOSSF7p7ZJJ36s9MLWUV3ZM8AaQB7zQZErNc9wx7M3iZZHmIwqhhFuqG3zUnzCTLQ2yO4YN5Ls3Wjb1bXTGTpt1mx6dgPTZVN/A7gPtlkuUheOPu1+UTov7WVdSORodkkuUhGKPwjAi6uplkeQhF3RhraiqTLA8BXcuZZHkI6FrOJMtDQNdyJlkeArqWM8nyENC1nEmGbuxMMnRjZ5KhGzuTDN3YmezSbRa6djLR7zYLXVOZKHebha61TDJ0Y2eStSYDXZuZ6HSbha7ZTDJ0Y2ci3VUJXcuZ9DpZ+P+xppZ1k6SCoWtflw8MXRe6TGDoetHlAEPXkS4ZGLq+dGnA0HWnSwCGrkfdWmDoOtWtAoauX91tYOi61t0Ahq533RIwdAPorgJDN4buMjB0w+guAEM3ku4UGLrBdK+AoRtP9wMwdEPqPgBDN6puP94Byk6CwfUzLpIAAAAASUVORK5CYII=",
+        "apple-music:mix/ra.tide": "iVBORw0KGgoAAAANSUhEUgAAAKAAAACgCAIAAAAErfB6AAAGu0lEQVR42u3dv47dRBQG8JORX4mehgYpkCDRIQjiGWiQkHgKGgJEFDRILFBQ8wC8AY9As9QbduPkrhyv73g8/8935n5TRCmio/H8cuxrz/Hx9O83H0nxuP7/rjzIf1WC3N6izAQjyETdgXWvb29LgamLrCuFGUxdcN0iYOri6+YDU9eEbiYwda3o5gBT15BuMjB1bemmAVPXnG4CMHUt6sYCU9eobhQwde3qHgNT17TuATB1reuGgKk7gO4uMHXH0PUDU3cYXQ8wdUfS3QJTdzDdB8DUHU/3LTB1h9S9B6buqLqvgak7sK5UKZulLqzuPI1J/Uio205XCjOYuuC6RcDUxdfNB6auCd1MYOpa0c0Bpq4h3WRg6trSTQOmrjndBGDqWtSNBaauUd0oYOra1T0Gpq5p3QNg6lrXDQFTdwDdXWDqjqE7D9dqOVB13/30g8vRlfMMHkb3nU8ez3++9MXYM/7rpz9azERRdwtsXfeEuoyXiTHW8Au2ad0HwHZ1N655ul7smzv588XvdnXn8eifr5+KWV0vbbnuadysguQxq+veA1vU3aNtoZvHjKD7Gvjvr57Y0g3QNtVNYgbRFe9tEnXD4/1nH1rRrVE22+tgwrTddNfG3lSG0pXCDL5M3Q0zsq4Ulc3a0d17giGre9+brFWdjZc8BtSV7B9Z4LoB0fBMDq+v3jEbY+pmAiPrptJ6Z5LKfHN398uPv3VYkIwgycCwuhm04ZlEMs+6p7+UGLfb70oDxtTNo42cSZh50S0xbrqbmQAMqJtNm7qsXuaNbp5x673q2NukS9YV3y2vV3ceH3/+pN00MoJEAePs3qvonhvv6fZfkMMgx8CATyL7666ND3VjkrhbFZGjbtL4+YermH8WNu5ZI+ZAdMMDRPf0NKPwlrdzBaAD0Y3Z30XQPY0YY28S96/vdAi6gQGoG2+srusHBqy8QdONNF4nsVZt9qSuuzeq7ABar4ksD+LUdQ9rIps+iSzUjUli3fcqJl1d7xgpd9WPxYHrVt8jqq4bSGKE/6lOLL+L0GJFpHbuPvviqeKxOOQzc5Xd+w6650kM8j9VcLrN8rrbYlXnIA5hHnXrqlR0lySG0pXSstlmb3j2X5GmuZt0GYYpm+WZGfJYBKfbLJ9VdQgygcyDuo2CuPIQLQ4m5hcWmu6L76/Kg1Rf1QlkHv2DDJ+7ycDUtbggE8g8qNsoiCsPkTePS+tXdX4rDFM222YeVp4z15rG5idYtxNAl26zPDPrBZlA5kHdRkEmkHlQt1EQh3kwy08wQ7qHOwoqqzqBzKNRkEvOXT8wdVsci+LbiA26zdZZkdII1D0Np6i7dys8nu63312J0kyclu7+itz/Ja+jkZau9xcWwnvik/DM3OpYIFbVIeumJjHOc2acHg9Odx7LZXjg3M27ANdq4g1RNhvQjUxiRd1N+gL1Z3mzJpP6PHjdbacrJafoWhfvwwbq4STW1V2nr1c39fxc/fMKmmWzfFbVWlfyMri6bl4Sq+su6bunm5S+jT6NAlo2e2iMr6uwqr41cQrz8AWJ+ZTJYmxCNz59m37WKAEY4bo7GzN343UTgDvoxiTxvKZJ7Vy1dCPTt8MnydTKZjOMlzUtMb4oXVEsm00dmzXNM76cM3MscH9dbxJ71zTVuI9uTPr2/Fjko1+/fIyju4z1TdHhmsa0jWz3rApZNwSsfmY+GcefDwPMfXYRAHV3gUGuu+99lvz+0jlzn/1dTF0/MNRz5rwfUwtzn8obWF0PMOAuQvZN0dIDJPDu/WG1umndLTDsHlGGcaXvkdrWFd2y2UhdSW+vTt1lTPi6a+OYVO6gC/WsKjycCd0NM3Xjx2SuNiOQyq11QXYA04Bt6QaYm+oi1Gbk0UzlIfrrnjO301WvmiukUS6brbJ7//z5vUFJb3WoavVauqLbbbZ6bcb6gUYStvo7gI10RbFstnXlzd7Tqxleq6NRf13R6jZ7gf2qVHRzgNk3w5Cu9O82S92eutK52yx1O+tKz26z1O2vGwtMXaO6UcDUtasrHbrNUldRV1p3m6Wurq407TZLXXXdXWDqjqErjbrNUhdEV1p0m6Uujq5U7zZLXSjdB8DUHU9XKpbNUtcTBGBN6nSbpS6mrlQpm6UurK6Ul81SF1n3urBslrrgulKSwdTF180Hpq4J3Uxg6lrRzQGmriHdZGDq2tJNA6auOd0EYOpa1I0Fpq5R3Shg6trVPQamrmndA2DqWtcNAVN3AN1dYOqOoesHpu4wuh5g6o6kuwWm7mC6D4CpO57uW2DqDql7D0zdUXXn8QoymaysyEpjEQAAAABJRU5ErkJggg==",
+        "apple-music:mix/ra.weather": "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"
+      },
+      "live": [
+        {
+          "name": "Lantern One",
+          "tagline": "The new music station",
+          "uri": "apple-music:mix/ra.one"
+        },
+        {
+          "name": "Lantern Hits",
+          "tagline": "Songs everyone knows",
+          "uri": "apple-music:mix/ra.hits"
+        },
+        {
+          "name": "Lantern Country",
+          "tagline": "Where it goes next",
+          "uri": "apple-music:mix/ra.country"
+        }
+      ],
+      "pages": [
+        {
+          "kind": "OfSongs",
+          "songs": [
+            {
+              "album": "Harbour Lights",
+              "artist": "Mira Okafor",
+              "cover": null,
+              "downloads": true,
+              "durationMs": 2000,
+              "explicit": true,
+              "favourite": null,
+              "format": null,
+              "live": false,
+              "title": "Lit Window 1",
+              "track": 1,
+              "uri": "apple-music:track/1"
+            },
+            {
+              "album": "Harbour Lights",
+              "artist": "Mira Okafor",
+              "cover": null,
+              "downloads": true,
+              "durationMs": 2000,
+              "explicit": false,
+              "favourite": null,
+              "format": null,
+              "live": false,
+              "title": "Lit Window 2",
+              "track": 2,
+              "uri": "apple-music:track/2"
+            },
+            {
+              "album": "Harbour Lights",
+              "artist": "Mira Okafor",
+              "cover": null,
+              "downloads": true,
+              "durationMs": 2000,
+              "explicit": false,
+              "favourite": null,
+              "format": null,
+              "live": false,
+              "title": "Lit Window 3",
+              "track": 3,
+              "uri": "apple-music:track/3"
+            }
+          ],
+          "station": {
+            "name": "Low Tide",
+            "tagline": "Slow songs for the late hours",
+            "uri": "apple-music:mix/ra.tide"
+          }
+        },
+        {
+          "kind": "Live",
+          "songs": [
+            {
+              "album": null,
+              "artist": null,
+              "cover": null,
+              "downloads": false,
+              "durationMs": null,
+              "explicit": false,
+              "favourite": null,
+              "format": null,
+              "live": true,
+              "title": "Lantern One",
+              "track": null,
+              "uri": "apple-music:track/ra.one"
+            }
+          ],
+          "station": {
+            "name": "Lantern One",
+            "tagline": "The new music station",
+            "uri": "apple-music:mix/ra.one"
+          }
+        },
+        {
+          "kind": "Show",
+          "songs": [
+            {
+              "album": null,
+              "artist": null,
+              "cover": null,
+              "downloads": false,
+              "durationMs": 3600000,
+              "explicit": false,
+              "favourite": null,
+              "format": null,
+              "live": false,
+              "title": "The Midnight Ferry",
+              "track": null,
+              "uri": "apple-music:track/ra.ferry"
+            }
+          ],
+          "station": {
+            "name": "The Midnight Ferry",
+            "tagline": "An hour with Mira Okafor",
+            "uri": "apple-music:mix/ra.ferry"
+          }
+        }
+      ],
+      "service": "apple-music",
+      "shows": [
+        {
+          "name": "The Midnight Ferry",
+          "tagline": "An hour with Mira Okafor",
+          "uri": "apple-music:mix/ra.ferry"
+        },
+        {
+          "name": "Satellite Weather",
+          "tagline": "New releases, played in full",
+          "uri": "apple-music:mix/ra.weather"
+        }
+      ],
+      "stations": [
+        {
+          "name": "Your Station",
+          "tagline": "Picked from what you play most",
+          "uri": "apple-music:mix/ra.own"
+        },
+        {
+          "name": "Low Tide",
+          "tagline": "Slow songs for the late hours",
+          "uri": "apple-music:mix/ra.tide"
+        },
+        {
+          "name": "Copper Coast Radio",
+          "tagline": "Folk and its edges",
+          "uri": "apple-music:mix/ra.copper"
+        },
+        {
+          "name": "Glasshouse Sessions: Chamber Pop and Everything Near It",
+          "tagline": "Strings, woodwind and quiet voices recorded close to the microphone",
+          "uri": "apple-music:mix/ra.glass"
+        },
+        {
+          "name": "Northbound Static",
+          "tagline": "Loud guitars",
+          "uri": "apple-music:mix/ra.static"
+        },
+        {
+          "name": "Quiet Engines",
+          "tagline": "Electronic, mostly",
+          "uri": "apple-music:mix/ra.engines"
+        }
+      ]
+    },
+    "rankings": {
+      "providers": [
+        {
+          "download": true,
+          "offersDownload": true,
+          "offersStream": true,
+          "scheme": "tidal",
+          "setUp": true,
+          "stream": true,
+          "title": "TIDAL"
+        },
+        {
+          "download": true,
+          "offersDownload": true,
+          "offersStream": true,
+          "scheme": "apple-music",
+          "setUp": false,
+          "stream": true,
+          "title": "Apple Music"
+        },
+        {
+          "download": true,
+          "offersDownload": true,
+          "offersStream": true,
+          "scheme": "resonate",
+          "setUp": false,
+          "stream": true,
+          "title": "Resonate server"
+        },
+        {
+          "download": true,
+          "offersDownload": true,
+          "offersStream": true,
+          "scheme": "subsonic",
+          "setUp": true,
+          "stream": true,
+          "title": "Subsonic"
+        },
+        {
+          "download": true,
+          "offersDownload": true,
+          "offersStream": true,
+          "scheme": "jellyfin",
+          "setUp": false,
+          "stream": true,
+          "title": "Jellyfin"
+        },
+        {
+          "download": true,
+          "offersDownload": true,
+          "offersStream": true,
+          "scheme": "hifi-api",
+          "setUp": false,
+          "stream": true,
+          "title": "hifi-api"
+        },
+        {
+          "download": true,
+          "offersDownload": true,
+          "offersStream": true,
+          "scheme": "monochrome",
+          "setUp": false,
+          "stream": true,
+          "title": "Monochrome"
+        }
+      ],
+      "searchPlaces": [
+        {
+          "answers": "Ready",
+          "rank": 0,
+          "source": "tidal",
+          "title": "TIDAL"
+        },
+        {
+          "answers": "WithoutAnAccount",
+          "rank": 1,
+          "source": "apple-music",
+          "title": "Apple Music"
+        },
+        {
+          "answers": "Ready",
+          "rank": 2,
+          "source": "musicbrainz",
+          "title": "MusicBrainz"
+        },
+        {
+          "answers": "WithoutAnAccount",
+          "rank": null,
+          "source": "resonate",
+          "title": "Resonate server"
+        },
+        {
+          "answers": "Ready",
+          "rank": null,
+          "source": "subsonic",
+          "title": "Subsonic"
+        },
+        {
+          "answers": "WithoutAnAccount",
+          "rank": null,
+          "source": "jellyfin",
+          "title": "Jellyfin"
+        },
+        {
+          "answers": "WithoutAnAccount",
+          "rank": null,
+          "source": "hifi-api",
+          "title": "hifi-api"
+        },
+        {
+          "answers": "WithoutAnAccount",
+          "rank": null,
+          "source": "monochrome",
+          "title": "Monochrome"
+        }
+      ]
+    },
+    "searchBeyond": {
+      "asking": {
+        "source": "tidal",
+        "title": "TIDAL"
+      },
+      "steps": [
+        {
+          "answeredBy": {
+            "source": "tidal",
+            "title": "TIDAL"
+          },
+          "asking": {
+            "source": "apple-music",
+            "title": "Apple Music"
+          },
+          "offeredAlbums": [],
+          "offeredArtists": [],
+          "offeredSongs": [],
+          "refusal": null,
+          "standing": "InPart",
+          "unreached": []
+        },
+        {
+          "answeredBy": {
+            "source": "apple-music",
+            "title": "Apple Music"
+          },
+          "asking": null,
+          "offeredAlbums": [
+            {
+              "artist": "Mira Okafor",
+              "cover": null,
+              "explicit": true,
+              "name": "Harbour Lights",
+              "songs": 9,
+              "station": false,
+              "uri": "apple-music:album/harbour",
+              "year": 2026
+            }
+          ],
+          "offeredArtists": [
+            {
+              "albums": null,
+              "cover": null,
+              "name": "Mira Okafor",
+              "uri": "apple-music:artist/mira"
+            }
+          ],
+          "offeredSongs": [
+            {
+              "downloads": true,
+              "held": false,
+              "service": "Lantern Music",
+              "song": {
+                "album": "Harbour Lights",
+                "artist": "Mira Okafor",
+                "cover": null,
+                "downloads": true,
+                "durationMs": 2000,
+                "explicit": true,
+                "favourite": null,
+                "format": null,
+                "live": false,
+                "title": "Lit Window 1",
+                "track": 1,
+                "uri": "apple-music:track/1"
+              }
+            },
+            {
+              "downloads": true,
+              "held": false,
+              "service": "Lantern Music",
+              "song": {
+                "album": "Harbour Lights",
+                "artist": "Mira Okafor",
+                "cover": null,
+                "downloads": true,
+                "durationMs": 2000,
+                "explicit": false,
+                "favourite": null,
+                "format": null,
+                "live": false,
+                "title": "Lit Window 2",
+                "track": 2,
+                "uri": "apple-music:track/2"
+              }
+            }
+          ],
+          "refusal": null,
+          "standing": "Whole",
+          "unreached": []
+        }
+      ],
+      "text": "lit window"
+    }
+  },
   "signalPath": {
     "balance": null,
     "foldedThrough": null,

@@ -473,6 +473,24 @@ paging and the history clients are the desktop's.
 `DownloadAccount` carries `token`, `user_id`, `device`; both phones seal them and drop the session when a
 password is typed.
 
+## An Apple Music account on a phone
+
+- **The boundary owns the session, the phone keeps only that the account exists.** `apple_music.rs` keeps
+  `apple-music/apple-music-session.json` (0600), the device state and the FairPlay certificate in the app's
+  data folder. An Apple Music `DownloadAccount` carries blanks; `Downloads::planned` gives it the session's path,
+  and with no session file it is passed over, so a phone restored from a backup shows signed out
+  (`apple_music_signed_in`,
+  `an_account_kept_by_the_phone_is_set_up_only_while_the_session_file_is_here`). iOS leaves the folder out of
+  backups.
+- **Attempts are numbered as TIDAL's are**: beginning, cancelling and signing out each raise the number, and a
+  session is saved under the same lock only while its attempt is current
+  (`an_attempt_cancelled_or_superseded_while_its_code_is_checked_lands_nothing`).
+- **A refusal is an answer, not an error** (`AppleMusicSignIn::Refused` with an `AppleMusicRefusal`, its sentence and
+  `code_stands`). A wrong code, a lost network or a busy server leaves the code standing; a locked account ends the
+  attempt.
+- **Signing in or out drops the service built over the old session** (`forget_service`), since the plan compares
+  equal (the session's path never changes). The app calls `serve_from` again.
+
 ## Downloads keep what they received
 
 `downloads.rs` writes a resumable offer into `download-partials/` (`partials.rs`) before copying to the
@@ -544,6 +562,8 @@ download accounts on and ready (`serve_from`; empty while offline).
 - `Downloads::planned` runs the desktop's plan (`providers.md`'s *Writing one*) and `in_place_of` builds each
   service as a download would, handing rotated tokens and minted device ids back. The plan is compared, so an
   unchanged set builds nothing and one TIDAL session stands.
+- **A service that stays keeps the names, marks and offers it gave**, so re-ranking the providers does not blank
+  a queue; only one that left or changed loses them.
 - One slot is read on each open by a `PlayedInPlace` per scheme, in every `Sources`.
 - Calls take a scheme or a uri (`served_first_page`, `served_search`, `served_albums`, `served_songs`,
   `served_song_uris`, `served_cover`) and need online (`OnlineOff`), the service (`NoServedServer`) and a uri it
@@ -559,8 +579,42 @@ download accounts on and ready (`serve_from`; empty while offline).
 - **A served song is a counted listen** (`listens.served`), counted in totals and days but not the top lists,
   scrobbling or sync, as on the desktop.
 - **The service's mark is its star**: `ServedSong.favourite` is `Some` only where the service keeps one;
-  `favour_served_song` writes through the service, then records it until accounts change. Nothing is rated into a
+  `favour_served_song` writes through the service, then records it until that service's
+  account changes. Nothing is rated into a
   file or synced.
+
+## The order providers are asked in
+
+`configure_provider_order` holds the schemes, first asked first: unknown ones are passed over, missing ones follow in
+the built-in order, and YouTube Music is not listed, being recommendations alone. `Downloads::planned` sorts by it, so
+downloads, services played in place and Explore share one order. `provider_order_moved` answers the order after a drag.
+
+## A search asked of ranked sources
+
+`beyond.rs` walks the library's `SearchWalk` for the phones. `configure_search_order` holds the sources (`musicbrainz` or a
+scheme; MusicBrainz alone by default, and an empty order asks nobody).
+
+- **`begin_search_beyond` answers a walk and who is asked first; each `step_search_beyond` asks one part** and answers
+  the whole of what was found so far, its standing, who went unreached and who is asked next. The next source is
+  asked only where the one before found nothing or was away. `None` is a walk ended or dropped.
+- **A MusicBrainz row is the one `search_online` gives**; a service's are `ExploreSong`s, `ServedAlbum`s and
+  `ServedArtist`s, so they play, download and open as Explore's do. A song of the library is marked `held`.
+- A pasted song link is one MusicBrainz step.
+
+## The radio on a phone
+
+`radio.rs`: `served_radio` answers live, stations and shows apart and refuses where nobody answered;
+`served_station` says whether a station is of songs, live or a show.
+
+- **The boundary keeps a station going**, not the app: the zone's watch thread asks for more once under
+  `SONGS_LEFT_BEFORE_MORE` rows are left and appends them at the queue's end, against the revision it read. It stops once
+  the queue holds none of the station's songs, or a load replaces it. What plays next is the listener's own list, which
+  outlives a load, so a station's songs never go there; one begun on its last song is asked for more first
+  (`a_station_begun_on_its_last_song_is_asked_for_the_next_before_it_sounds`). A feed does not outlive the app.
+- **A song is on the air where its own id is a station that goes on, and live where it also has no length**, worked
+  out as it is asked and never stored. It is never kept (`Error::OnTheAir`).
+- **A live row is not sought, has no length and is saved at 0 with no rate.** Pausing one ends the stream: the engine
+  stands `Stopped`, `Snapshot.current` keeps the row, and play begins it again where the channel now is.
 
 ## Another version of a song
 
@@ -613,7 +667,7 @@ account with a blank server, and an empty remainder is `NoProvider`.
 
 `configure_service_roles` is the desktop's `[backends]` (`providers.md`'s *Writing one*): a scheme not named
 keeps both roles, playing takes effect at the next `serve_from`, and `service_backends` is all a settings screen
-draws. Stream off: browsed and downloaded, songs `NotOffered`. Download off: plays, but a download, keep or
+draws: every service the phones have in the order they are asked, `set_up` saying whether an account reaches it. Stream off: browsed and downloaded, songs `NotOffered`. Download off: plays, but a download, keep or
 version from it is `NoProvider`.
 
 ## Shared playlists and parties

@@ -18,7 +18,8 @@ use std::{
 use parking_lot::Mutex;
 use resonate_core::{Gate, Isrc, Mbid, SourceId};
 use resonate_library::{
-    ANSWERS_WITHIN, HostedServices, Hosting, Reachable, ServiceAccount, planned,
+    ANSWERS_WITHIN, HostedServices, Hosting, Reachable, ServiceAccount, ServiceKind, ServiceOrder,
+    planned,
 };
 use resonate_providers::{
     Asking, Authorizing, Away, Backends, Client, Delivered, Delivery, Identity, Obtained,
@@ -28,9 +29,11 @@ use resonate_providers::{
 
 use crate::{
     Error, MobilePlayer, Result,
+    apple_music::AppleMusicAccount,
     error::DownloadOp,
     features::SearchSong,
     partials::{Partial, Partials},
+    served::PLAYED_IN_PLACE,
     words,
 };
 
@@ -53,6 +56,7 @@ impl Default for OfferHeldFor {
 #[derive(Default)]
 pub(crate) struct Downloads {
     partials: Option<Partials>,
+    pub(crate) apple_music: AppleMusicAccount,
     jobs: Mutex<BTreeMap<u64, Arc<Job>>>,
     next: AtomicU64,
     parkings: AtomicU64,
@@ -65,6 +69,7 @@ pub(crate) struct Downloads {
     minted: Mutex<MintedDevices>,
     hosted_services_declined: AtomicBool,
     backends: Mutex<Backends>,
+    order: Mutex<ServiceOrder>,
     stalling: Mutex<Gate>,
     waiting: AtomicUsize,
 }
@@ -119,10 +124,11 @@ pub enum MusicProvider {
     Tidal,
     HifiApi,
     Jellyfin,
+    AppleMusic,
 }
 
 impl DownloadAccount {
-    fn service_account(&self) -> ServiceAccount {
+    fn service_account(&self, apple_music: Option<&Path>) -> ServiceAccount {
         let text = Clone::clone;
         match self.provider {
             MusicProvider::Subsonic => ServiceAccount::Subsonic {
@@ -150,6 +156,11 @@ impl DownloadAccount {
             MusicProvider::Monochrome => ServiceAccount::Monochrome {
                 server: text(&self.server),
             },
+            MusicProvider::AppleMusic => ServiceAccount::AppleMusic {
+                session: apple_music
+                    .map(|session| session.to_string_lossy().into_owned())
+                    .unwrap_or_default(),
+            },
         }
     }
 }
@@ -162,6 +173,7 @@ impl fmt::Display for MusicProvider {
             Self::Tidal => "TIDAL",
             Self::HifiApi => words::downloads::hifi_api(),
             Self::Jellyfin => words::downloads::jellyfin(),
+            Self::AppleMusic => "Apple Music",
         })
     }
 }
@@ -198,6 +210,8 @@ pub struct ServiceBackend {
     pub offers_download: bool,
     pub stream: bool,
     pub download: bool,
+    #[uniffi(default = true)]
+    pub set_up: bool,
 }
 
 pub(crate) struct Planned {
@@ -212,6 +226,7 @@ enum Reached {
     Tidal(resonate_tidal::Tidal),
     HifiApi(resonate_tidal::HifiApi),
     Jellyfin(resonate_jellyfin::Jellyfin),
+    AppleMusic(resonate_apple_music::AppleMusic),
 }
 
 impl Reached {
@@ -222,6 +237,7 @@ impl Reached {
             Self::Tidal(service) => Box::new(service),
             Self::HifiApi(service) => Box::new(service),
             Self::Jellyfin(service) => Box::new(service),
+            Self::AppleMusic(service) => Box::new(service),
         }
     }
 
@@ -232,6 +248,7 @@ impl Reached {
             Self::Tidal(service) => Arc::new(service),
             Self::HifiApi(service) => Arc::new(service),
             Self::Jellyfin(service) => Arc::new(service),
+            Self::AppleMusic(service) => Arc::new(service),
         }
     }
 }
@@ -559,6 +576,7 @@ impl Downloads {
         partials.sweep(SystemTime::now());
         Self {
             partials: Some(partials),
+            apple_music: AppleMusicAccount::under(folder),
             ..Self::default()
         }
     }
@@ -752,20 +770,53 @@ impl Downloads {
     pub(crate) fn planned(&self, accounts: Vec<DownloadAccount>) -> Vec<Planned> {
         let hosted =
             HostedServices::allowed(!self.hosted_services_declined.load(Ordering::Acquire));
-        let services = planned(
+        let apple_music = self.apple_music.session_held();
+
+        let mut services = planned(
             accounts.into_iter().map(|account| {
-                let service = account.service_account();
+                let service = account.service_account(apple_music.as_deref());
                 (account, service)
             }),
             hosted,
         );
+        let order = self.order.lock().clone();
         let backends = self.backends.lock();
+
+        services.sort_by_key(|(_, reachable)| {
+            order
+                .kinds()
+                .iter()
+                .position(|kind| *kind == reachable.kind())
+        });
         services
             .into_iter()
             .map(|(account, reachable)| Planned {
                 account,
                 roles: reachable.offers().and(backends.chosen(reachable.scheme())),
                 reachable,
+            })
+            .collect()
+    }
+
+    fn ranked(&self, accounts: Vec<DownloadAccount>) -> Vec<ServiceBackend> {
+        let planned = self.planned(accounts);
+        let order = self.order.lock().clone();
+        let backends = self.backends.lock();
+        on_a_phone(&order)
+            .map(|kind| {
+                let offered = kind.offers();
+                let roles = offered.and(backends.chosen(kind.scheme()));
+                ServiceBackend {
+                    scheme: kind.scheme().to_owned(),
+                    title: kind.title().to_owned(),
+                    offers_stream: offered.stream,
+                    offers_download: offered.download,
+                    stream: roles.stream,
+                    download: roles.download,
+                    set_up: planned
+                        .iter()
+                        .any(|planned| planned.reachable.kind() == kind),
+                }
             })
             .collect()
     }
@@ -841,7 +892,20 @@ impl Downloads {
                 Reached::HifiApi(resonate_tidal::HifiApi::hosted())
             }
 
-            Reachable::YoutubeMusic(_) | Reachable::AppleMusic(_) => return None,
+            Reachable::AppleMusic(login) => {
+                let store = resonate_apple_music::SessionStore::new(&login.session);
+
+                match resonate_apple_music::AppleMusic::from_session(store) {
+                    Ok(service) => Reached::AppleMusic(service),
+
+                    Err(error) => {
+                        tracing::warn!(%error, "the Apple Music session could not be read");
+                        return None;
+                    }
+                }
+            }
+
+            Reachable::YoutubeMusic(_) => return None,
         })
     }
 
@@ -1356,6 +1420,42 @@ fn heeding<T: Send + 'static>(
     }
 }
 
+pub(crate) fn is_on_a_phone(kind: ServiceKind) -> bool {
+    PLAYED_IN_PLACE.contains(&kind.scheme())
+}
+
+fn on_a_phone(order: &ServiceOrder) -> impl Iterator<Item = ServiceKind> {
+    order
+        .kinds()
+        .iter()
+        .copied()
+        .filter(|kind| is_on_a_phone(*kind))
+}
+
+fn provider_order_of(schemes: &[String]) -> ServiceOrder {
+    let named = schemes
+        .iter()
+        .filter_map(|scheme| ServiceKind::by_scheme(scheme))
+        .filter(|kind| is_on_a_phone(*kind));
+    let built_in = ServiceKind::ALL
+        .into_iter()
+        .filter(|kind| is_on_a_phone(*kind));
+    ServiceOrder::led_by(named.chain(built_in))
+}
+
+#[uniffi::export]
+#[must_use]
+pub fn provider_order_moved(order: Vec<String>, scheme: String, onto: u32) -> Vec<String> {
+    let order = provider_order_of(&order);
+    let moved = match ServiceKind::by_scheme(&scheme).filter(|kind| is_on_a_phone(*kind)) {
+        Some(kind) => order.moved(kind, (onto as usize).min(PLAYED_IN_PLACE.len() - 1)),
+        None => order,
+    };
+    on_a_phone(&moved)
+        .map(|kind| kind.scheme().to_owned())
+        .collect()
+}
+
 #[uniffi::export]
 impl MobilePlayer {
     pub fn begin_download(&self, song: SearchSong) -> u64 {
@@ -1410,21 +1510,11 @@ impl MobilePlayer {
     }
 
     pub fn service_backends(&self, accounts: Vec<DownloadAccount>) -> Vec<ServiceBackend> {
-        self.downloads
-            .planned(accounts)
-            .into_iter()
-            .map(|planned| {
-                let offered = planned.reachable.offers();
-                ServiceBackend {
-                    scheme: planned.reachable.scheme().to_owned(),
-                    title: planned.reachable.title().to_owned(),
-                    offers_stream: offered.stream,
-                    offers_download: offered.download,
-                    stream: planned.roles.stream,
-                    download: planned.roles.download,
-                }
-            })
-            .collect()
+        self.downloads.ranked(accounts)
+    }
+
+    pub fn configure_provider_order(&self, order: Vec<String>) {
+        *self.downloads.order.lock() = provider_order_of(&order);
     }
 
     pub fn download_progress(&self, job: u64) -> Option<DownloadProgress> {
@@ -1749,6 +1839,73 @@ mod tests {
                 provider: Some(MusicProvider::Monochrome),
             })
         );
+    }
+
+    #[test]
+    fn the_order_chosen_says_which_provider_is_asked_first() {
+        const AUDIO: &[u8] = b"fLaC and the rest of a lossless song";
+
+        let accounts = || {
+            vec![
+                account(MusicProvider::Subsonic, &unreached_address()),
+                account(
+                    MusicProvider::Monochrome,
+                    &monochrome_serving(AUDIO, Duration::ZERO),
+                ),
+                account(MusicProvider::AppleMusic, ""),
+            ]
+        };
+        let schemes = |downloads: &Downloads| -> Vec<&'static str> {
+            downloads
+                .planned(accounts())
+                .iter()
+                .map(|planned| planned.reachable.scheme())
+                .collect()
+        };
+        let downloads = Downloads::default();
+
+        downloads.hosted_services_allowed(false);
+
+        let built_in = schemes(&downloads);
+
+        *downloads.order.lock() =
+            provider_order_of(&["nobody".to_owned(), "monochrome".to_owned()]);
+
+        let chosen = schemes(&downloads);
+        let listed = downloads.ranked(accounts());
+        let job = downloads.begin(slow_water());
+        let offer = found(&downloads, job, accounts()).offer.expect("an offer");
+
+        assert_eq!(built_in, ["subsonic", "monochrome"]);
+        assert_eq!(chosen, ["monochrome", "subsonic"]);
+        assert_eq!(
+            listed
+                .iter()
+                .map(|service| (service.scheme.as_str(), service.set_up))
+                .collect::<Vec<_>>(),
+            [
+                ("monochrome", true),
+                ("resonate", false),
+                ("subsonic", true),
+                ("jellyfin", false),
+                ("tidal", false),
+                ("apple-music", false),
+                ("hifi-api", false),
+            ]
+        );
+        assert_eq!(offer.provider, MusicProvider::Monochrome);
+    }
+
+    #[test]
+    fn a_provider_moved_lands_where_it_was_dropped_and_no_service_a_phone_lacks_is_named() {
+        let moved = provider_order_moved(Vec::new(), "apple-music".to_owned(), 0);
+        let last = provider_order_moved(moved.clone(), "apple-music".to_owned(), 99);
+        let unknown = provider_order_moved(moved.clone(), "youtube-music".to_owned(), 0);
+
+        assert_eq!(moved[0], "apple-music");
+        assert_eq!(moved.len(), PLAYED_IN_PLACE.len());
+        assert_eq!(last.last().map(String::as_str), Some("apple-music"));
+        assert_eq!(unknown, moved);
     }
 
     #[test]

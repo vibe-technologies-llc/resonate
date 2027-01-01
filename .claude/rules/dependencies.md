@@ -128,7 +128,7 @@ line admits `resonate-words`. `cargo tree` is the authority.
   `-fetch` is core, the seam, `ureq` and the certificate crates. Nothing depends on `-torbox`.
 - **`resonate-apple-music`** reaches `-core` and `-providers` only (no `-fetch`: its Apple roots, cookie
   jar and HTTP shim are its own). Apple's roots stand beside the public ones, never replace them.
-  `resonate-apple-music` is reached by the binary alone behind `online`.
+  `resonate-apple-music` is reached by the binary behind `online` and by `resonate-mobile`.
 - **`-upnp`**: core and audio; no `ureq`, serde or rustls (`mio` for its server, safe API only; the
   engine and codec are dev-dependencies). **`-cast`**: core, audio, upnp; no `ureq`,
   serde or `serde_json`, so a build without `online` still casts and renders.
