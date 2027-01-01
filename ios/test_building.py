@@ -54,6 +54,37 @@ class Output(unittest.TestCase):
         self.assertFalse(building.completed("Building for debugging...\nerror: something broke\n"))
 
 
+class Stubs(unittest.TestCase):
+    NEWER = "targets:         [ arm64-ios, arm64e-ios, arm64e.x1-ios ]\n"
+    OLDER = "targets:         [ arm64-ios, arm64e-ios ]\n"
+
+    def test_an_architecture_lld_cannot_read_is_dropped_wherever_it_stands(self):
+        self.assertEqual(building.readable_by_lld(self.NEWER), self.OLDER)
+        self.assertEqual(building.readable_by_lld("[ arm64e.x1-ios, arm64e-ios ]"), "[ arm64e-ios ]")
+        self.assertEqual(building.readable_by_lld(self.OLDER), self.OLDER)
+
+    def test_only_the_stubs_lld_cannot_read_are_written_again_and_the_sdk_keeps_its_own(self):
+        with tempfile.TemporaryDirectory() as folder:
+            sdk = Path(folder) / "iPhoneOS.sdk"
+            libraries = sdk / "usr/lib"
+            libraries.mkdir(parents=True)
+            (libraries / "libSystem.B.tbd").write_text(self.NEWER)
+            (libraries / "libSystem.tbd").symlink_to("libSystem.B.tbd")
+            (libraries / "libz.tbd").write_text(self.OLDER)
+
+            stubs = building.write_readable_stubs(sdk, Path(folder) / "stubs")
+
+            self.assertEqual({stub.name for stub in stubs.iterdir()}, {"libSystem.B.tbd", "libSystem.tbd"})
+            self.assertEqual((stubs / "libSystem.tbd").read_text(), self.OLDER)
+            self.assertEqual((libraries / "libSystem.B.tbd").read_text(), self.NEWER)
+
+    def test_the_linker_looks_among_the_readable_stubs_beside_the_sdk(self):
+        arguments = building.linked_by_lld_against(Path("/sdk"), Path("/stubs"))
+
+        self.assertEqual(
+            arguments, ["-Clink-arg=-fuse-ld=lld", "-Clink-arg=-isysroot", "-Clink-arg=/sdk", "-Clink-arg=-L/stubs"])
+
+
 class Native(unittest.TestCase):
     def test_a_lab_build_takes_the_lab_feature_and_an_ordinary_one_does_not(self):
         ordinary = building.native_command("cargo", "debug")

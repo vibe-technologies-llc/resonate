@@ -96,20 +96,17 @@ def swift_accents(accents, native, toward_white):
     return SWIFT_ACCENTS.format(rows=rows, native=swift_accent(native, accents[native]), lifted=lifted)
 
 
-def linked_by_lld_against(sdk):
-    return [f"-Clink-arg={argument}" for argument in ("-fuse-ld=lld", "-isysroot", str(sdk))]
-
-
 def run(command, env):
     subprocess.run(command, cwd=repository, env=env, check=True)
 
 
 building.swept_before_building("build-native.py", cargo, repository, args.free_space_floor)
 sdk = iphone_sdk()
+stubs = building.write_readable_stubs(sdk, target / "stubs")
 environment = os.environ.copy()
 environment.update(
     CARGO_TARGET_DIR=str(target),
-    CARGO_ENCODED_RUSTFLAGS=LINK_ARGUMENT_SEPARATOR.join(linked_by_lld_against(sdk)),
+    CARGO_ENCODED_RUSTFLAGS=LINK_ARGUMENT_SEPARATOR.join(building.linked_by_lld_against(sdk, stubs)),
     CARGO_PROFILE_DEV_DEBUG="0",
     CARGO_PROFILE_RELEASE_PANIC="unwind",
     CARGO_PROFILE_RELEASE_LTO="fat",

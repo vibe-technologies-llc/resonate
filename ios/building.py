@@ -11,6 +11,8 @@ ERROR = re.compile(r"^(?:\S.*?:\d+:\d+: |ld: )?error: ")
 COMPLETE = re.compile(r"^Build complete!", re.MULTILINE)
 SWEEP = ["xtask", "sweep", "--budget-only", "--refuse-under-floor"]
 NATIVE_TRIPLE = "aarch64-apple-ios"
+UNKNOWN_TO_LLD = r"arm64e\.x1-[\w-]+"
+NAMED_BESIDE_ANOTHER = re.compile(rf",\s*{UNKNOWN_TO_LLD}|{UNKNOWN_TO_LLD}\s*,\s*")
 LAB_FEATURE = "lab"
 LAB_ARGUMENT = "-lab"
 XTOOL_APPIMAGE = f"xtool-{platform.machine()}.AppImage"
@@ -49,6 +51,25 @@ def errors_in(output):
 
 def completed(output):
     return COMPLETE.search(plain(output)) is not None
+
+
+def readable_by_lld(stub):
+    return NAMED_BESIDE_ANOTHER.sub("", stub)
+
+
+def write_readable_stubs(sdk, into):
+    shutil.rmtree(into, ignore_errors=True)
+    into.mkdir(parents=True)
+    for stub in sorted((sdk / "usr/lib").glob("*.tbd")):
+        written = stub.read_text()
+        readable = readable_by_lld(written)
+        if readable != written:
+            (into / stub.name).write_text(readable)
+    return into
+
+
+def linked_by_lld_against(sdk, stubs):
+    return [f"-Clink-arg={argument}" for argument in ("-fuse-ld=lld", "-isysroot", str(sdk), f"-L{stubs}")]
 
 
 def native_command(cargo, profile, lab=False):
