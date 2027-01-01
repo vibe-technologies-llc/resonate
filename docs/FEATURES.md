@@ -3,16 +3,13 @@
 Gaps: what is not built, a limit by design, an unsupported format or a behaviour the listener cannot
 reach. Format and ordering are in [ROADMAP.md](ROADMAP.md).
 
-## Search
-
-- [L · 0.28.0] The phones search beyond the library through MusicBrainz alone: the desktop's ranked
-  sources (`search-order`, `resonate-library`'s `Searchers`) have no list in either phone's settings,
-  no step in its welcome and no rows for what a service offers
-
 ## Later: Sources and providers
 
+- [M] A song a service offers names neither its album's nor its artist's id (`Song` in
+  `resonate-providers`), so *Go to album* and *Go to artist* on iOS stand only where the same search
+  answered them too
 - [S] A station stops being given more songs once the player is started again: the queue is kept,
-  the station it came from (`ServicesPane::station`) is not
+  the station it came from (`ServicesPane::station`, a phone's `Stations`) is not
 - [M] Nothing downloads through TorBox yet: `resonate-torbox` adds, follows, fetches and deletes
   downloads and the settings hold its key, but no part of the app calls it
 

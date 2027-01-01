@@ -12,8 +12,20 @@ ordering are in [ROADMAP.md](ROADMAP.md).
   encode names no bitrate profile (`every_encoder_the_workspace_claims_is_recognised_by_the_probe`).
   Find whether the files or the reading of them changed
 
+## Providers
+
+- [M] The Apple Music client follows up to ten redirects to any host (`max_redirects(10)` in
+  `crates/providers/apple-music/src/shim.rs`), where every other provider follows one only within the
+  origin it asked (`followed` in `resonate-fetch`). ureq drops the `Cookie` header on the way, but the
+  account's own headers (`media-user-token` and the Store's) may travel to wherever an answer points.
+  Hold a redirect to `https` on Apple's own hosts, and check a whole sign-in, a search and a song
+  against a real account, since the Store moves an account between its own hosts
+
 ## Phones
 
+- [S] `A11ySweepTest` has passed on an empty library alone: with songs held it fails on Android's Home
+  over cards whose touch targets are under the minimum. The ranked providers page is left out of the
+  sweep since the check flags touch targets at the tab bar
 - [M] A status or a failure said while any Android sheet but the queue's is open is hidden behind it
   until the sheet closes: each `ModalBottomSheet` is a window above the shell's banners and none but
   `QueueSheetBody` draws `StatusNotice` (`SongSheet`, `TagEditorSheet`, `SharingSheet`, `ZonesSheet`

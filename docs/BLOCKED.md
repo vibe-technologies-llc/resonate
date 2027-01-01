@@ -356,6 +356,10 @@ and ordering are in [ROADMAP.md](ROADMAP.md).
 
 ### iOS
 
+- [M · blocked: iPhone] The screens for Apple Music, the ranked lists, offered search rows and the radio
+  have only been built, never seen running: dragging a row beside its long-press menu, VoiceOver,
+  the largest text, Hebrew and landscape, a live channel on the lock screen and a paired Watch, and a
+  device backup that leaves `apple-music` out
 - [M · blocked: hardware] The Core Audio tests (`resonate-coreaudio`'s `stream`: a tone through
   the shared sink, a hog-mode rate switch and its restoration, a 24-bit ramp read back bit for bit
   through a loopback device) need an output device, and the hog and bit-exact halves a device named
@@ -388,6 +392,10 @@ and ordering are in [ROADMAP.md](ROADMAP.md).
 
 ### Providers and network
 
+- [M · blocked: an Apple Music account] Nothing of Apple Music has been asked of Apple from a phone: a
+  sign-in by password with the code shown on the listener's devices and the one texted, the session
+  after a relaunch, a sign-out, lossless songs, and a live channel played, paused and rejoined have
+  only met fakes on both phones
 - [S · blocked: a listener's account] `resonate-ytmusic`'s gated live test (`tests/live.rs`,
   `RESONATE_YTMUSIC_TESTS`, with `RESONATE_YTMUSIC_COOKIES`, `RESONATE_YTMUSIC_SONG`,
   `RESONATE_YTMUSIC_PLAYLIST`) has never been run: it lists an album song, reads the head of its best
