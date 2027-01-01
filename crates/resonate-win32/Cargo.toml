@@ -38,7 +38,7 @@ windows = {
     ]
 }
 thiserror.workspace = true
-windows-core.workspace = true
+windows-core = { workspace = true, features = ["proc-macros"] }
 
 [lints.rust]
 unsafe_code = "allow"
