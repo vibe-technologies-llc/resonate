@@ -494,6 +494,10 @@ Steps 2 to 37 (later ones in `mobile.md`). "Clears on a change" means a trigger 
 - **A text field's value is Compose state** (`mutableStateOf` in the view model read through
   `snapshotFlow`, or `rememberSaveable`), never a `StateFlow` collected back into it, which drops edits and
   moves the cursor.
+- **`RootBar` is drawn over the pages, its ground under them.** A list row cut off at the foot answers for a
+  48 dp touch target past the list's edge, so a page above the bar took the tabs' height from a screen reader
+  (`A11ySweepTest`). The ground is drawn by the column holding both, so the mini-player's shadow still falls
+  on it.
 - `RootBar` is our own 48 dp bar (the library's stands 64), one line per label with ellipsis (at twice text
   size a label wrapped its last letter). The rail is the library's.
 - The empty library's *Welcome* scrolls; its two buttons share a row where each has 168 dp.
@@ -1495,6 +1499,11 @@ closes).
   (`GuideCard` canvases moving only while shown, `LeftToRight`), Done (`TourWords`). Steps between have Back,
   Next, *Skip setup* (`TourFlow`). `rememberCalm` snaps moves.
 - **Instrumented tests start welcomed** (`WelcomedRunner` writes `welcomed` before the application).
+- **UiAutomator waits for idle 1.5 s at most** (`WelcomedRunner`), not its ten: a song playing moves the mini
+  player without end, so the app is never idle and each find or press waited the whole ten. What a test waits
+  for it polls for itself.
+- A test that scrolls stays clear of the mini-player, which a queue left by an earlier test keeps on the
+  screen and which a swipe begun on it drags open; CI's emulators are 320 by 640 dp.
 
 ## Checks
 

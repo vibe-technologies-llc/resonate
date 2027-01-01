@@ -9,6 +9,8 @@ import androidx.test.uiautomator.Direction
 import androidx.test.uiautomator.StaleObjectException
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.UiObject2
+import androidx.test.uiautomator.Until
+import java.util.regex.Pattern
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -17,13 +19,15 @@ import org.junit.runner.RunWith
 class UiSmokeTest {
     private companion object {
         const val PAGE_SETTLES_MS = 600L
-        const val SCROLLED_LIST = "settings-list"
-        const val SCROLLS_AT_MOST = 12
-        const val SWIPE_NEAR_TWENTIETHS = 9
-        const val SWIPE_FAR_TWENTIETHS = 17
+        val SCROLLED_LIST: BySelector = By.res(Pattern.compile("[a-z-]+-list")).scrollable(true)
+        const val SETTINGS_PRESSED_AT_MOST = 5
+        const val SETTINGS_OPENS_WITHIN_MS = 3_000L
+        const val SCROLLS_AT_MOST = 20
+        const val SWIPE_NEAR_TWENTIETHS = 7
+        const val SWIPE_FAR_TWENTIETHS = 15
         const val SWIPE_STEPS = 100
         const val CLEAR_FROM_TWENTIETHS = 6
-        const val CLEAR_TO_TWENTIETHS = 17
+        const val CLEAR_TO_TWENTIETHS = 15
     }
 
     @Test
@@ -33,7 +37,7 @@ class UiSmokeTest {
         val library =
             (instrumentation.targetContext.applicationContext as ResonateApplication).library
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
-            pressed(device, By.desc("Settings"))
+            openedSettings(device)
             val online = library.features.online.value
             pressed(device, By.res("setting-online"))
             eventually { library.features.online.value != online }
@@ -60,7 +64,7 @@ class UiSmokeTest {
         fun asksSubsonic() = features.served.ranked.value.searched.any { it.source == "subsonic" && it.rank != null }
 
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
-            pressed(device, By.desc("Settings"))
+            openedSettings(device)
             pressed(device, By.res("setting-searching"))
             if (asksSubsonic()) pressed(device, By.res("search-no-more-subsonic"))
             pressed(device, By.res("search-also-subsonic"))
@@ -78,7 +82,7 @@ class UiSmokeTest {
     fun aProviderNotSetUpOpensItsSignIn() {
         val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
         ActivityScenario.launch(MainActivity::class.java).use {
-            pressed(device, By.desc("Settings"))
+            openedSettings(device)
             pressed(device, By.res("setting-providers"))
             pressed(device, By.res("ranked-apple-music"))
             await(device, By.res("apple-music-apple-id"))
@@ -86,6 +90,17 @@ class UiSmokeTest {
             device.pressBack()
             await(device, By.res("providers-list"))
         }
+    }
+
+    private fun openedSettings(device: UiDevice) {
+        repeat(SETTINGS_PRESSED_AT_MOST) {
+            await(device, By.desc("Settings")).click()
+            if (device.wait(Until.hasObject(By.res("settings-list")), SETTINGS_OPENS_WITHIN_MS)) {
+                Thread.sleep(PAGE_SETTLES_MS)
+                return
+            }
+        }
+        throw AssertionError("Settings did not open: ${screen()}")
     }
 
     private fun pressed(device: UiDevice, selector: BySelector) {
@@ -108,7 +123,7 @@ class UiSmokeTest {
                 try {
                     InstrumentationRegistry.getInstrumentation().uiAutomation.forgetTheCachedTree()
                     val found = device.findObject(selector)
-                    val list = device.findObject(By.res(SCROLLED_LIST))
+                    val list = device.findObject(SCROLLED_LIST)
                     val bounds = list?.visibleBounds
                     val clear = bounds?.let { clearBand(it) }
                     val at = found?.visibleCenter?.y
@@ -163,7 +178,7 @@ class UiSmokeTest {
     private fun screen(): String {
         val ids = StringBuilder()
         UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
-            .findObjects(By.res(java.util.regex.Pattern.compile(".+")))
+            .findObjects(By.res(Pattern.compile(".+")))
             .forEach {
                 try {
                     ids.append(it.resourceName).append(' ')

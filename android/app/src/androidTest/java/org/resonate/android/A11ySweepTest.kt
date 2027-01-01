@@ -12,6 +12,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.tryPerformAccessibilityChecks
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.text.TextLayoutResult
@@ -54,15 +55,20 @@ class A11ySweepTest {
         rule.onNodeWithContentDescription("Settings").performClick()
         rule.waitForIdle()
         rule.onNodeWithTag("settings-list").performScrollToNode(hasTestTag("setting-appearance"))
-        rule.onNodeWithTag("setting-appearance").performClick()
-        rule.waitForIdle()
+        passesTheChecks("settings-list")
+        pressedWhereverItLies("setting-appearance")
+        passesTheChecks("appearance-list")
         rule.onNodeWithTag("high-contrast").assertExists()
         rule.onNodeWithTag("pitch-black").assertExists()
     }
 
     private fun pressedIn(list: String, tag: String) {
         rule.onNodeWithTag(list).performScrollToNode(hasTestTag(tag))
-        rule.onNodeWithTag(tag).performClick()
+        pressedWhereverItLies(tag)
+    }
+
+    private fun pressedWhereverItLies(tag: String) {
+        rule.onNodeWithTag(tag).performSemanticsAction(SemanticsActions.OnClick)
         rule.waitForIdle()
     }
 
