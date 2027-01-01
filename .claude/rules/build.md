@@ -157,6 +157,7 @@ work filled the disk.
 - `android` builds the debug APK, lint, JVM tests and `check-native.py`. `android-release` holds the R8
   ARM64 build to `check-release.py` (16 KB alignment, the classes JNA reads by name). `android-emulator`
   runs instrumented tests at API 34 and 36 and uploads reports whether or not it passed.
+- The JVM tests run in half the cores' worth of processes, four at most (`testForksAtMost`, 2 GB each).
 - Emulator and release jobs only read Gradle's cache, so each resolves dependencies in a dry run with
   retries first (`android/resolve-dependencies.sh`); Maven Central answers runners `429` now and then.
 - Gradle runs with configuration and build caches, and Kotlin in-process (no second 4 GB daemon).

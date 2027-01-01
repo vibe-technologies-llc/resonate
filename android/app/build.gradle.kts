@@ -25,6 +25,8 @@ fun versionCodeOf(version: String): Int {
     return ((major * 100 + minor) * 100 + patch) * 10 + candidate
 }
 
+val testForksAtMost = 4
+
 val shippedAbis = listOf("arm64-v8a", "x86_64")
 
 fun abisListed(property: String): List<String> =
@@ -116,6 +118,8 @@ android {
             isIncludeAndroidResources = true
             all {
                 it.maxHeapSize = "2g"
+                it.maxParallelForks =
+                    (Runtime.getRuntime().availableProcessors() / 2).coerceIn(1, testForksAtMost)
                 it.inputs
                     .file(rootProject.layout.projectDirectory.file("../crates/resonate-ui/src/theme.rs"))
                     .withPropertyName("desktopPalette")
