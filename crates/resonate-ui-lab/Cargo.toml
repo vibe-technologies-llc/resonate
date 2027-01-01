@@ -24,8 +24,10 @@ window = [
     "dep:gpui",
     "dep:indexmap",
     "dep:mio",
+    "dep:num-integer",
     "dep:percent-encoding",
     "dep:png",
+    "dep:regex",
     "dep:resonate-core",
     "dep:resonate-lab",
     "dep:resonate-ui",
@@ -63,7 +65,9 @@ getrandom = {
 }
 indexmap = { version = "2.15.0", optional = true }
 mio = { workspace = true, optional = true }
+num-integer = { version = "0.1.47", default-features = false, features = ["i128"], optional = true }
 percent-encoding = { version = "2.3.2", optional = true }
+regex = { workspace = true, optional = true }
 rustix = { workspace = true, features = ["system"], optional = true }
 socket2 = { workspace = true, features = ["all"], optional = true }
 typenum = {
