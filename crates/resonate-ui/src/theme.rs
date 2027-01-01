@@ -2538,8 +2538,7 @@ mod tests {
 
     const HEIGHT_CALLS: [&str; 4] = [".h(px(", ".min_h(px(", ".max_h(px(", ".size(px("];
     const HAIRLINES: [f32; 2] = [0.0, 1.0];
-    const FIXED_BY_DESIGN: [(&str, &str); 2] =
-        [("dropping.rs", ".h(px(4.0))"), ("kit.rs", ".size(px(7.0))")];
+    const FIXED_BY_DESIGN: [(&str, &str); 1] = [("dropping.rs", ".h(px(4.0))")];
 
     fn view_sources(folder: &Path, read: &mut Vec<(String, String)>) {
         let mut entries: Vec<PathBuf> = fs::read_dir(folder)

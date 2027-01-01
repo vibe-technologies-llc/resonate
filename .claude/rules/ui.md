@@ -3225,12 +3225,20 @@ redraws on a timer while shown, reading in-memory state only (the party pane's, 
   (`RootView::radio_row`, `tab-radio`; the palette's *Radio* too), since the Services pane has none and
   nobody found the stations in it. It is the same pane at `Place::Radio` (`ServerModel::tune_in`,
   kept while another pane is shown; the Services pane chosen leaves it, `leave_the_radio`):
-  *Stations · Lossless*, *Live · AAC*, *Shows · AAC* (`ServedRadio`), the lossless ones first and each
-  heading saying what it plays as, since a live channel was taken for a lossless station. A live channel or a show is a `Row::Broadcast` and plays at a
-  press; a station opens its songs
-  (`radio_has_a_row_in_the_sidebar_where_a_service_has_one_and_a_live_channel_plays_at_a_press`).
-- **A live channel says LIVE and is stopped, not paused.** Where the digest `is_live`
-  (`RootView::is_on_the_air`) the bar and the listening view draw a dot and *LIVE* (`on_the_air`, the word centred under the play key) in
+  *Stations*, *Live*, *Shows* (`ServedRadio`), the lossless ones first and a badge beside each name
+  saying what it plays as (*Lossless*, *AAC*), since a live channel was taken for a lossless station.
+  They stand as Home's shelves do (`views/served/radio.rs`, `radio_shelves`): grid cells of a cover,
+  a name and a tagline, reached by Tab, play on the art under the pointer and a queue mark on a
+  station alone, since a broadcast never ends. A live channel or a show is a `Row::Broadcast` and
+  plays at a press; a station opens its songs
+  (`radio_has_a_row_in_the_sidebar_where_a_service_has_one_and_a_live_channel_plays_at_a_press`,
+  `play_on_a_stations_cover_plays_it_and_leaves_the_radio_open`). **An opened station is a hero page**
+  (`station_heading`): its cover, whose ground the page wears, its name and tagline, *Play* and the
+  queue mark, with no search field, and its songs numbered by where they stand, since each one's
+  album number says nothing there
+  (`the_radio_stands_in_shelves_and_a_station_opens_as_a_page_under_its_cover`).
+- **A live channel says *Live* and is stopped, not paused.** Where the digest `is_live`
+  (`RootView::is_on_the_air`) the bar and the listening view draw `kit::mode_dot` and *Live* (`on_the_air`, the word centred under the play key) in
   place of the seek bar and its times, and the play key is a square (`PlayKey::Stop`), since the
   engine stops a broadcast at a pause (`audio.md`); Home's resume button wears the same square
   (`a_live_channel_shows_it_is_live_in_place_of_the_seek_bar_and_its_button_stops_it`).

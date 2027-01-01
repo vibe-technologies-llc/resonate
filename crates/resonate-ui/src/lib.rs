@@ -31,6 +31,8 @@ mod measure;
 mod models;
 mod motion;
 #[cfg(feature = "lab")]
+mod on_air;
+#[cfg(feature = "lab")]
 mod on_stage;
 mod pace;
 mod recent;

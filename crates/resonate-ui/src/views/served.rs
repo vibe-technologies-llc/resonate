@@ -1,8 +1,10 @@
+mod radio;
+
 use std::{ops::Range, sync::Arc};
 
 use gpui::{
-    AnyElement, App, Context, Div, Entity, FocusHandle, Pixels, Point, SharedString, Stateful,
-    UniformListScrollHandle, Window, div, prelude::*, px, rgb, uniform_list,
+    AnyElement, App, Context, Div, Entity, FocusHandle, Pixels, Point, ScrollHandle, SharedString,
+    Stateful, UniformListScrollHandle, Window, div, prelude::*, px, rgb, uniform_list,
 };
 use resonate_core::MediaLocation;
 use resonate_engine::{Command, Placement, QueueItem, Unclaimed};
@@ -36,6 +38,7 @@ const SEARCH_ID: &str = "served-search";
 pub(crate) struct ServicesPane {
     pub(crate) search: Entity<Field>,
     pub(crate) rows: UniformListScrollHandle,
+    shelves: ScrollHandle,
     pub(crate) station: Option<Tuned>,
     server: Entity<ServerModel>,
     window_focus: FocusHandle,
@@ -58,10 +61,16 @@ impl ServicesPane {
         Self {
             search,
             rows: UniformListScrollHandle::new(),
+            shelves: ScrollHandle::new(),
             station: None,
             server,
             window_focus,
         }
+    }
+
+    #[cfg(test)]
+    pub(crate) fn scrolling(&self) -> Vec<(&'static str, ScrollHandle)> {
+        vec![("radio-shelves", self.shelves.clone())]
     }
 
     fn search_the_server(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -90,7 +99,9 @@ impl RootView {
             .or_else(|| model.way_back_name());
         let network = model.lists_the_network();
 
-        let heading = self.server_heading(&place, &page, way_back, cx);
+        let heading = self
+            .station_heading(&place, &page, way_back.clone(), cx)
+            .unwrap_or_else(|| self.server_heading(&place, &page, way_back, cx));
         let body = match page {
             Page::Reading => kit::empty(
                 Icon::Server,
@@ -120,6 +131,7 @@ impl RootView {
                     Some(words::served::nothing_here_more()),
                 ),
             },
+            Page::Read(rows) if place == Place::Radio => self.radio_shelves(&rows, cx),
             Page::Read(rows) => self.server_rows_listed(rows, place, cx),
         };
 
@@ -220,15 +232,6 @@ impl RootView {
         if let Some(whole) = playable {
             let playing = whole.clone();
             let queueing = whole;
-            let listed = match (place, page) {
-                (Place::Station { .. }, Page::Read(rows)) => Some(
-                    rows.iter()
-                        .filter_map(Row::song)
-                        .map(|song| song.location.clone())
-                        .collect::<Vec<_>>(),
-                ),
-                _ => None,
-            };
 
             actions = actions
                 .child(self.in_the_pane_ring(
@@ -239,10 +242,7 @@ impl RootView {
                         words::served::play_hint(),
                         Tone::Primary,
                     ),
-                    move |this, _, cx| match listed.clone() {
-                        Some(songs) => this.play_from_the_page(songs, 0, cx),
-                        None => this.play_what_the_server_holds(playing.clone(), cx),
-                    },
+                    move |this, _, cx| this.play_what_the_server_holds(playing.clone(), cx),
                     cx,
                 ))
                 .child(self.in_the_pane_ring(
@@ -314,22 +314,7 @@ impl RootView {
         let heading = kit::heading()
             .when_some(chooser, |heading, chooser| heading.child(chooser))
             .when_some(way_back, |heading, name| {
-                heading.child(self.in_the_pane_ring(
-                    kit::way_back("server-back", name, words::served::back_hint()),
-                    |this, _, cx| {
-                        this.clear_the_services_search(cx);
-
-                        if this.way_back_beyond_the_server(cx).is_some() {
-                            this.step_back(cx);
-                            return;
-                        }
-
-                        this.server.update(cx, |server, cx| {
-                            server.back(cx);
-                        });
-                    },
-                    cx,
-                ))
+                heading.child(self.way_back_from_the_server(name, cx))
             });
 
         heading.child(
@@ -350,6 +335,25 @@ impl RootView {
                         }),
                 )
                 .child(actions),
+        )
+    }
+
+    fn way_back_from_the_server(&self, name: String, cx: &mut Context<Self>) -> Stateful<Div> {
+        self.in_the_pane_ring(
+            kit::way_back("server-back", name, words::served::back_hint()),
+            |this, _, cx| {
+                this.clear_the_services_search(cx);
+
+                if this.way_back_beyond_the_server(cx).is_some() {
+                    this.step_back(cx);
+                    return;
+                }
+
+                this.server.update(cx, |server, cx| {
+                    server.back(cx);
+                });
+            },
+            cx,
         )
     }
 
@@ -487,8 +491,11 @@ impl RootView {
         let press_does_nothing = row.song().is_some() && !plays;
         let song_number = row
             .song()
-            .and_then(|song| song.track)
-            .map(|track| SharedString::from(track.to_string()));
+            .and_then(|song| match self.server.read(cx).place() {
+                Place::Station { .. } => u32::try_from(index + 1).ok(),
+                _ => song.track,
+            })
+            .map(|number| SharedString::from(number.to_string()));
 
         let favourite = row.song().cloned();
         let favoured = favourite.as_ref().is_some_and(|song| {
@@ -724,6 +731,8 @@ impl RootView {
                     Place::Station {
                         location: station.location,
                         name: station.name,
+                        about: station.artist,
+                        cover: station.cover,
                     },
                     cx,
                 );
@@ -2500,16 +2509,16 @@ mod tests {
                     Page::Read(rows) if matches!(
                         &rows[..],
                         [
-                            Row::Heading("Stations · Lossless"),
+                            Row::Heading("Stations"),
                             Row::Station(_),
-                            Row::Heading("Live · AAC"),
+                            Row::Heading("Live"),
                             Row::Broadcast(_),
                         ]
                     )
                 )
         });
         driven.settle();
-        driven.click("server-row-3");
+        driven.click("radio-cell-3");
         driven.until(|root, cx| !root.player.read(cx).queue().is_empty());
 
         assert!(driven.read(|root, cx| *root.server.read(cx).place() == Place::Radio));
@@ -2517,6 +2526,52 @@ mod tests {
         open_the_server(&mut driven);
 
         assert!(driven.read(|root, cx| *root.server.read(cx).place() == Place::Artists));
+    }
+
+    #[gpui::test]
+    fn the_radio_stands_in_shelves_and_a_station_opens_as_a_page_under_its_cover(
+        cx: &mut TestAppContext,
+    ) {
+        let folder = crate::driven::Folder::new();
+        let station = GoesOn::over(&folder, SONGS_A_STATION_GIVES);
+        let mut driven = Driven::serving(cx, vec![Arc::new(station)], an_account());
+
+        driven.settle();
+        driven.click("tab-radio");
+        driven.until_drawn("radio-cell-3");
+
+        let station = driven.bounds_of("radio-cell-1");
+        let channel = driven.bounds_of("radio-cell-3");
+
+        assert!(station.bottom() < channel.top());
+        assert_eq!(station.left(), channel.left());
+
+        driven.click("radio-cell-1");
+        driven.until_drawn("server-row-1");
+
+        let art = driven.bounds_of(kit::HERO_ART);
+        let first = driven.bounds_of("server-row-0");
+
+        assert!(
+            driven.read(|root, cx| matches!(root.server.read(cx).place(), Place::Station { .. }))
+        );
+        assert!(art.bottom() <= first.top());
+        assert!(driven.read(|root, cx| root.player.read(cx).queue().is_empty()));
+    }
+
+    #[gpui::test]
+    fn play_on_a_stations_cover_plays_it_and_leaves_the_radio_open(cx: &mut TestAppContext) {
+        let folder = crate::driven::Folder::new();
+        let station = GoesOn::over(&folder, SONGS_A_STATION_GIVES);
+        let mut driven = Driven::serving(cx, vec![Arc::new(station)], an_account());
+
+        driven.settle();
+        driven.click("tab-radio");
+        driven.until_drawn("radio-play-1");
+        driven.click("radio-play-1");
+        driven.until(|root, cx| root.player.read(cx).queue().len() == SONGS_A_STATION_GIVES);
+
+        assert!(driven.read(|root, cx| *root.server.read(cx).place() == Place::Radio));
     }
 
     #[gpui::test]

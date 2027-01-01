@@ -4,6 +4,7 @@ paths:
   - "crates/resonate-ui/src/staged.rs"
   - "crates/resonate-ui/src/driven.rs"
   - "crates/resonate-ui/src/on_stage.rs"
+  - "crates/resonate-ui/src/on_air.rs"
   - "crates/resonate-ui/src/settling.rs"
   - "crates/resonate-ui-lab/**"
   - ".claude/skills/ui-lab/**"
@@ -113,7 +114,9 @@ data.
   as a press on the sidebar). The lab writes none of its own, so a switch looks as the
   listener's own choice would.
 - **`Switches` are what the lab varies**: a `Pane`, a `LabPage` (`listing`, or the first `album`,
-  `artist` or `playlist` of the scene opened by `open_in`; a step to another pane goes back to
+  `artist` or `playlist` of the scene opened by `open_in`, or `radio` and `station`, the Radio page and
+  its first station over `LabRadio` (`on_air.rs`), a made-up service holding `resonate-lab`'s `RADIO`
+  and a station's songs from the scene's own; a step to another pane goes back to
   `listing`, `a_step_to_another_pane_leaves_the_page_opened_in_the_last`), a `Theme`, a `LabView` (`window`, or `listening`, the listening view opened by
   `view_in`; a step to another pane or page goes back to `window`), an accent (`None`, the palette's
   own, spelled `own`), a `TextSize`, a language (`None`, the scene's, spelled `scene`) and a
@@ -140,7 +143,7 @@ data.
   `ScreenSize`, opens the scene `Placing::Maximised` with `--fresh` and scratch `XDG_*` folders,
   waits for the window to tell it has settled (`told_ready` through `wait_until_settled`, under
   `--settle-within`, 30 s by default), and has `spectacle` write the screen. Readiness is computed
-  by `settling.rs` (zero-cost no-ops outside `test` and `lab`): catalog reads finished, the player
+  by `settling.rs` (zero-cost no-ops outside `test` and `lab`): catalog and service pages read, the player
   caught up with the engine's events and state, every drawn cover and image decoded (`Drawer` idle,
   no model decode in flight, no sleeve or tint being drawn, and no cache miss in the last rendered frame, catching covers throttled
   by `DECODES_AT_ONCE`), lyrics loaded and placed where shown, no layout measurement resizing, no

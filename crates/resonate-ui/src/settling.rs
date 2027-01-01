@@ -180,7 +180,7 @@ mod active {
         now: Instant,
         seen: SeenInFrame,
     ) -> Option<Unsettled> {
-        if root.library.read(cx).is_reading_catalog() {
+        if root.library.read(cx).is_reading_catalog() || root.server.read(cx).is_reading_a_page() {
             return Some(Unsettled::Catalog);
         }
 

@@ -51,6 +51,8 @@ pub(crate) enum Place {
     Station {
         location: MediaLocation,
         name: String,
+        about: Option<String>,
+        cover: Option<ServedCover>,
     },
     Found {
         words: String,
@@ -78,7 +80,7 @@ impl Place {
             Self::Artist { .. } => words::serving::artist_on_the_server(),
             Self::Album { .. } => words::serving::album_on_the_server(),
             Self::Mix { .. } => words::serving::mix_on_the_server(),
-            Self::Station { .. } => words::serving::station_on_the_server(),
+            Self::Station { .. } => words::serving::station(),
             Self::Found { .. } => words::serving::search_on_the_server(),
         }
     }
@@ -187,17 +189,17 @@ fn rows_of_radio(radio: ServedRadio) -> Vec<Row> {
     let mut rows = Vec::new();
 
     if !stations.is_empty() {
-        rows.push(Row::Heading(words::serving::stations_in_lossless()));
+        rows.push(Row::Heading(words::serving::stations()));
         rows.extend(stations.into_iter().map(Row::Station));
     }
 
     if !live.is_empty() {
-        rows.push(Row::Heading(words::serving::live_in_aac()));
+        rows.push(Row::Heading(words::serving::live()));
         rows.extend(live.into_iter().map(Row::Broadcast));
     }
 
     if !shows.is_empty() {
-        rows.push(Row::Heading(words::serving::shows_in_aac()));
+        rows.push(Row::Heading(words::serving::shows()));
         rows.extend(shows.into_iter().map(Row::Broadcast));
     }
     rows
@@ -861,6 +863,11 @@ impl ServerModel {
             side: drawn.side(self.scale),
         };
         matches!(self.covers.peek(&wanted), Some(None))
+    }
+
+    #[cfg(any(test, feature = "lab"))]
+    pub(crate) fn is_reading_a_page(&self) -> bool {
+        self.page == Page::Reading && self._read.is_some()
     }
 
     #[cfg(any(test, feature = "lab"))]

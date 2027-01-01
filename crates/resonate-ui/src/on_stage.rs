@@ -10,7 +10,7 @@ use resonate_words::{Language, LanguageChoice, RegionChoice, RegionTag};
 use crate::{
     Error, Pane, ResonateApp, Result, RootView, Selection, WindowKind,
     app::{self, WINDOW_TITLE},
-    fonts, theme,
+    fonts, on_air, theme,
 };
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -25,10 +25,19 @@ pub enum LabPage {
     Album,
     Artist,
     Playlist,
+    Radio,
+    Station,
 }
 
 impl LabPage {
-    pub const ALL: [Self; 4] = [Self::Listing, Self::Album, Self::Artist, Self::Playlist];
+    pub const ALL: [Self; 6] = [
+        Self::Listing,
+        Self::Album,
+        Self::Artist,
+        Self::Playlist,
+        Self::Radio,
+        Self::Station,
+    ];
 
     pub const fn as_str(self) -> &'static str {
         match self {
@@ -36,6 +45,8 @@ impl LabPage {
             Self::Album => "album",
             Self::Artist => "artist",
             Self::Playlist => "playlist",
+            Self::Radio => "radio",
+            Self::Station => "station",
         }
     }
 
@@ -155,6 +166,9 @@ pub fn open_in(root: &Entity<RootView>, page: LabPage, cx: &mut App) {
                 root.set_pane(Pane::Playlists, cx);
             }
         }
+
+        LabPage::Radio => on_air::tune_in(root, library, cx),
+        LabPage::Station => on_air::open_a_station(root, library, cx),
     });
 }
 

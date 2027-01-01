@@ -23,6 +23,7 @@ pub(super) fn known(root: &RootView, cx: &App) -> Vec<(&'static str, ScrollHandl
     known.extend(root.statistics.read(cx).scrolling());
     known.extend(root.party.read(cx).scrolling());
     known.extend(root.suggestions.read(cx).scrolling());
+    known.extend(root.services.read(cx).scrolling());
     known.extend(root.matching.read(cx).scrolling());
     known.extend(root.downloads_panel.read(cx).scrolling());
     known.extend(root.command_palette.read(cx).scrolling());

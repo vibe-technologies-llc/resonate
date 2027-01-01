@@ -56,8 +56,6 @@ const PLAYBACK_OPTIONS: &str = "playback-options";
 
 const VOLUME_ICON_GROUP: &str = "volume-icon";
 
-const ON_AIR_MARK: f32 = 8.0;
-
 const TITLE_GAP: f32 = 4.0;
 
 const SIDE_AT_LEAST: f32 = 180.0;
@@ -2091,7 +2089,7 @@ fn format_read(codec: Option<Codec>, source: Option<StreamSpec>, inks: Inks) -> 
 }
 
 fn as_wide_as_the_mark() -> Div {
-    div().flex_none().w(px(ON_AIR_MARK))
+    div().flex_none().w(px(kit::MODE_DOT))
 }
 
 fn on_the_air(within: Within, inks: Inks) -> Div {
@@ -2103,13 +2101,7 @@ fn on_the_air(within: Within, inks: Inks) -> Div {
         .items_center()
         .justify_center()
         .gap_2()
-        .child(
-            div()
-                .flex_none()
-                .size(px(ON_AIR_MARK))
-                .rounded_full()
-                .bg(rgb(theme::accent())),
-        )
+        .child(kit::mode_dot(theme::accent()))
         .child(
             kit::figure(words::transport::live())
                 .debug_selector(|| "live-word".to_owned())

@@ -84,7 +84,7 @@ cargo ui-lab
 ```
 
 opens the scene's window and a second small window, the switchboard (`ui-lab`), with a `‹` and `›`
-on each switch: pane, page (the listing, or the first album, artist or playlist opened), view (the window, or the listening view), theme, accent, text size, language and region, each applied at once through
+on each switch: pane, page (the listing, or the first album, artist or playlist opened, or the radio and its first station), view (the window, or the listening view), theme, accent, text size, language and region, each applied at once through
 the same calls the settings pane makes (`RootView::speak`, `RootView::settle_the_region`, the theme's
 `wear`, `choose_pane`). Every change is written to `$XDG_STATE_HOME/resonate-ui-lab/last-shown`
 (`~/.local/state/…` without it), so a bare `cargo ui-lab` after a rebuild reopens the scene and every

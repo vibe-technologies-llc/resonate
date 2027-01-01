@@ -1051,10 +1051,12 @@ pub(crate) fn format_badge(codec: Codec, spec: StreamSpec) -> Div {
         .child(figure(format::quality(spec)).text_color(rgb(theme::faint())))
 }
 
+pub(crate) const MODE_DOT: f32 = 7.0;
+
 pub(crate) fn mode_dot(colour: u32) -> Div {
     div()
         .flex_none()
-        .size(px(7.0))
+        .size(px(MODE_DOT))
         .rounded_full()
         .bg(rgb(colour))
 }

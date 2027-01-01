@@ -26,7 +26,7 @@ use crate::{
     words,
 };
 
-const HOME_PADDING: f32 = 24.0;
+pub(crate) const SHELVES_PADDING: f32 = 24.0;
 
 fn about_the_party(seen: Option<&PartySeen>) -> String {
     let Some(seen) = seen else {
@@ -137,7 +137,7 @@ impl RootView {
             .flex_1()
             .min_w(px(0.0))
             .gap_8()
-            .p(px(HOME_PADDING))
+            .p(px(SHELVES_PADDING))
             .overflow_y_scroll()
             .restrict_scroll_to_axis()
             .track_scroll(&scroll)
