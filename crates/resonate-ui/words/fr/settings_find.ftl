@@ -305,3 +305,6 @@ balance-also-called = balance panoramique stéréo gauche droite inverser permut
 providers = Fournisseurs
 providers-hint = Tous les services dont les morceaux peuvent être lus ou téléchargés, dans l’ordre où ils sont interrogés. Faites glisser l’un d’eux vers le haut pour l’interroger plus tôt, et appuyez dessus pour choisir s’il sert à écouter, à télécharger, aux deux ou à rien. Un dossier de dépôt à vous est toujours interrogé avant eux, et les serveurs multimédias du réseau viennent après.
 providers-also-called = fournisseur service source priorité prioriser ordre réordonner glisser rang écouter flux télécharger seulement demandes premier provider stream download backend
+searching-sources = Recherche
+searching-sources-hint = Qui est interrogé quand une recherche dépasse votre bibliothèque : MusicBrainz, ou tout service auquel vous êtes connecté. Faites glisser une source en haut pour en faire la principale, laissez-en d’autres dessous en secours, et déposez-en une plus bas pour la désactiver.
+searching-sources-also-called = recherche source principale secours priorité ordre réordonner glisser rang trouver catalogue search primary fallback musicbrainz tidal apple music youtube

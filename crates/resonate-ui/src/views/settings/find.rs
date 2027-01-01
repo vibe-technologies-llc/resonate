@@ -314,6 +314,7 @@ pub(crate) enum Group {
     Recognition,
     Listening,
     Providers,
+    Searching,
     ResonateKey,
     Subsonic,
     Jellyfin,
@@ -352,7 +353,7 @@ pub(crate) enum Group {
 }
 
 impl Group {
-    pub(crate) const ALL: [Self; 92] = [
+    pub(crate) const ALL: [Self; 93] = [
         Self::Device,
         Self::Setups,
         Self::DeviceVolume,
@@ -410,6 +411,7 @@ impl Group {
         Self::Recognition,
         Self::Listening,
         Self::Providers,
+        Self::Searching,
         Self::ResonateKey,
         Self::Subsonic,
         Self::Jellyfin,
@@ -990,6 +992,14 @@ impl Group {
                 hint: words::settings_find::providers_hint(),
                 also_called: words::settings_find::providers_also_called(),
                 keys: &[ConfigKey::ProviderOrder, ConfigKey::Backends],
+            },
+            Self::Searching => Described {
+                category: Category::Accounts,
+                page: None,
+                title: words::settings_find::searching_sources(),
+                hint: words::settings_find::searching_sources_hint(),
+                also_called: words::settings_find::searching_sources_also_called(),
+                keys: &[ConfigKey::SearchOrder],
             },
             Self::ResonateKey => Described {
                 category: Category::Accounts,

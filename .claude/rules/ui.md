@@ -685,6 +685,20 @@ so `editing` sees it.
   `a_provider_dragged_onto_another_takes_its_place_in_the_order`,
   `a_provider_is_moved_a_place_at_a_time_by_its_buttons`,
   `putting_the_providers_back_restores_their_order_and_turns_every_role_on`).
+- **Who a search asks is ranked in a list of its own, under *Providers*** (`Group::Searching`,
+  `views/settings/searching.rs`): a row per `SearchSource` (`search-source-<key>`), those asked first
+  to last with their place, then those left out. Dragging a row (`CarriedSource`) onto one that is asked
+  takes its place, and onto one that is not leaves the row carried out. Pressed, a row opens its
+  choice: *Primary* (asked first), *Fallback* (last, offered only where another source is asked) or
+  *Off* (`Asked`), and *Move up* and *Move down*, the keyboard's way to rank. A row says *Not set up*
+  where its service has no account and *Off in Providers* where both its roles are off (`Answers`),
+  since either is passed over while it keeps its place. Each change goes through
+  `RootView::search_in_this_order`, which writes `Setting::SearchOrder` and asks the words typed again;
+  an account given or let go asks them again too (`the_sources_moved`). It is apart from *Providers*
+  since who finds a song and who delivers it are two choices, and MusicBrainz is only the first
+  (`a_search_source_dragged_to_the_top_leads_and_dropped_below_is_asked_no_more`,
+  `a_search_source_pressed_is_made_the_primary_a_fallback_or_turned_off`,
+  `putting_the_search_back_asks_musicbrainz_alone`).
 - **Jellyfin is signed in to with Quick Connect from its group** (`views/settings/jellyfin.rs`): the
   `SignsInToJellyfin` seam (`Lookups::signs_in_to_jellyfin`, the binary's `QuickConnects`;
   `JellyfinBegun`, `JellyfinSignIn`, `JellyfinSession` with its token withheld) behind *Sign in with
@@ -2737,7 +2751,7 @@ redraws on a timer while shown, reading in-memory state only (the party pane's, 
   `welcomed` key, `binary.md`), and *Welcome tour* reopens it from the About category
   (`show-the-welcome-tour`) and the app menu (`ShowTheWelcome`, under About). Its state is a
   `WelcomeTour` entity the `Sheets` entity holds (the steps offered, the one shown, which way the
-  last turn went, the turns for the animation keys, the account opened), never a root field. It is
+  last turn went, the turns for the animation keys, the account opened, the main service), never a root field. It is
   `Sheet::Welcome` (`WELCOME_PANEL`, the focus welcomed onto `WELCOME_NEXT`), so it is
   `something_stands_in_front` and escape leaves it; while it stands the root draws
   `welcome_drawn` in place of the four parts and the listening view, so no control of the pane
@@ -2760,6 +2774,18 @@ redraws on a timer while shown, reading in-memory state only (the party pane's, 
     settings groups under it, the sign-in flows and their failures being theirs. With nothing
     offered (a build without `online` and `sync`, or Online off without sync) the step is not
     there.
+  - **The service a listener uses most leads the search.** Over the cards Accounts asks *Which one do
+    you listen on most?* of the accounts that hold songs (`Account::mains_offered_in`), or *None of
+    these*, which is MusicBrainz alone. One chosen is the tour's (`WelcomeTour::main`) and lays
+    `search-order` at once: it first, then every other service linked, then MusicBrainz
+    (`Account::led_by_this_in`, `SearchOrder::led_by`). One not signed in to yet opens its card and
+    changes nothing until it is; `the_sources_moved` calls `follow_the_main_service`, so an account
+    linked later in the tour takes its place by itself. With no main chosen, linking accounts leaves
+    the search as it was. Only the search is ordered, never `provider-order`. *Done* says who is
+    searched first
+    (`the_main_service_chosen_leads_the_search_and_one_linked_after_it_falls_in_behind`,
+    `a_main_service_chosen_before_it_is_signed_in_opens_its_card_and_leads_once_it_is`,
+    `accounts_linked_with_no_main_service_chosen_leave_the_search_as_it_was`).
   - **The guide is drawn, not pictured**: five `Lesson` cards (browsing and search, playing and the
     queue, the sound, lyrics and analysis, together), each a sketch built of the window's own
     surfaces and icons (`Lesson::sketch`, over `sketch_ground`), a heading and two lines.

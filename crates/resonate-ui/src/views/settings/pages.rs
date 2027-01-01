@@ -7,7 +7,9 @@ use std::{
 use gpui::{Action, Keystroke, OperatingSystem, TestAppContext};
 use parking_lot::Mutex;
 use resonate_core::{SuggestionAlgorithm, Switch};
-use resonate_library::{Ceiling, Library, MusicExtensions, ServiceKind, ServiceOrder};
+use resonate_library::{
+    Ceiling, Library, MusicExtensions, SearchOrder, SearchSource, ServiceKind, ServiceOrder,
+};
 
 use super::{Armed, Category, Group, Page, library::Looked};
 use crate::{
@@ -1159,4 +1161,96 @@ fn the_providers_are_found_by_search(cx: &mut TestAppContext) {
     pane.driven.settle();
 
     pane.reach("provider-tidal");
+}
+
+const TIDAL: SearchSource = SearchSource::Service(ServiceKind::Tidal);
+
+#[gpui::test]
+fn a_search_source_dragged_to_the_top_leads_and_dropped_below_is_asked_no_more(
+    cx: &mut TestAppContext,
+) {
+    let mut pane = Pane::open(cx);
+    let led = SearchOrder::of([TIDAL, SearchSource::MusicBrainz]);
+
+    pane.category(Category::Accounts);
+    pane.reach("search-source-ytmusic");
+    pane.reach("search-source-tidal");
+    pane.forgetting_what_was_written();
+
+    let from = pane.driven.centre_of("search-source-tidal");
+    let onto = pane.driven.centre_of("search-source-musicbrainz");
+
+    pane.driven.drag(from, onto);
+
+    assert_eq!(
+        pane.written_after(1),
+        [stored(Setting::SearchOrder(led.clone()))]
+    );
+    assert_eq!(pane.app(|app| app.online.search_order.clone()), led);
+
+    pane.forgetting_what_was_written();
+
+    let from = pane.driven.centre_of("search-source-musicbrainz");
+    let onto = pane.driven.centre_of("search-source-subsonic");
+
+    pane.driven.drag(from, onto);
+
+    assert_eq!(
+        pane.written_after(1),
+        [stored(Setting::SearchOrder(SearchOrder::of([TIDAL])))]
+    );
+}
+
+#[gpui::test]
+fn a_search_source_pressed_is_made_the_primary_a_fallback_or_turned_off(cx: &mut TestAppContext) {
+    let mut pane = Pane::open(cx);
+
+    pane.category(Category::Accounts);
+    pane.reach("search-source-tidal");
+    pane.driven.click("search-source-tidal");
+
+    let behind = pane.pressing("search-source-tidal-fallback", 1);
+
+    assert_eq!(
+        behind,
+        [stored(Setting::SearchOrder(SearchOrder::of([
+            SearchSource::MusicBrainz,
+            TIDAL
+        ])))]
+    );
+
+    let raised = pane.pressing("search-source-tidal-up", 1);
+    let led = SearchOrder::of([TIDAL, SearchSource::MusicBrainz]);
+
+    assert_eq!(raised, [stored(Setting::SearchOrder(led))]);
+
+    let off = pane.pressing("search-source-tidal-off", 1);
+
+    assert_eq!(off, [stored(Setting::SearchOrder(SearchOrder::default()))]);
+}
+
+#[gpui::test]
+fn putting_the_search_back_asks_musicbrainz_alone(cx: &mut TestAppContext) {
+    let mut pane = Pane::open(cx);
+
+    pane.category(Category::Accounts);
+    pane.reach("search-source-tidal");
+    pane.driven.click("search-source-tidal");
+    pane.pressing("search-source-tidal-first", 1);
+    pane.forgetting_what_was_written();
+
+    let root = pane.driven.root.clone();
+
+    pane.driven.cx.update(|_, cx| {
+        root.update(cx, |root, cx| root.put_back(Group::Searching, cx));
+    });
+
+    assert_eq!(
+        pane.written_after(1),
+        [SettingChange::Forget(ConfigKey::SearchOrder)]
+    );
+    assert_eq!(
+        pane.app(|app| app.online.search_order.clone()),
+        SearchOrder::default()
+    );
 }

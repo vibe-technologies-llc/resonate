@@ -222,8 +222,11 @@ impl RootView {
     }
 
     pub(super) fn the_sources_moved(&mut self, cx: &mut Context<Self>) {
-        self.library
-            .update(cx, |library, cx| library.sources_moved(cx));
+        self.library.update(cx, |library, cx| {
+            library.sources_moved(cx);
+            library.search_sources_moved(cx);
+        });
+        self.follow_the_main_service(cx);
     }
 
     pub(crate) fn leave_the_account(&mut self, window: &mut Window, cx: &mut Context<Self>) {

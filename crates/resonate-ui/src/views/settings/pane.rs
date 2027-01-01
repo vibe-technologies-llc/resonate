@@ -2,7 +2,7 @@ use std::{collections::BTreeMap, path::PathBuf};
 
 use gpui::{Context, EventEmitter, Pixels, ScrollHandle, Task};
 use resonate_engine::{Learning, NodeName, Unlearnt};
-use resonate_library::ServiceKind;
+use resonate_library::{SearchSource, ServiceKind};
 
 use crate::{
     Newer, ResonateApp,
@@ -48,6 +48,7 @@ pub(crate) struct SettingsShown {
     pub(crate) category: Category,
     pub(crate) page: Option<Page>,
     pub(crate) provider_opened: Option<ServiceKind>,
+    pub(crate) search_source_opened: Option<SearchSource>,
     pub(crate) scroll: ScrollHandle,
     pub(crate) rail_scroll: ScrollHandle,
     pub(crate) music_folder_standing: FolderStanding,
@@ -93,6 +94,7 @@ impl SettingsPane {
                 category,
                 page: None,
                 provider_opened: None,
+                search_source_opened: None,
                 scroll: ScrollHandle::new(),
                 rail_scroll: ScrollHandle::new(),
                 music_folder_standing: FolderStanding::default(),

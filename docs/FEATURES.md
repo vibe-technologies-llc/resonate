@@ -3,6 +3,12 @@
 Gaps: what is not built, a limit by design, an unsupported format or a behaviour the listener cannot
 reach. Format and ordering are in [ROADMAP.md](ROADMAP.md).
 
+## Search
+
+- [L · 0.28.0] The phones search beyond the library through MusicBrainz alone: the desktop's ranked
+  sources (`search-order`, `resonate-library`'s `Searchers`) have no list in either phone's settings,
+  no step in its welcome and no rows for what a service offers
+
 ## Later: Sources and providers
 
 - [M] Nothing downloads through TorBox yet: `resonate-torbox` adds, follows, fetches and deletes

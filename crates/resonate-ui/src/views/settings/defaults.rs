@@ -11,7 +11,7 @@ use resonate_engine::{
     Command, EngineConfig, OutputSettings, PreviousRestarts, SkipUnderRepeat, SmartShuffle,
 };
 use resonate_library::{
-    Ceiling, HistoryKept, MinimumLength, MusicExtensions, MusicFilters, ServiceOrder,
+    Ceiling, HistoryKept, MinimumLength, MusicExtensions, MusicFilters, SearchOrder, ServiceOrder,
 };
 use resonate_listen::{CLIP_BY_DEFAULT, Listening};
 use resonate_providers::Backends;
@@ -81,6 +81,7 @@ pub(crate) struct Standing {
     pub(crate) youtube_music_given: bool,
     pub(crate) backends: Backends,
     pub(crate) provider_order: ServiceOrder,
+    pub(crate) search_order: SearchOrder,
     pub(crate) suggestion_algorithm: SuggestionAlgorithm,
     pub(crate) convolving: bool,
     pub(crate) speakers_moved: bool,
@@ -131,6 +132,7 @@ impl Standing {
             youtube_music_given: false,
             backends: Backends::default(),
             provider_order: ServiceOrder::default(),
+            search_order: SearchOrder::default(),
             suggestion_algorithm: SuggestionAlgorithm::default(),
             convolving: false,
             speakers_moved: false,
@@ -243,6 +245,7 @@ fn differs_but_for_its_switches(group: Group, standing: &Standing) -> bool {
         Group::RoomCorrection => standing.convolving,
         Group::Speakers => standing.speakers_moved,
         Group::Providers => a_provider_was_changed(&standing.backends, &standing.provider_order),
+        Group::Searching => standing.search_order != SearchOrder::default(),
 
         Group::Subsonic => standing.subsonic_given,
         Group::Jellyfin => standing.jellyfin_given,

@@ -1,0 +1,16 @@
+asked-first = Primary
+asked-first-means = Asked first for what your library does not hold
+fallback = Fallback
+fallback-means = Asked only when every source above it finds nothing or cannot be reached
+not-asked = Off
+not-asked-means = Never asked when you search
+not-set-up = Not set up
+turned-off = Off in Providers
+sign-in-below = Give { $service } an account in its own group below to search it. Until then it is passed over.
+turn-on-above = { $service } is off under Providers above, so it is passed over. Let it stream or download there to search it.
+press-to-choose = { $chosen }. Press to choose, or drag to reorder.
+move-up = Move up
+move-up-hint = Search it sooner
+move-down = Move down
+move-down-hint = Search it later
+order-note = Your own library is always searched. What it does not hold is asked of the source at the top, and the next one down only when that one finds nothing or cannot be reached.

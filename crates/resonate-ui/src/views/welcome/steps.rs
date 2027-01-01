@@ -200,12 +200,13 @@ impl RootView {
     ) -> Div {
         let eyebrow = eyebrow_of(tour.read(cx));
         let opened = tour.read(cx).opened();
+        let main = tour.read(cx).main();
 
         match step {
             Step::Greeting => self.greeting(cx),
             Step::Look => self.look(eyebrow, cx),
             Step::Library => self.library_step(eyebrow, cx),
-            Step::Accounts => self.accounts_step(eyebrow, opened, cx),
+            Step::Accounts => self.accounts_step(eyebrow, opened, main, cx),
             Step::Guide => guide(eyebrow),
             Step::Done => self.done(eyebrow, cx),
         }
@@ -397,9 +398,11 @@ impl RootView {
         &mut self,
         eyebrow: Stateful<Div>,
         opened: Option<Account>,
+        main: Option<Account>,
         cx: &mut Context<Self>,
     ) -> Div {
         let offered = Account::offered_in(cx.global::<ResonateApp>());
+        let main = self.main_service_card(main, cx);
         let mut cards = div().flex().flex_col().gap_3();
 
         for (place, account) in offered.into_iter().enumerate() {
@@ -427,8 +430,51 @@ impl RootView {
                         words::welcome::accounts_lead(),
                     )),
             )
+            .children(main)
             .child(cards)
             .child(kit::note(words::welcome::accounts_later()))
+    }
+
+    fn main_service_card(&self, main: Option<Account>, cx: &mut Context<Self>) -> Option<Div> {
+        let app = cx.global::<ResonateApp>();
+        let offered = Account::mains_offered_in(app);
+        let main = main.or_else(|| Account::leading(&app.online.search_order));
+        let waits_for = main.filter(|main| !main.is_linked_in(app));
+
+        if offered.is_empty() {
+            return None;
+        }
+
+        let choices = offered.into_iter().map(Some).chain([None]).fold(
+            kit::segmented(),
+            |choices, offered| {
+                let (key, label) = match offered {
+                    Some(account) => (account.key(), account.name()),
+                    None => ("none", words::welcome::main_service_none()),
+                };
+                let id = format!("welcome-main-{key}");
+
+                choices.child(self.option_named(
+                    kit::segment(SharedString::from(id.clone()), label, offered == main),
+                    id,
+                    move |this, _, cx| this.lead_the_search_with(offered, cx),
+                    cx,
+                ))
+            },
+        );
+        let follows = match (main, waits_for) {
+            (_, Some(waits_for)) => words::welcome::main_service_waits(waits_for.name()),
+            (Some(main), None) => words::welcome::main_service_leads(main.name()),
+            (None, None) => words::welcome::main_service_none_means().to_owned(),
+        };
+
+        Some(
+            kit::card()
+                .gap_3()
+                .child(kit::card_title(words::welcome::main_service_title()))
+                .child(div().flex_in_reading_order().child(choices.max_w_full()))
+                .child(kit::note(follows)),
+        )
     }
 
     fn account_card(&mut self, account: Account, opened: bool, cx: &mut Context<Self>) -> Div {
@@ -547,6 +593,10 @@ impl RootView {
             linked.join(LINKED_SEPARATOR)
         };
 
+        let search = Account::leading(&app.online.search_order)
+            .filter(|main| main.is_linked_in(app))
+            .map(|main| words::welcome::searched_first(main.name()));
+
         let summary = kit::card()
             .p_0()
             .gap_0()
@@ -570,6 +620,15 @@ impl RootView {
                     words::welcome::done_accounts(),
                     accounts,
                     !linked.is_empty(),
+                    true,
+                ))
+            })
+            .when_some(search, |summary, search| {
+                summary.child(summary_row(
+                    Icon::Search,
+                    words::welcome::done_search(),
+                    search,
+                    true,
                     true,
                 ))
             });

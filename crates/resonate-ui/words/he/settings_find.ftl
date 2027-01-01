@@ -305,3 +305,6 @@ balance-also-called = איזון באלאנס סטריאו שמאל ימין ה�
 providers = ספקים
 providers-hint = כל השירותים שאפשר לנגן או להוריד מהם שירים, לפי הסדר שבו הם נשאלים. גרירה למעלה גורמת לספק להישאל מוקדם יותר, ולחיצה עליו פותחת בחירה בין הזרמה, הורדה, שתיהן או כיבוי. תיקיית הדואר הנכנס שלך נשאלת תמיד לפניהם, ושרתי מדיה ברשת מופיעים אחריהם.
 providers-also-called = ספק שירות מקור עדיפות תעדוף סדר גרירה דירוג הזרמה הורדה בלבד מבוקשים ראשון provider service priority order drag stream download backend
+searching-sources = חיפוש
+searching-sources-hint = מי נשאל כשחיפוש יוצא מגבולות הספרייה שלך: MusicBrainz, או כל שירות שיש אליו חשבון מחובר. גרירה לראש הרשימה הופכת מקור לראשי, מקורות שמתחתיו משמשים גיבוי, וגרירה אל מתחת להם מכבה מקור.
+searching-sources-also-called = חיפוש מקור ראשי גיבוי עדיפות סדר גרירה דירוג קטלוג search source primary fallback order drag musicbrainz tidal apple music youtube

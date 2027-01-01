@@ -1,3 +1,5 @@
+use resonate_library::{SearchOrder, SearchSource, ServiceKind};
+
 use crate::{ResonateApp, icons::Icon, views::settings::Group, words};
 
 #[derive(Clone, Copy, Debug, Hash, PartialEq, Eq)]
@@ -69,6 +71,58 @@ impl Account {
             Self::Scrobbling => given(&online.lastfm_session) || given(&online.listenbrainz_token),
             Self::Devices => app.synchronised.enabled,
         }
+    }
+
+    pub(crate) const fn services(self) -> &'static [ServiceKind] {
+        match self {
+            Self::Tidal => &[ServiceKind::Tidal],
+            Self::AppleMusic => &[ServiceKind::AppleMusic],
+            Self::MediaServer => &[ServiceKind::Jellyfin, ServiceKind::Subsonic],
+            Self::YoutubeMusic => &[ServiceKind::YoutubeMusic],
+            Self::Spotify | Self::Scrobbling | Self::Devices => &[],
+        }
+    }
+
+    pub(crate) fn mains_offered_in(app: &ResonateApp) -> Vec<Self> {
+        Self::offered_in(app)
+            .into_iter()
+            .filter(|account| !account.services().is_empty())
+            .collect()
+    }
+
+    pub(crate) fn leading(order: &SearchOrder) -> Option<Self> {
+        let SearchSource::Service(led_by) = *order.sources().first()? else {
+            return None;
+        };
+
+        Self::ALL
+            .into_iter()
+            .find(|account| account.services().contains(&led_by))
+    }
+
+    fn services_linked_in(self, app: &ResonateApp) -> Vec<ServiceKind> {
+        if !self.is_linked_in(app) {
+            return Vec::new();
+        }
+
+        let reached = app.online.services();
+
+        self.services()
+            .iter()
+            .copied()
+            .filter(|service| reached.iter().any(|reached| reached.kind() == *service))
+            .collect()
+    }
+
+    pub(crate) fn led_by_this_in(self, app: &ResonateApp) -> Option<SearchOrder> {
+        let main = *self.services_linked_in(app).first()?;
+        let linked: Vec<ServiceKind> = [self]
+            .into_iter()
+            .chain(Self::mains_offered_in(app))
+            .flat_map(|account| account.services_linked_in(app))
+            .collect();
+
+        Some(SearchOrder::led_by(main, &linked))
     }
 
     pub(crate) const fn groups(self) -> &'static [Group] {

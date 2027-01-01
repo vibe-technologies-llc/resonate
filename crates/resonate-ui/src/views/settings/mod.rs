@@ -20,6 +20,7 @@ mod output;
 mod pane;
 mod processing;
 mod providers;
+mod searching;
 mod setups;
 pub(crate) mod spotify;
 mod storage;
@@ -649,6 +650,7 @@ impl RootView {
             Group::Vault => self.vault_group(cx),
             Group::Inbox => self.inbox_group(cx),
             Group::Providers => self.providers_group(cx),
+            Group::Searching => self.searching_group(cx),
             Group::YoutubeMusic => self.youtube_music_group(cx),
             Group::Subsonic => self.account_group(Service::Subsonic, cx),
             Group::Jellyfin => self.account_group(Service::Jellyfin, cx),
@@ -854,6 +856,7 @@ impl RootView {
                 .update(cx, |library, cx| library.set_inbox(None, cx)),
             Group::Folders => self.clear_the_music_folder(cx),
             Group::Providers => self.put_the_providers_back(cx),
+            Group::Searching => self.put_the_search_back(cx),
             Group::Subsonic => self.forget_the_account(Service::Subsonic, cx),
             Group::Jellyfin => self.forget_the_account(Service::Jellyfin, cx),
             Group::ResonateKey => self.forget_the_resonate_key(cx),
@@ -1027,6 +1030,7 @@ impl RootView {
                 .is_empty();
         let backends = cx.global::<ResonateApp>().online.backends.clone();
         let provider_order = cx.global::<ResonateApp>().online.provider_order.clone();
+        let search_order = cx.global::<ResonateApp>().online.search_order.clone();
         let youtube_music_given = {
             let online = &cx.global::<ResonateApp>().online;
             online.youtube_music
@@ -1081,6 +1085,7 @@ impl RootView {
             youtube_music_given,
             backends,
             provider_order,
+            search_order,
             suggestion_algorithm: cx.global::<ResonateApp>().online.suggestion_algorithm,
             convolving,
             speakers_moved,
@@ -1355,7 +1360,7 @@ impl RootView {
         self.option_named(control, format!("{id}-{index}"), press, cx)
     }
 
-    fn option_named(
+    pub(crate) fn option_named(
         &self,
         mut control: Stateful<Div>,
         named: String,

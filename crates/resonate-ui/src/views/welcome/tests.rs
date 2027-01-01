@@ -1,12 +1,13 @@
 use std::sync::Arc;
 
-use gpui::TestAppContext;
-use resonate_library::Library;
+use gpui::{GlobalContext as _, TestAppContext};
+use resonate_library::{Library, SearchOrder, SearchSource, ServiceKind};
 use resonate_words::Language;
 
 use super::{Account, Step, Travel, WelcomeTour};
 use crate::{
-    Setting, SettingChange,
+    AppleMusicAnswer, Online, ResonateApp, Setting, SettingChange, SignsInToAppleMusic,
+    SignsInToYoutubeMusic, YoutubeMusicSignIn,
     app::ShowTheWelcome,
     driven::{Driven, recording_what_is_stored},
     views::{settings::Category, sheets::Sheet},
@@ -254,6 +255,203 @@ fn the_welcome_opens_again_from_the_menu_and_from_the_about_settings(cx: &mut Te
     assert_eq!(shown(&mut driven), Some(Step::Greeting));
 }
 
+const YOUTUBE_JAR: &str = "/data/resonate/youtube-music-cookies.txt";
+
+const APPLE: SearchSource = SearchSource::Service(ServiceKind::AppleMusic);
+
+const YOUTUBE: SearchSource = SearchSource::Service(ServiceKind::YoutubeMusic);
+
+const TALL_ENOUGH_TO_SCROLL_NOTHING: f32 = 3_000.0;
+
+struct SignedInElsewhere;
+
+impl SignsInToAppleMusic for SignedInElsewhere {
+    fn begun(&self, _: &str, _: &str) -> AppleMusicAnswer {
+        unreachable!("no Apple ID is typed here")
+    }
+
+    fn texted(&self) -> AppleMusicAnswer {
+        unreachable!("no code is asked for here")
+    }
+
+    fn verified(&self, _: &str) -> AppleMusicAnswer {
+        unreachable!("no code is typed here")
+    }
+
+    fn gave_up(&self) {}
+
+    fn signed_out(&self, _: &str) -> bool {
+        true
+    }
+}
+
+struct SignsInAtOnce;
+
+impl SignsInToYoutubeMusic for SignsInAtOnce {
+    fn is_offered(&self) -> bool {
+        true
+    }
+
+    fn sign_in(&self) -> YoutubeMusicSignIn {
+        YoutubeMusicSignIn::SignedIn {
+            cookies: YOUTUBE_JAR.to_owned(),
+        }
+    }
+
+    fn sign_out(&self) -> bool {
+        true
+    }
+
+    fn names_the_window_jar(&self, cookies: &str) -> bool {
+        cookies == YOUTUBE_JAR
+    }
+}
+
+fn at_the_accounts_with_apple_music_linked(cx: &mut TestAppContext) -> Driven {
+    let library = Arc::new(Library::open_in_memory().expect("a catalog in memory"));
+    let mut driven = Driven::open(cx, library);
+
+    driven.cx.update(|_, cx| {
+        cx.update_global::<ResonateApp, _>(|app, _| {
+            app.signs_in_to_apple_music = Some(Arc::new(SignedInElsewhere));
+            app.signs_in_to_youtube_music = Some(Arc::new(SignsInAtOnce));
+            app.online = Online {
+                enabled: true,
+                apple_music_session: "/data/resonate/apple-music-session.json".to_owned(),
+                youtube_music: true,
+                ..Online::default()
+            };
+        });
+    });
+
+    let root = driven.root.clone();
+
+    driven.cx.update(|window, cx| {
+        root.update(cx, |root, cx| {
+            root.welcome(cx);
+            window.focus(&root.focus, cx);
+        });
+    });
+    driven.cx.simulate_resize(gpui::size(
+        gpui::px(1_400.0),
+        gpui::px(TALL_ENOUGH_TO_SCROLL_NOTHING),
+    ));
+    driven.settle();
+
+    while shown(&mut driven) != Some(Step::Accounts) {
+        driven.click("welcome-next");
+        driven.settle();
+    }
+    driven
+}
+
+fn searched_in(driven: &mut Driven) -> Vec<SearchSource> {
+    driven.read(|_, cx| {
+        cx.global::<ResonateApp>()
+            .online
+            .search_order
+            .sources()
+            .to_vec()
+    })
+}
+
+fn orders_kept(stored: &[SettingChange]) -> Vec<SearchOrder> {
+    stored
+        .iter()
+        .filter_map(|change| match change {
+            SettingChange::Store(Setting::SearchOrder(order)) => Some(order.clone()),
+            _ => None,
+        })
+        .collect()
+}
+
+#[gpui::test]
+fn the_main_service_chosen_leads_the_search_and_one_linked_after_it_falls_in_behind(
+    cx: &mut TestAppContext,
+) {
+    let mut driven = at_the_accounts_with_apple_music_linked(cx);
+
+    let stored = recording_what_is_stored(&mut driven);
+
+    driven.click("welcome-main-apple-music");
+    driven.settle();
+
+    assert_eq!(searched_in(&mut driven), [APPLE, SearchSource::MusicBrainz]);
+
+    driven.click("welcome-account-youtube-music");
+    driven.settle();
+
+    driven.click("youtube-music-sign-in");
+    driven.until(|_, cx| {
+        cx.global::<ResonateApp>()
+            .online
+            .search_order
+            .sources()
+            .contains(&YOUTUBE)
+    });
+
+    let behind = [APPLE, YOUTUBE, SearchSource::MusicBrainz];
+
+    assert_eq!(searched_in(&mut driven), behind);
+    assert_eq!(
+        orders_kept(&stored.lock()).last(),
+        Some(&SearchOrder::of(behind))
+    );
+}
+
+#[gpui::test]
+fn a_main_service_chosen_before_it_is_signed_in_opens_its_card_and_leads_once_it_is(
+    cx: &mut TestAppContext,
+) {
+    let mut driven = at_the_accounts_with_apple_music_linked(cx);
+
+    driven.click("welcome-main-youtube-music");
+    driven.settle();
+
+    let opened = driven.read(|root, cx| {
+        root.sheets
+            .read(cx)
+            .welcome()
+            .and_then(|tour| tour.read(cx).opened())
+    });
+
+    assert_eq!(opened, Some(Account::YoutubeMusic));
+    assert_eq!(searched_in(&mut driven), [SearchSource::MusicBrainz]);
+
+    driven.click("youtube-music-sign-in");
+    driven.until(|_, cx| {
+        cx.global::<ResonateApp>()
+            .online
+            .search_order
+            .sources()
+            .len()
+            > 1
+    });
+
+    assert_eq!(
+        searched_in(&mut driven),
+        [YOUTUBE, APPLE, SearchSource::MusicBrainz]
+    );
+
+    driven.click("welcome-main-none");
+    driven.settle();
+
+    assert_eq!(searched_in(&mut driven), [SearchSource::MusicBrainz]);
+}
+
+#[gpui::test]
+fn accounts_linked_with_no_main_service_chosen_leave_the_search_as_it_was(cx: &mut TestAppContext) {
+    let mut driven = at_the_accounts_with_apple_music_linked(cx);
+
+    driven.click("welcome-account-youtube-music");
+    driven.settle();
+    driven.click("youtube-music-sign-in");
+    driven.until(|_, cx| cx.global::<ResonateApp>().online.youtube_music_cookies == YOUTUBE_JAR);
+    driven.settle();
+
+    assert_eq!(searched_in(&mut driven), [SearchSource::MusicBrainz]);
+}
+
 #[gpui::test]
 fn a_hebrew_welcome_mirrors_its_bar(cx: &mut TestAppContext) {
     let mut driven = opened(cx);
@@ -300,6 +498,44 @@ mod drawn_text {
         );
         assert!(drawn.says(text), "{:?}", drawn.words());
         drawn
+    }
+
+    #[gpui::test]
+    fn the_main_services_offered_stay_within_the_column_in_every_language(cx: &mut TestAppContext) {
+        const CHOICES: [&str; 3] = [
+            "welcome-main-apple-music",
+            "welcome-main-youtube-music",
+            "welcome-main-none",
+        ];
+
+        let mut shaped = drawn::shaped_as_on_screen(cx);
+
+        let mut driven = at_the_accounts_with_apple_music_linked(&mut shaped);
+
+        driven.cx.update(|_, cx| cx.set_reduce_motion(true));
+        driven.cx.simulate_resize(gpui::size(
+            gpui::px(crate::theme::WINDOW_MIN_WIDTH),
+            gpui::px(TALL_ENOUGH_TO_SCROLL_NOTHING),
+        ));
+
+        for language in Language::ALL {
+            resonate_words::speak(language);
+            driven.cx.update(|window, _| window.refresh());
+            driven.settle();
+
+            let column = driven.bounds_of("welcome-placed");
+
+            for choice in CHOICES {
+                let drawn = driven.bounds_of(choice);
+
+                assert!(
+                    drawn.left() >= column.left() && drawn.right() <= column.right(),
+                    "{choice} leaves the column in {language:?}: {drawn:?} of {column:?}"
+                );
+            }
+        }
+
+        resonate_words::speak(Language::English);
     }
 
     #[gpui::test]

@@ -8,6 +8,7 @@ use gpui::{
     AppContext as _, Context, Div, Entity, FontWeight, KeyDownEvent, MouseButton, Pixels,
     ScrollHandle, SharedString, Stateful, Window, div, point, prelude::*, px, rgb,
 };
+use resonate_library::SearchOrder;
 
 pub(crate) use self::accounts::Account;
 use crate::{
@@ -81,6 +82,7 @@ pub(crate) struct WelcomeTour {
     travel: Travel,
     turns: usize,
     opened: Option<Account>,
+    main: Option<Account>,
     refocus: bool,
     scroll: ScrollHandle,
 }
@@ -93,6 +95,7 @@ impl WelcomeTour {
             travel: Travel::Onward,
             turns: 0,
             opened: None,
+            main: None,
             refocus: false,
             scroll: ScrollHandle::new(),
         }
@@ -128,6 +131,18 @@ impl WelcomeTour {
 
     pub(crate) const fn opened(&self) -> Option<Account> {
         self.opened
+    }
+
+    pub(crate) const fn main(&self) -> Option<Account> {
+        self.main
+    }
+
+    fn lead_with(&mut self, main: Option<Account>, linked: bool) {
+        self.main = main;
+
+        if main.is_some() && !linked {
+            self.opened = main;
+        }
     }
 
     pub(crate) fn turned_by(&mut self, by: i32) -> bool {
@@ -261,6 +276,35 @@ impl RootView {
 
         tour.update(cx, |tour, _| tour.open(account));
         cx.notify();
+    }
+
+    pub(crate) fn lead_the_search_with(&mut self, main: Option<Account>, cx: &mut Context<Self>) {
+        let Some(tour) = self.sheets.read(cx).welcome().cloned() else {
+            return;
+        };
+        let linked = main.is_some_and(|main| main.is_linked_in(cx.global::<ResonateApp>()));
+
+        tour.update(cx, |tour, _| tour.lead_with(main, linked));
+
+        match main {
+            Some(_) => self.follow_the_main_service(cx),
+            None => self.search_in_this_order(SearchOrder::default(), cx),
+        }
+
+        cx.notify();
+    }
+
+    pub(crate) fn follow_the_main_service(&mut self, cx: &mut Context<Self>) {
+        let main = self
+            .sheets
+            .read(cx)
+            .welcome()
+            .and_then(|tour| tour.read(cx).main());
+        let order = main.and_then(|main| main.led_by_this_in(cx.global::<ResonateApp>()));
+
+        if let Some(order) = order {
+            self.search_in_this_order(order, cx);
+        }
     }
 
     fn welcome_heard(&mut self, event: &KeyDownEvent, _: &mut Window, cx: &mut Context<Self>) {

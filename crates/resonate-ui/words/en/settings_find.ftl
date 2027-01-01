@@ -305,3 +305,6 @@ balance-also-called = balance pan stereo left right swap reverse flip polarity i
 providers = Providers
 providers-hint = Every service songs can be played or downloaded from, in the order they are asked. Drag one up to have it asked sooner, and press one to choose whether it streams, downloads, does both or is off. A folder of your own set as the inbox is always asked before them, and media servers on the network are listed after them.
 providers-also-called = provider service source priority prioritise prioritize order reorder drag rank stream streaming download only backend wants first
+searching-sources = Search
+searching-sources-hint = Who is asked when a search goes beyond your library: MusicBrainz, or any service you are signed in to. Drag one to the top to make it the primary, leave others under it as fallbacks, and drop one below them to turn it off.
+searching-sources-also-called = search source primary fallback priority order reorder drag rank find look up catalog musicbrainz tidal apple music youtube

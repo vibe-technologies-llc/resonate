@@ -1,0 +1,16 @@
+asked-first = Principale
+asked-first-means = Interrogée en premier pour ce que votre bibliothèque ne contient pas
+fallback = De secours
+fallback-means = Interrogée seulement quand toutes celles au-dessus ne trouvent rien ou sont injoignables
+not-asked = Désactivée
+not-asked-means = Jamais interrogée lors d’une recherche
+not-set-up = Non configuré
+turned-off = Désactivé dans Fournisseurs
+sign-in-below = Donnez un compte à { $service } dans son propre groupe plus bas pour y chercher. D’ici là, la recherche passe outre.
+turn-on-above = { $service } est désactivé dans Fournisseurs plus haut, la recherche passe donc outre. Autorisez-y l’écoute ou le téléchargement pour y chercher.
+press-to-choose = { $chosen }. Appuyez pour choisir, ou faites glisser pour réordonner.
+move-up = Monter
+move-up-hint = Y chercher plus tôt
+move-down = Descendre
+move-down-hint = Y chercher plus tard
+order-note = Votre bibliothèque est toujours parcourue. Ce qu’elle ne contient pas est demandé à la source du haut, et à la suivante seulement quand celle-ci ne trouve rien ou est injoignable.
