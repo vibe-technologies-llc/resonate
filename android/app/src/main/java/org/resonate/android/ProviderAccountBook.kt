@@ -10,11 +10,14 @@ enum class Readiness {
     MISSING_LOGIN,
     MISSING_CLIENT,
     NEEDS_SIGN_IN,
+    SIGNED_OUT,
 }
+
+private val HELD_ONCE = setOf(MusicProvider.TIDAL, MusicProvider.APPLE_MUSIC)
 
 fun emptyAccount(provider: MusicProvider) = DownloadAccount(provider, "", "", "", "", "", "")
 
-fun DownloadAccount.readiness(): Readiness =
+fun DownloadAccount.readiness(appleMusicSignedIn: Boolean): Readiness =
     when (provider) {
         MusicProvider.MONOCHROME,
         MusicProvider.HIFI_API -> Readiness.READY
@@ -37,6 +40,8 @@ fun DownloadAccount.readiness(): Readiness =
                 refreshToken.isBlank() -> Readiness.NEEDS_SIGN_IN
                 else -> Readiness.READY
             }
+        MusicProvider.APPLE_MUSIC ->
+            if (appleMusicSignedIn) Readiness.READY else Readiness.SIGNED_OUT
     }
 
 fun DownloadAccount.holdsAQuickConnectSession(): Boolean =
@@ -68,24 +73,28 @@ private fun DownloadAccount.awaitsADeviceFrom(minted: MintedJellyfinDevice): Boo
         server.trim() == minted.server &&
         user.trim() == minted.user
 
-data class KeptAccount(val id: Long, val on: Boolean, val account: DownloadAccount) {
-    val asked: Boolean
-        get() = on && account.readiness() == Readiness.READY
-}
+data class KeptAccount(val id: Long, val on: Boolean, val account: DownloadAccount)
 
-data class ProviderAccountBook(val kept: List<KeptAccount> = emptyList()) {
+data class ProviderAccountBook(
+    val kept: List<KeptAccount> = emptyList(),
+    val appleMusicSignedIn: Boolean = false,
+) {
     val asked: List<DownloadAccount>
-        get() = kept.filter { it.asked }.map { it.account }
+        get() = kept.filter(::asks).map { it.account }
 
     val ready: Boolean
-        get() = kept.any { it.asked }
+        get() = kept.any(::asks)
+
+    private fun asks(kept: KeptAccount): Boolean = kept.on && readiness(kept) == Readiness.READY
+
+    fun readiness(kept: KeptAccount): Readiness = kept.account.readiness(appleMusicSignedIn)
 
     fun nextId(): Long = (kept.maxOfOrNull { it.id } ?: 0L) + 1
 
     fun account(id: Long): KeptAccount? = kept.firstOrNull { it.id == id }
 
     fun accepts(provider: MusicProvider): Boolean =
-        provider != MusicProvider.TIDAL || kept.none { it.account.provider == MusicProvider.TIDAL }
+        provider !in HELD_ONCE || kept.none { it.account.provider == provider }
 
     fun saved(id: Long, account: DownloadAccount): ProviderAccountBook =
         when {
@@ -103,6 +112,16 @@ data class ProviderAccountBook(val kept: List<KeptAccount> = emptyList()) {
             accepts(account.provider) -> copy(kept = kept + KeptAccount(id, true, account))
             else -> this
         }
+
+    fun appleMusicSettled(signedIn: Boolean): ProviderAccountBook {
+        val held = copy(appleMusicSignedIn = signedIn)
+        return when {
+            signedIn && accepts(MusicProvider.APPLE_MUSIC) ->
+                held.saved(nextId(), emptyAccount(MusicProvider.APPLE_MUSIC))
+            signedIn -> held
+            else -> held.copy(kept = kept.filter { it.account.provider != MusicProvider.APPLE_MUSIC })
+        }
+    }
 
     fun turned(id: Long, on: Boolean): ProviderAccountBook =
         copy(kept = kept.map { if (it.id == id) it.copy(on = on) else it })

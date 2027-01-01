@@ -21,9 +21,12 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
@@ -67,6 +70,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -101,10 +105,12 @@ fun PaddingValues.withBottom(extra: Dp): PaddingValues {
 fun SettingsList(
     padding: PaddingValues,
     modifier: Modifier = Modifier,
+    state: LazyListState = rememberLazyListState(),
     content: LazyListScope.() -> Unit,
 ) {
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         LazyColumn(
+            state = state,
             modifier = modifier.widthIn(max = PageWidth).fillMaxWidth().fillMaxHeight(),
             contentPadding = padding,
             content = content,
@@ -425,6 +431,7 @@ fun Field(
     keyboardType: KeyboardType = KeyboardType.Text,
     error: Boolean = false,
     textStyle: TextStyle = LocalTextStyle.current,
+    onDone: (() -> Unit)? = null,
 ) {
     var revealed by rememberSaveable { mutableStateOf(false) }
     OutlinedTextField(
@@ -443,7 +450,9 @@ fun Field(
                 capitalization = KeyboardCapitalization.None,
                 autoCorrectEnabled = !secret && keyboardType == KeyboardType.Text,
                 keyboardType = if (secret) KeyboardType.Password else keyboardType,
+                imeAction = if (onDone == null) ImeAction.Unspecified else ImeAction.Done,
             ),
+        keyboardActions = KeyboardActions(onDone = onDone?.let { done -> { done() } }),
         trailingIcon =
             if (secret) {
                 {

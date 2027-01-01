@@ -35,17 +35,18 @@ fun artistLine(words: Words, artist: ServedArtist): String? =
 
 fun albumLine(words: Words, album: ServedAlbum): String =
     listOfNotNull(
+            words.string(R.string.radio_station).takeIf { album.station },
             album.artist?.takeIf { it.isNotBlank() },
             album.year?.toString(),
             album.songs?.let { words.plural(R.plurals.count_songs, it.toInt(), it.toInt()) },
         )
         .let(Bidi::joined)
 
-fun songLine(song: ServedSong, withAlbum: Boolean): String =
+fun songLine(words: Words, song: ServedSong, withAlbum: Boolean): String =
     listOfNotNull(
             song.artist?.takeIf { it.isNotBlank() },
             song.album?.takeIf { withAlbum && it.isNotBlank() },
-            song.durationMs?.let { clock(it) },
+            if (song.live) words.string(R.string.live) else song.durationMs?.let { clock(it) },
         )
         .let(Bidi::joined)
 

@@ -22,13 +22,16 @@ import kotlinx.coroutines.withContext
 import org.resonate.android.nativecore.DownloadAccount
 import org.resonate.android.nativecore.MintedJellyfinDevice
 import org.resonate.android.nativecore.MobilePlayer
+import org.resonate.android.nativecore.MobilePlayerInterface
 import org.resonate.android.nativecore.MusicProvider
+import org.resonate.android.nativecore.SearchPlace
 import org.resonate.android.nativecore.ServedService
 import org.resonate.android.nativecore.ServiceBackend
 import org.resonate.android.nativecore.ServiceRoles
 import org.resonate.android.nativecore.Track
 
-val SERVED_SCHEMES = listOf("subsonic", "jellyfin", "tidal", "resonate", "hifi-api", "monochrome")
+val SERVED_SCHEMES =
+    listOf("resonate", "subsonic", "jellyfin", "tidal", "apple-music", "hifi-api", "monochrome")
 private const val COVERS_AT_ONCE = 4
 private const val COVER_BYTES_AT_MOST = 24 * 1024 * 1024
 private const val MISSING_COVERS_AT_MOST = 2048
@@ -70,29 +73,45 @@ fun ProviderAccountBook?.servedAccounts(online: Boolean, hostedServices: Boolean
 fun chosenService(services: List<ServedService>, picked: String?): ServedService? =
     services.firstOrNull { it.scheme == picked } ?: services.firstOrNull()
 
-data class ServedFrom(val accounts: List<DownloadAccount>, val roles: List<ServiceRoles>)
+data class ServedFrom(
+    val accounts: List<DownloadAccount>,
+    val roles: List<ServiceRoles>,
+    val order: List<String> = emptyList(),
+)
+
+internal fun handOver(native: MobilePlayerInterface, from: ServedFrom) {
+    native.configureServiceRoles(from.roles)
+    native.configureProviderOrder(from.order)
+    native.serveFrom(from.accounts)
+}
+
+data class RankedServices(
+    val providers: List<ServiceBackend> = emptyList(),
+    val searched: List<SearchPlace> = emptyList(),
+)
 
 class Served(
     private val library: LibraryRepository,
     private val scope: CoroutineScope,
     online: StateFlow<Boolean>,
-    book: StateFlow<ProviderAccountBook?>,
-    hostedServices: StateFlow<Boolean>,
+    private val book: StateFlow<ProviderAccountBook?>,
+    private val hostedServices: StateFlow<Boolean>,
     private val roles: StateFlow<List<ServiceRoles>>,
+    private val order: StateFlow<List<String>>,
     private val deviceMinted: (List<MintedJellyfinDevice>) -> Unit,
 ) {
     val from: StateFlow<ServedFrom> =
-        combine(online, book, hostedServices, roles) { on, kept, hosted, chosen ->
-                ServedFrom(kept.servedAccounts(on, hosted), chosen)
+        combine(online, book, hostedServices, roles, order) { on, kept, hosted, chosen, ranked ->
+                ServedFrom(kept.servedAccounts(on, hosted), chosen, ranked)
             }
             .distinctUntilChanged()
-            .stateIn(scope, SharingStarted.Eagerly, ServedFrom(emptyList(), roles.value))
+            .stateIn(scope, SharingStarted.Eagerly, ServedFrom(emptyList(), roles.value, order.value))
 
     private val given = MutableStateFlow<List<ServedService>>(emptyList())
     val services: StateFlow<List<ServedService>> = given
 
-    private val reached = MutableStateFlow<List<ServiceBackend>>(emptyList())
-    val backends: StateFlow<List<ServiceBackend>> = reached
+    private val ranking = MutableStateFlow(RankedServices())
+    val ranked: StateFlow<RankedServices> = ranking
 
     val serving: StateFlow<Boolean> =
         services.map { it.isNotEmpty() }.stateIn(scope, SharingStarted.Eagerly, false)
@@ -122,6 +141,7 @@ class Served(
         bound = null
         applying =
             scope.launch {
+                launch { combine(book, hostedServices) { _, _ -> }.collect { withContext(Dispatchers.IO) { rank(native) } } }
                 from.collect {
                     forgetCovers()
                     bound = null
@@ -142,13 +162,17 @@ class Served(
 
     fun serve(native: MobilePlayer): ServedFrom =
         synchronized(handing) {
-            val latest = from.value.copy(roles = roles.value)
-            native.configureServiceRoles(latest.roles)
-            reached.value = native.serviceBackends(latest.accounts)
-            native.serveFrom(latest.accounts)
+            val latest = from.value.copy(roles = roles.value, order = order.value)
+            handOver(native, latest)
+            rank(native)
             latest
         }
             .also { keepMintedDevices(native) }
+
+    fun rank(native: MobilePlayerInterface) {
+        val held = book.value?.asked.orEmpty()
+        ranking.value = RankedServices(native.serviceBackends(held), native.searchPlaces(held))
+    }
 
     private fun keepMintedDevices(native: MobilePlayer) {
         val minted = native.mintedJellyfinDevices()

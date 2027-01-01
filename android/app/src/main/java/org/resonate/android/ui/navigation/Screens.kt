@@ -86,6 +86,8 @@ sealed interface Screen : NavKey {
 
     @Serializable data class ProviderAccount(val id: Long, val provider: String) : Screen
 
+    @Serializable data object Searching : Screen
+
     @Serializable data object Scrobbling : Screen
 
     @Serializable data object Spotify : Screen
@@ -109,6 +111,11 @@ sealed interface Screen : NavKey {
         val cover: String? = null,
     ) : Screen
 
+    @Serializable data class Radio(val service: String, val title: String) : Screen
+
+    @Serializable
+    data class Station(val uri: String, val name: String, val tagline: String? = null) : Screen
+
     @Serializable data object Appearance : Screen
 
     @Serializable data object Welcome : Screen
@@ -117,4 +124,12 @@ sealed interface Screen : NavKey {
 val rootScreens = listOf(Screen.Home, Screen.Library, Screen.Search)
 
 val Screen.isServed: Boolean
-    get() = this == Screen.Server || this is Screen.ServedArtist || this is Screen.ServedAlbum
+    get() =
+        when (this) {
+            Screen.Server,
+            is Screen.ServedArtist,
+            is Screen.ServedAlbum,
+            is Screen.Radio,
+            is Screen.Station -> true
+            else -> false
+        }

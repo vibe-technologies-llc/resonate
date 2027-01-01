@@ -19,6 +19,7 @@ import org.resonate.android.nativecore.Track
 import org.resonate.android.ui.library.ExplorePlaylistPage
 import org.resonate.android.ui.library.ExplorePlaylistState
 import org.resonate.android.ui.library.Loaded
+import org.resonate.android.ui.navigation.Screen
 import org.resonate.android.ui.server.ServedAlbumPage
 import org.resonate.android.ui.server.ServedAlbumState
 import org.resonate.android.ui.server.ServedArtistPage
@@ -102,7 +103,7 @@ fun ServedAlbumOnStage(scene: LabScene) {
         scene.library.filter { it.album == album.name && it.albumArtist == album.artist }
             .sortedWith(compareBy({ it.discNumber ?: 1u }, { it.trackNumber ?: UInt.MAX_VALUE }))
             .map(::servedSong)
-    ServedAlbumPage(ServedAlbumState(album.screen(), Loaded.Ready(songs), plays = true), Unpressed)
+    ServedAlbumPage(ServedAlbumState(album.screen() as Screen.ServedAlbum, Loaded.Ready(songs), plays = true), Unpressed)
 }
 
 private fun servedSong(track: Track): ServedSong =

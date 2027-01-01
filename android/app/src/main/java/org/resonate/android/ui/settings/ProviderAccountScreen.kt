@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
+import androidx.compose.material.icons.automirrored.rounded.QueueMusic
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Cloud
 import androidx.compose.material.icons.rounded.ContentCopy
@@ -184,6 +185,7 @@ internal fun iconFor(provider: MusicProvider): ImageVector =
         MusicProvider.SUBSONIC,
         MusicProvider.JELLYFIN -> Icons.Rounded.Dns
         MusicProvider.TIDAL -> Icons.Rounded.Cloud
+        MusicProvider.APPLE_MUSIC -> Icons.AutoMirrored.Rounded.QueueMusic
     }
 
 private fun needsAServer(provider: MusicProvider): Boolean =
@@ -297,6 +299,10 @@ fun ProviderAccountScreen(screen: Screen.ProviderAccount) {
     val provider = MusicProvider.entries.firstOrNull { it.name == screen.provider }
     if (provider == null) {
         LaunchedEffect(Unit) { navigator.back() }
+        return
+    }
+    if (provider == MusicProvider.APPLE_MUSIC) {
+        AppleMusicScreen()
         return
     }
     val model =

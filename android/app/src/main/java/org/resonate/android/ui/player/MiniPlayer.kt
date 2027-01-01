@@ -70,7 +70,7 @@ import org.resonate.android.ui.components.Artwork
 import org.resonate.android.ui.components.LeftToRight
 import org.resonate.android.ui.components.LocalFooterGround
 import org.resonate.android.ui.components.SuppliedText
-import org.resonate.android.ui.shownArtist
+import org.resonate.android.ui.performed
 import org.resonate.android.ui.shownTitle
 
 data class MiniPlayerState(
@@ -117,7 +117,12 @@ fun MiniPlayer(model: PlayerViewModel, expansion: PlayerExpansion, modifier: Mod
     val position = model.position.collectAsStateWithLifecycle()
     val presses = remember(model, expansion) { ModelMiniPlayerPresses(model, expansion) }
     MiniPlayerCapsule(
-        MiniPlayerState(shown?.track, shown?.active == true, shown?.durationMs ?: 0L, !expansion.expanded),
+        MiniPlayerState(
+            shown?.track,
+            shown?.active == true,
+            shown?.durationMs ?: 0L,
+            showProgress = !expansion.expanded && shown?.live != true,
+        ),
         position,
         presses,
         modifier,
@@ -213,7 +218,7 @@ fun MiniPlayerCapsule(
                             overflow = TextOverflow.Ellipsis,
                         )
                         SuppliedText(
-                            shown?.shownArtist.orEmpty(),
+                            shown?.performed.orEmpty(),
                             modifier = Modifier.fillMaxWidth(),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,

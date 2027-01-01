@@ -21,6 +21,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Radio
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -52,7 +53,11 @@ import org.resonate.android.ui.components.SectionHeader
 import org.resonate.android.ui.components.Sizes
 import org.resonate.android.ui.library.Loaded
 import org.resonate.android.ui.library.LoadedContent
+import org.resonate.android.ui.components.CollectionRow
+import org.resonate.android.ui.components.IconTile
 import org.resonate.android.ui.navigation.LocalNavigator
+import org.resonate.android.ui.navigation.Navigator
+import org.resonate.android.ui.navigation.Screen
 import org.resonate.android.ui.resonateViewModel
 import org.resonate.android.words
 
@@ -75,9 +80,14 @@ interface ServerPresses {
     fun clearServiceSearch()
 
     fun submitServiceSearch()
+
+    fun openRadio(service: ServedService)
 }
 
-private class ModelServerPresses(private val model: ServerViewModel) : ServerPresses {
+private class ModelServerPresses(
+    private val model: ServerViewModel,
+    private val navigator: Navigator,
+) : ServerPresses {
     override fun chooseService(service: ServedService) = model.choose(service)
 
     override fun readFirstPageAgain() = model.firstPageRetry.again()
@@ -87,6 +97,10 @@ private class ModelServerPresses(private val model: ServerViewModel) : ServerPre
     override fun clearServiceSearch() = model.clear()
 
     override fun submitServiceSearch() = model.submit()
+
+    override fun openRadio(service: ServedService) {
+        navigator.open(Screen.Radio(service.scheme, service.title))
+    }
 }
 
 @Composable
@@ -98,7 +112,8 @@ fun ServerScreen() {
     val firstPage by model.firstPage.collectAsStateWithLifecycle()
     val found by model.found.collectAsStateWithLifecycle()
     val typed by model.typed.collectAsStateWithLifecycle()
-    val presses = remember(model) { ModelServerPresses(model) }
+    val navigator = LocalNavigator.current
+    val presses = remember(model, navigator) { ModelServerPresses(model, navigator) }
     ServerPage(
         ServerPageState(services, chosen, firstPage, found, model.field, typed),
         presses,
@@ -127,6 +142,15 @@ fun ServerPage(state: ServerPageState, presses: ServerPresses, actions: ServedPr
             ServerSearchField(state, presses, title)
             if (services.size > 1) {
                 ServiceChooser(services, chosen, presses::chooseService)
+            }
+            if (chosen?.radio == true && found == null) {
+                CollectionRow(
+                    title = stringResource(R.string.radio_title),
+                    supporting = stringResource(R.string.radio_detail),
+                    onClick = { presses.openRadio(chosen) },
+                    leading = { IconTile(Icons.Rounded.Radio) },
+                    modifier = Modifier.testTag("open-radio"),
+                )
             }
             val asked = found
             if (asked == null) {

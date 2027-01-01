@@ -40,6 +40,7 @@ import org.resonate.android.nativecore.Snapshot
 import org.resonate.android.nativecore.Track
 import org.resonate.android.nativecore.Transport
 import org.resonate.android.nativecore.speedSteps
+import org.resonate.android.ui.performed
 
 @UnstableApi
 class RustMediaPlayer(private val context: Context, private val library: LibraryRepository) :
@@ -142,7 +143,7 @@ class RustMediaPlayer(private val context: Context, private val library: Library
         }
         scope.launch {
             library.queueRead.collectLatest { read ->
-                val items = withContext(Dispatchers.Default) { read.tracks.map { it.itemData() } }
+                val items = withContext(Dispatchers.Default) { read.tracks.map { it.itemData(library.words) } }
                 shown = read
                 built = items
                 builtThrough.value = maxOf(builtThrough.value, read.begun)
@@ -203,7 +204,10 @@ class RustMediaPlayer(private val context: Context, private val library: Library
             }
         val items =
             if (coverIndex == null || coverIndex !in built.indices) built
-            else built.toMutableList().also { it[coverIndex] = read.tracks[coverIndex].itemData(cover) }
+            else
+                built.toMutableList().also {
+                    it[coverIndex] = read.tracks[coverIndex].itemData(library.words, cover)
+                }
         playlist = BuiltPlaylist(built, cover, coverIndex, items)
         return items
     }
@@ -213,11 +217,7 @@ class RustMediaPlayer(private val context: Context, private val library: Library
         value.spokenElsewhere()?.let { heard -> return stateHeardElsewhere(value, heard) }
         val playlist = playlistOf(value)
         return State.Builder()
-            .setAvailableCommands(
-                Player.Commands.Builder()
-                    .addAll(*HEARD_HERE_COMMANDS)
-                    .build()
-            )
+            .setAvailableCommands(commandsHeardHere(value))
             .setPlaylist(playlist)
             .setCurrentMediaItemIndex(
                 if (playlist.isEmpty()) C.INDEX_UNSET
@@ -229,12 +229,7 @@ class RustMediaPlayer(private val context: Context, private val library: Library
                 Player.PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST,
             )
             .setPlaybackState(
-                when {
-                    playlist.isEmpty() -> Player.STATE_IDLE
-                    value?.transport == Transport.LOADING -> Player.STATE_BUFFERING
-                    value?.transport == Transport.STOPPED -> Player.STATE_IDLE
-                    else -> Player.STATE_READY
-                }
+                if (playlist.isEmpty()) Player.STATE_IDLE else playbackStateOf(value)
             )
             .setRepeatMode(value?.repeat?.toInt() ?: Player.REPEAT_MODE_OFF)
             .setShuffleModeEnabled(value?.shuffle ?: false)
@@ -247,8 +242,8 @@ class RustMediaPlayer(private val context: Context, private val library: Library
         val song = requireNotNull(heard.current)
         val item =
             MediaItemData.Builder("${HEARD_ELSEWHERE_ITEM}${heard.zone}:${song.queueId ?: song.id}")
-                .setMediaItem(song.mediaItem())
-                .setDurationUs(heard.durationMs.toLong() * 1000)
+                .setMediaItem(song.mediaItem(words = library.words))
+                .lasting(song.live, heard.durationMs)
                 .setIsSeekable(false)
                 .build()
         return State.Builder()
@@ -438,12 +433,42 @@ private class BuiltPlaylist(
 )
 
 @UnstableApi
-private fun Track.itemData(cover: ByteArray? = null): SimpleBasePlayer.MediaItemData =
+internal fun Track.itemData(words: Words, cover: ByteArray? = null): SimpleBasePlayer.MediaItemData =
     SimpleBasePlayer.MediaItemData.Builder((queueId ?: id).toString())
-        .setMediaItem(mediaItem(cover))
-        .setDurationUs(durationMs.toLong() * 1000)
-        .setIsSeekable(true)
+        .setMediaItem(mediaItem(cover, words))
+        .lasting(live, durationMs)
+        .setIsSeekable(!live)
         .build()
+
+@UnstableApi
+private fun SimpleBasePlayer.MediaItemData.Builder.lasting(
+    live: Boolean,
+    durationMs: ULong,
+): SimpleBasePlayer.MediaItemData.Builder =
+    if (live)
+        setDurationUs(C.TIME_UNSET)
+            .setIsDynamic(true)
+            .setLiveConfiguration(MediaItem.LiveConfiguration.UNSET)
+    else setDurationUs(durationMs.toLong() * 1000)
+
+@UnstableApi
+internal fun commandsHeardHere(snapshot: Snapshot?): Player.Commands =
+    Player.Commands.Builder()
+        .addAll(*HEARD_HERE_COMMANDS)
+        .removeIf(
+            Player.COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM,
+            snapshot != null && (snapshot.live || !snapshot.seekable),
+        )
+        .removeIf(Player.COMMAND_SET_SPEED_AND_PITCH, snapshot?.live == true)
+        .build()
+
+internal fun playbackStateOf(snapshot: Snapshot?): Int =
+    when (snapshot?.transport) {
+        Transport.LOADING -> Player.STATE_BUFFERING
+        Transport.STOPPED ->
+            if (snapshot.live && snapshot.current != null) Player.STATE_READY else Player.STATE_IDLE
+        else -> Player.STATE_READY
+    }
 
 private data class StateKey(
     val transport: Transport,
@@ -455,6 +480,8 @@ private data class StateKey(
     val heardElsewhere: HeardKey?,
     val speedHeard: Double,
     val pitchFollowsSpeed: Boolean,
+    val live: Boolean,
+    val seekable: Boolean,
 )
 
 private data class HeardKey(
@@ -478,6 +505,8 @@ private fun Snapshot?.stateKey() =
             },
             it.speedHeard,
             it.pitchFollowsSpeed,
+            it.live,
+            it.seekable,
         )
     }
 
@@ -545,14 +574,14 @@ internal fun Track.mediaId(): String = if (served) uri else id.toString()
 internal fun namesTheQueueHeld(mediaIds: List<String>, held: List<Track>): Boolean =
     held.isNotEmpty() && mediaIds == held.map(Track::mediaId)
 
-fun Track.mediaItem(artwork: ByteArray? = null): MediaItem =
+fun Track.mediaItem(artwork: ByteArray? = null, words: Words? = null): MediaItem =
     MediaItem.Builder()
         .setMediaId(mediaId())
         .setUri(uri)
         .setMediaMetadata(
             MediaMetadata.Builder()
                 .setTitle(title)
-                .setArtist(artist)
+                .setArtist(if (live && words != null) performed(words) else artist)
                 .setAlbumTitle(album)
                 .setAlbumArtist(albumArtist)
                 .setArtworkData(artwork, MediaMetadata.PICTURE_TYPE_FRONT_COVER)

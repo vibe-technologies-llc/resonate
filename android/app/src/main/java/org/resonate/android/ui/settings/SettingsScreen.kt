@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ManageSearch
 import androidx.compose.material.icons.automirrored.rounded.QueueMusic
 import androidx.compose.material.icons.rounded.BarChart
 import androidx.compose.material.icons.rounded.BookmarkBorder
@@ -152,6 +153,7 @@ private val Setting.icon: ImageVector
             Setting.EXPLORE -> Icons.Rounded.Explore
             Setting.SUGGESTED_BY -> Icons.Rounded.Recommend
             Setting.PROVIDERS -> Icons.Rounded.CloudDownload
+            Setting.SEARCHING -> Icons.AutoMirrored.Rounded.ManageSearch
             Setting.SERVER -> Icons.Rounded.Cloud
             Setting.SCROBBLING -> Icons.Rounded.History
             Setting.SPOTIFY -> Icons.Rounded.Link
@@ -183,6 +185,7 @@ private val Setting.destination: Screen?
             Setting.STORAGE -> Screen.Storage
             Setting.MUSICBRAINZ_COPY -> Screen.MusicbrainzCopy
             Setting.PROVIDERS -> Screen.Providers
+            Setting.SEARCHING -> Screen.Searching
             Setting.SERVER -> Screen.Server
             Setting.SCROBBLING -> Screen.Scrobbling
             Setting.SPOTIFY -> Screen.Spotify

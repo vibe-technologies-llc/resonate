@@ -534,3 +534,21 @@ private fun SongLyricsPreview(@PreviewParameter(LyricsSceneNames::class) scene: 
 private fun OnlineResultsPreview(@PreviewParameter(SearchResultSceneNames::class) scene: String) {
     OnStage(scene) { OnlineResultsOnStage(it) }
 }
+
+class ServicePages : PreviewParameterProvider<ServicePage> {
+    override val values = ServicePage.entries.asSequence()
+}
+
+@Preview(widthDp = 360, heightDp = 760)
+@Preview(widthDp = 360, heightDp = 760, uiMode = UI_MODE_NIGHT_YES)
+@Composable
+private fun ServicePreview(@PreviewParameter(ServicePages::class) page: ServicePage) {
+    OnStage("playing-with-lyrics") { page.draw(it) }
+}
+
+@Preview(widthDp = 360, heightDp = 760)
+@Preview(widthDp = 360, heightDp = 760, uiMode = UI_MODE_NIGHT_YES)
+@Composable
+private fun HebrewServicePreview(@PreviewParameter(ServicePages::class) page: ServicePage) {
+    OnStage("hebrew-rtl") { page.draw(it) }
+}

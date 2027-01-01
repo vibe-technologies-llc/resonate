@@ -391,11 +391,12 @@ fun <T> LoadedContent(
     loaded: Loaded<T>,
     onRetry: () -> Unit,
     modifier: Modifier = Modifier,
+    failed: @Composable (Modifier) -> Unit = { Unreadable(onRetry, it) },
     content: @Composable (T) -> Unit,
 ) {
     when (loaded) {
         Loaded.Loading -> Loading(modifier)
-        Loaded.Failed -> Unreadable(onRetry, modifier)
+        Loaded.Failed -> failed(modifier)
         is Loaded.Ready -> content(loaded.value)
     }
 }

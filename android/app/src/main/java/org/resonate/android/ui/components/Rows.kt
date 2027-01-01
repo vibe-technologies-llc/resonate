@@ -124,7 +124,9 @@ fun TrackRow(
                         }
                     }
                 }
-    val figure = note ?: clock(track.durationMs).takeIf { trailing == null && track.durationMs > 0uL }
+    val live = stringResource(R.string.live).takeIf { track.live && track.artist.isNotBlank() }
+    val length = clock(track.durationMs).takeIf { track.durationMs > 0uL && !track.live }
+    val figure = note ?: (live ?: length).takeIf { trailing == null }
     UnboxedRow(
         onClick = if (selection != null && selecting) selection.toggle else onClick,
         onLongClick =

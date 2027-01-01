@@ -48,11 +48,13 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.rounded.QueueMusic
 import androidx.compose.material.icons.rounded.AccountCircle
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Cloud
 import androidx.compose.material.icons.rounded.Contrast
 import androidx.compose.material.icons.rounded.CreateNewFolder
+import androidx.compose.material.icons.rounded.Dataset
 import androidx.compose.material.icons.rounded.Devices
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Folder
@@ -123,11 +125,13 @@ import org.resonate.android.ui.components.Calm
 import org.resonate.android.ui.components.MARK_BAR_COUNT
 import org.resonate.android.ui.components.ResonateMark
 import org.resonate.android.ui.components.SectionHeader
+import org.resonate.android.ui.settings.RadioRow
 import org.resonate.android.ui.settings.SettingRow
 import org.resonate.android.ui.settings.Swatches
 import org.resonate.android.ui.settings.SwitchRow
 import org.resonate.android.ui.settings.folderAccess
 import org.resonate.android.ui.settings.icon
+import org.resonate.android.ui.settings.iconOf
 import org.resonate.android.ui.theme.schemeOf
 import org.resonate.android.ui.theme.wallpaperSeed
 import org.resonate.android.words
@@ -788,7 +792,6 @@ fun TourCard(
 fun AccountsStep(state: WelcomeState, presses: WelcomePresses, active: Boolean, calm: Calm) {
     val words = words()
     val held = state.accounts
-    val online = state.online
     StepPage {
         StepHeading(
             stringResource(R.string.welcome_accounts_title),
@@ -796,22 +799,7 @@ fun AccountsStep(state: WelcomeState, presses: WelcomePresses, active: Boolean, 
             active,
             calm,
         )
-        AnimatedVisibility(
-            !online,
-            enter = expandVertically() + fadeIn(),
-            exit = shrinkVertically() + fadeOut(),
-        ) {
-            Column {
-                SwitchRow(
-                    title = stringResource(R.string.settings_online_title),
-                    checked = online,
-                    onCheckedChange = presses::setWelcomeOnline,
-                    icon = Icons.Rounded.Public,
-                    supporting = stringResource(R.string.welcome_accounts_offline),
-                    modifier = Modifier.testTag("welcome-online"),
-                )
-            }
-        }
+        OfflineOffer(state.online, presses)
         AccountPage.entries.forEachIndexed { index, page ->
             val title = stringResource(page.title)
             Arriving(active, index + 1, calm, Modifier.padding(horizontal = INSET)) {
@@ -830,7 +818,83 @@ fun AccountsStep(state: WelcomeState, presses: WelcomePresses, active: Boolean, 
     }
 }
 
+@Composable
+private fun OfflineOffer(online: Boolean, presses: WelcomePresses) {
+    AnimatedVisibility(
+        !online,
+        enter = expandVertically() + fadeIn(),
+        exit = shrinkVertically() + fadeOut(),
+    ) {
+        SwitchRow(
+            title = stringResource(R.string.settings_online_title),
+            checked = online,
+            onCheckedChange = presses::setWelcomeOnline,
+            icon = Icons.Rounded.Public,
+            supporting = stringResource(R.string.welcome_accounts_offline),
+            modifier = Modifier.testTag("welcome-online"),
+        )
+    }
+}
+
+@Composable
+fun ServiceStep(state: WelcomeState, presses: WelcomePresses, active: Boolean, calm: Calm) {
+    val main = state.mains.firstOrNull { it.leads }
+    StepPage {
+        StepHeading(
+            stringResource(R.string.welcome_service_title),
+            stringResource(R.string.welcome_service_detail),
+            active,
+            calm,
+        )
+        OfflineOffer(state.online, presses)
+        Arriving(active, 1, calm) {
+            Column(Modifier.selectableGroup()) {
+                state.mains.forEach { service ->
+                    RadioRow(
+                        service.title,
+                        selected = service.leads,
+                        onClick = { presses.leadWelcomeSearchWith(service.scheme) },
+                        icon = iconOf(service.scheme),
+                        modifier = Modifier.testTag("welcome-main-${service.scheme}"),
+                    )
+                }
+                RadioRow(
+                    stringResource(R.string.welcome_service_none),
+                    selected = main == null,
+                    onClick = { presses.leadWelcomeSearchWith(null) },
+                    icon = Icons.Rounded.Dataset,
+                    modifier = Modifier.testTag("welcome-main-none"),
+                )
+            }
+        }
+        Arriving(active, 2, calm, Modifier.padding(horizontal = INSET)) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    TourWords.mainService(words(), state.mains),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier =
+                        Modifier.semantics { liveRegion = LiveRegionMode.Polite }.testTag("welcome-main-means"),
+                )
+                if (main != null && !main.linked) {
+                    FilledTonalButton(
+                        onClick = { presses.openWelcomeService(main.scheme) },
+                        modifier = Modifier.testTag("welcome-main-sign-in"),
+                    ) {
+                        Text(stringResource(R.string.welcome_service_set_up, main.title))
+                    }
+                }
+            }
+        }
+    }
+}
+
 enum class AccountPage(val title: Int, val detail: Int, val icon: ImageVector) {
+    APPLE_MUSIC(
+        R.string.provider_apple_music,
+        R.string.welcome_accounts_apple_music_detail,
+        Icons.AutoMirrored.Rounded.QueueMusic,
+    ),
     SERVICES(
         R.string.welcome_accounts_services,
         R.string.welcome_accounts_services_detail,
@@ -854,6 +918,7 @@ enum class AccountPage(val title: Int, val detail: Int, val icon: ImageVector) {
 
     fun state(words: Words, held: AccountsHeld): String =
         when (this) {
+            APPLE_MUSIC -> TourWords.appleMusic(words, held)
             SERVICES -> TourWords.services(words, held)
             SCROBBLING -> TourWords.scrobbling(words, held)
             SPOTIFY -> TourWords.spotify(words, held)
@@ -862,6 +927,7 @@ enum class AccountPage(val title: Int, val detail: Int, val icon: ImageVector) {
 
     fun done(held: AccountsHeld): Boolean =
         when (this) {
+            APPLE_MUSIC -> held.appleMusic
             SERVICES -> held.services > 0
             SCROBBLING -> held.lastfm || held.listenbrainz
             SPOTIFY -> held.spotify

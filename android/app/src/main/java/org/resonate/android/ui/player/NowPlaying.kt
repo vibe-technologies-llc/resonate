@@ -130,6 +130,7 @@ import org.resonate.android.ui.Resonate
 import org.resonate.android.ui.clock
 import org.resonate.android.ui.components.CommitSlider
 import org.resonate.android.ui.components.LeftToRight
+import org.resonate.android.ui.components.LiveMark
 import org.resonate.android.ui.components.LocalSheets
 import org.resonate.android.ui.components.OverTheCover
 import org.resonate.android.ui.components.Picture
@@ -313,7 +314,7 @@ fun NowPlaying(model: PlayerViewModel, expansion: PlayerExpansion) {
         expansion = expansion,
         modifier =
             Modifier.focusRequester(keyboard)
-                .playerKeys(model) { playing?.durationMs ?: 0L }
+                .playerKeys(model) { playing?.seekableMs ?: 0L }
                 .focusable(),
         lyrics = { shown, slot -> LyricsPane(shown, slot) },
         servedDownload = { uri -> ExploreDownloadButton(uri) },
@@ -674,7 +675,7 @@ private fun ColumnScope.Controls(
                             .then(if (titleLines == 1) Modifier.basicMarquee() else Modifier),
                 )
                 SuppliedText(
-                    shown?.shownArtist.orEmpty(),
+                    shown?.let { if (it.live) it.artist else it.shownArtist }.orEmpty(),
                     style = MaterialTheme.typography.titleMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
@@ -691,7 +692,7 @@ private fun ColumnScope.Controls(
                 )
             }
         }
-        if (track != null && track.served) {
+        if (track != null && track.served && playing?.live != true) {
             servedDownload(track.uri)
         }
         val favourite = track?.favourite == true
@@ -717,7 +718,8 @@ private fun ColumnScope.Controls(
         }
     }
     Between(spread, if (compact) 0.dp else 4.dp)
-    Scrubber(presses, playing, position)
+    if (playing?.live == true || playing?.seekable == false) Unscrubbed(presses, playing, position)
+    else Scrubber(presses, playing, position)
     Between(spread, 0.dp)
     Transport(presses, playing)
     Between(spread, if (short) 0.dp else if (compact) 4.dp else 8.dp)
@@ -746,24 +748,50 @@ private fun Scrubber(presses: PlayerPresses, playing: Playing?, position: State<
             derivedStateOf { (draft.value ?: position.value.toFloat()).coerceIn(0f, end) }
         }
     val band = remember(playing?.looped, duration) { Looping.band(playing?.looped, duration) }
-    val words = words()
-    val path = playing?.signalPath
-    val line = path?.let { SignalWords.compact(words, it) } ?: playing?.track?.quality.orEmpty()
     LeftToRight {
         ScrubberSlider(presses, song, duration, shown, band) { draft.value = it }
         ScrubberTimes(
-            SignalLine(
-                text = line,
-                described = path?.let { SignalWords.described(words, it) },
-            ),
+            signalLine(playing),
             duration,
             shown,
-            onOpen = path?.let { presses::signalPath },
+            onOpen = playing?.signalPath?.let { presses::signalPath },
         )
     }
 }
 
+@Composable
+private fun Unscrubbed(presses: PlayerPresses, playing: Playing, position: State<Long>) {
+    val seconds by remember(position) { derivedStateOf { position.value / 1000 } }
+    val line = signalLine(playing)
+    Column(
+        Modifier.fillMaxWidth().padding(top = 8.dp).testTag("unscrubbed"),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        if (playing.live) LiveMark()
+        else
+            Text(
+                clock(seconds * 1000),
+                style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        Spacer(Modifier.height(4.dp))
+        if (line.text.isNotEmpty()) {
+            SpecLine(line, rememberLargeText(), playing.signalPath?.let { presses::signalPath })
+        }
+    }
+}
+
 private class SignalLine(val text: String, val described: String?)
+
+@Composable
+private fun signalLine(playing: Playing?): SignalLine {
+    val words = words()
+    val path = playing?.signalPath
+    return SignalLine(
+        text = path?.let { SignalWords.compact(words, it) } ?: playing?.track?.quality.orEmpty(),
+        described = path?.let { SignalWords.described(words, it) },
+    )
+}
 
 @Composable
 private fun ScrubberSlider(

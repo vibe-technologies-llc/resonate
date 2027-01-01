@@ -528,7 +528,7 @@ private fun LazyListScope.nothing(
     }
 }
 
-private fun LazyListScope.songs(songs: List<SearchSong>, numbered: Boolean, act: (SearchSong) -> Unit) {
+internal fun LazyListScope.songs(songs: List<SearchSong>, numbered: Boolean, act: (SearchSong) -> Unit) {
     itemsIndexed(songs, key = { index, song -> "song-$index-${song.recording}" }) { index, song ->
         OnlineSongRow(
             song = song,
@@ -540,7 +540,7 @@ private fun LazyListScope.songs(songs: List<SearchSong>, numbered: Boolean, act:
     }
 }
 
-private fun LazyListScope.albums(albums: List<SearchAlbum>, open: (OnlineView) -> Unit) {
+internal fun LazyListScope.albums(albums: List<SearchAlbum>, open: (OnlineView) -> Unit) {
     items(albums, key = { "album-${it.id}" }) { album ->
         OnlineCollectionRow(
             title = album.title,
@@ -553,7 +553,7 @@ private fun LazyListScope.albums(albums: List<SearchAlbum>, open: (OnlineView) -
     }
 }
 
-private fun LazyListScope.artists(artists: List<SearchArtist>, open: (OnlineView) -> Unit) {
+internal fun LazyListScope.artists(artists: List<SearchArtist>, open: (OnlineView) -> Unit) {
     items(artists, key = { "artist-${it.id}" }) { artist ->
         OnlineCollectionRow(
             title = artist.name,
@@ -626,106 +626,4 @@ private fun CollectionActions(
         }
     }
     Spacer(Modifier.height(4.dp))
-}
-
-private const val ONLINE_SONGS_SHOWN = 5
-private const val ONLINE_SHELF_SHOWN = 3
-
-fun LazyListScope.onlineTop(
-    top: OnlineTop,
-    onRetry: () -> Unit,
-    onOpen: (OnlineView) -> Unit,
-    act: (SearchSong) -> Unit,
-) {
-    item(key = "online-header") { SectionHeader(stringResource(R.string.search_online)) }
-    val sections = listOf(top.songs, top.albums, top.artists)
-    if (sections.all { it is OnlineSection.Failed }) {
-        item(key = "online-failed") {
-            val reason = (top.songs as OnlineSection.Failed).reason
-            ListItem(
-                colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                leadingContent = { Icon(Icons.Rounded.CloudOff, contentDescription = null) },
-                supportingContent = {
-                    Text(reason ?: stringResource(R.string.online_unreached_detail))
-                },
-                trailingContent = {
-                    TextButton(onClick = onRetry) {
-                        Text(stringResource(R.string.online_try_again))
-                    }
-                },
-            ) {
-                Text(stringResource(R.string.online_unreached))
-            }
-        }
-        return
-    }
-    val songs = (top.songs as? OnlineSection.Ready)?.items.orEmpty()
-    val albums = (top.albums as? OnlineSection.Ready)?.items.orEmpty()
-    val artists = (top.artists as? OnlineSection.Ready)?.items.orEmpty()
-    if (songs.isNotEmpty()) {
-        item(key = "online-songs-header") {
-            SectionHeader(
-                stringResource(R.string.search_songs),
-                action =
-                    if (songs.size > ONLINE_SONGS_SHOWN) stringResource(R.string.search_see_all)
-                    else null,
-                onAction = { onOpen(OnlineView.Found(OnlineKind.SONGS)) },
-            )
-        }
-        songs(songs.take(ONLINE_SONGS_SHOWN), numbered = false, act = act)
-    }
-    if (albums.isNotEmpty()) {
-        item(key = "online-albums-header") {
-            SectionHeader(
-                stringResource(R.string.search_albums),
-                action =
-                    if (albums.size > ONLINE_SHELF_SHOWN) stringResource(R.string.search_see_all)
-                    else null,
-                onAction = { onOpen(OnlineView.Found(OnlineKind.ALBUMS)) },
-            )
-        }
-        albums(albums.take(ONLINE_SHELF_SHOWN), onOpen)
-    }
-    if (artists.isNotEmpty()) {
-        item(key = "online-artists-header") {
-            SectionHeader(
-                stringResource(R.string.search_artists),
-                action =
-                    if (artists.size > ONLINE_SHELF_SHOWN) stringResource(R.string.search_see_all)
-                    else null,
-                onAction = { onOpen(OnlineView.Found(OnlineKind.ARTISTS)) },
-            )
-        }
-        artists(artists.take(ONLINE_SHELF_SHOWN), onOpen)
-    }
-    val awaited =
-        listOf(
-                R.string.online_waiting_songs to top.songs,
-                R.string.online_waiting_albums to top.albums,
-                R.string.online_waiting_artists to top.artists,
-            )
-            .firstOrNull { it.second is OnlineSection.Loading }
-    if (awaited != null) {
-        item(key = "online-waiting") {
-            ListItem(
-                modifier = Modifier.testTag("online-waiting"),
-                colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                leadingContent = { LoadingIndicator(Modifier.size(24.dp)) },
-            ) {
-                Text(stringResource(awaited.first))
-            }
-        }
-    } else if (songs.isEmpty() && albums.isEmpty() && artists.isEmpty()) {
-        item(key = "online-nothing") {
-            ListItem(
-                colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                leadingContent = { Icon(Icons.Rounded.SearchOff, contentDescription = null) },
-                supportingContent = {
-                    Text(stringResource(R.string.online_try_title_or_artist))
-                },
-            ) {
-                Text(stringResource(R.string.online_nothing))
-            }
-        }
-    }
 }

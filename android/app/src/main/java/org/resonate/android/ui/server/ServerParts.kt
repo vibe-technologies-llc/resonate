@@ -14,6 +14,7 @@ import androidx.compose.material.icons.automirrored.rounded.QueueMusic
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Radio
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.StarBorder
 import androidx.compose.material3.Icon
@@ -77,29 +78,38 @@ fun ServedSquare(uri: String, cover: String?, modifier: Modifier = Modifier) {
 
 @Composable
 fun ServedMenu(uri: String, actions: ServedPresses, description: String) {
-    OverflowMenu(
-        listOf(
-            listOf(
-                MenuEntry.Action(stringResource(R.string.server_play), Icons.Rounded.PlayArrow) {
-                    actions.play(uri)
-                },
-                MenuEntry.Action(
-                    stringResource(R.string.server_play_next),
-                    Icons.AutoMirrored.Rounded.PlaylistPlay,
-                ) {
-                    actions.playNext(uri)
-                },
-                MenuEntry.Action(
-                    stringResource(R.string.server_add_to_queue),
-                    Icons.AutoMirrored.Rounded.QueueMusic,
-                ) {
-                    actions.addToQueue(uri)
-                },
-            )
-        ),
-        description = description,
-    )
+    val starts = rememberStartsAStation(uri, actions::startsAStation)
+    OverflowMenu(servedEntries(uri, actions, starts), description = description)
 }
+
+@Composable
+internal fun servedEntries(uri: String, actions: ServedPresses, startsAStation: Boolean): List<List<MenuEntry>> =
+    listOfNotNull(
+        listOf(
+            MenuEntry.Action(stringResource(R.string.server_play), Icons.Rounded.PlayArrow) { actions.play(uri) },
+            MenuEntry.Action(
+                stringResource(R.string.server_play_next),
+                Icons.AutoMirrored.Rounded.PlaylistPlay,
+            ) {
+                actions.playNext(uri)
+            },
+            MenuEntry.Action(
+                stringResource(R.string.server_add_to_queue),
+                Icons.AutoMirrored.Rounded.QueueMusic,
+            ) {
+                actions.addToQueue(uri)
+            },
+        ),
+        if (startsAStation) stationEntry(uri, actions) else null,
+    )
+
+@Composable
+internal fun stationEntry(uri: String, actions: ServedPresses): List<MenuEntry> =
+    listOf(
+        MenuEntry.Action(stringResource(R.string.radio_start_a_station), Icons.Rounded.Radio) {
+            actions.startStation(uri)
+        }
+    )
 
 private fun servedMenu(
     uri: String,
@@ -113,7 +123,8 @@ private fun servedMenu(
 
 fun ServedArtist.screen(): Screen.ServedArtist = Screen.ServedArtist(uri, name, cover)
 
-fun ServedAlbum.screen(): Screen.ServedAlbum = Screen.ServedAlbum(uri, name, artist.orEmpty(), cover)
+fun ServedAlbum.screen(): Screen =
+    if (station) Screen.Station(uri, name, artist) else Screen.ServedAlbum(uri, name, artist.orEmpty(), cover)
 
 @Composable
 fun ServedArtistRow(
@@ -152,7 +163,7 @@ fun ServedAlbumRow(
         supporting = albumLine(words(), album).ifBlank { null },
         onClick = onClick,
         leading = { ServedCover(album.uri, album.cover, Sizes.rowArt) },
-        trailing = servedMenu(album.uri, actions, album.shownName, plays),
+        trailing = servedMenu(album.uri, actions, album.shownName, plays && !album.station),
         modifier = Modifier.testTag("served-album"),
     )
 }
@@ -180,7 +191,7 @@ fun ServedSongRow(
     val menu = servedMenu(song.uri, actions, song.shownTitle, plays)
     CollectionRow(
         title = song.shownTitle,
-        supporting = songLine(song, withAlbum = number == null).ifBlank { null },
+        supporting = songLine(words(), song, withAlbum = number == null).ifBlank { null },
         onClick = onPlay.takeIf { plays },
         leading = {
             if (number != null) {

@@ -85,6 +85,7 @@ class WordsTest {
                 "Subsonic",
                 "Jellyfin",
                 "TIDAL",
+                "Apple Music",
                 "YouTube Music",
                 "Spotify",
                 "MusicBrainz",

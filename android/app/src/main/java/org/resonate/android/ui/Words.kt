@@ -15,10 +15,17 @@ val Track.shownTitle: String
     @Composable get() = shownTitle(words())
 
 fun Track.shownArtist(words: Words): String =
-    artist.ifBlank { words.string(R.string.unknown_artist) }
+    artist.ifBlank { words.string(if (live) R.string.live else R.string.unknown_artist) }
 
 val Track.shownArtist: String
     @Composable get() = shownArtist(words())
+
+fun Track.performed(words: Words): String =
+    if (!live) shownArtist(words)
+    else Bidi.joined(listOf(words.string(R.string.live), artist).filter(String::isNotBlank))
+
+val Track.performed: String
+    @Composable get() = performed(words())
 
 val Track.albumOwner: String
     get() = albumArtist.ifBlank { artist }

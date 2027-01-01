@@ -6,25 +6,29 @@ import androidx.compose.ui.Modifier
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Cloud
-import androidx.compose.material.icons.rounded.CloudDownload
-import androidx.compose.material.icons.rounded.PlayCircle
 import androidx.compose.material.icons.rounded.SignalCellularAlt
 import androidx.compose.material3.Switch
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import org.resonate.android.ProviderAccountBook
 import org.resonate.android.R
-import org.resonate.android.ServiceRole
-import org.resonate.android.leavesOn
+import org.resonate.android.ServiceUse
 import org.resonate.android.nativecore.ServiceBackend
-import org.resonate.android.offers
+import org.resonate.android.use
+import org.resonate.android.uses
 import org.resonate.android.ui.Resonate
 import org.resonate.android.ui.components.Page
 import org.resonate.android.ui.components.SectionHeader
+import org.resonate.android.ui.components.rememberReorder
 import org.resonate.android.ui.navigation.LocalNavigator
 import org.resonate.android.ui.navigation.Screen
 import org.resonate.android.ui.resonateViewModel
@@ -36,8 +40,7 @@ class ProvidersViewModel(resonate: Resonate) : ViewModel() {
     val book = features.providerAccounts
     val hostedServices = features.hostedServices
     val downloadOnMetered = features.downloadOnMetered
-    val online = features.online
-    val backends = features.served.backends
+    val ranked = features.served.ranked
 
     fun turn(id: Long, on: Boolean) = features.turnProviderAccount(id, on)
 
@@ -45,16 +48,16 @@ class ProvidersViewModel(resonate: Resonate) : ViewModel() {
 
     fun setDownloadOnMetered(enabled: Boolean) = features.setDownloadOnMetered(enabled)
 
-    fun turnService(scheme: String, role: ServiceRole, on: Boolean) =
-        features.turnService(scheme, role, on)
+    fun useService(service: ServiceBackend, use: ServiceUse) = features.useService(service, use)
+
+    fun moveProvider(scheme: String, onto: Int) = features.moveProvider(scheme, onto)
 }
 
 data class ProvidersState(
     val book: ProviderAccountBook?,
     val hostedServices: Boolean,
     val downloadOnMetered: Boolean,
-    val online: Boolean,
-    val backends: List<ServiceBackend>,
+    val ranked: List<ServiceBackend>,
 )
 
 interface ProvidersPresses {
@@ -66,7 +69,9 @@ interface ProvidersPresses {
 
     fun setDownloadOnMetered(enabled: Boolean)
 
-    fun turnService(scheme: String, role: ServiceRole, on: Boolean)
+    fun useService(service: ServiceBackend, use: ServiceUse)
+
+    fun moveProvider(scheme: String, onto: Int)
 }
 
 private class ModelProvidersPresses(
@@ -81,8 +86,9 @@ private class ModelProvidersPresses(
 
     override fun setDownloadOnMetered(enabled: Boolean) = model.setDownloadOnMetered(enabled)
 
-    override fun turnService(scheme: String, role: ServiceRole, on: Boolean) =
-        model.turnService(scheme, role, on)
+    override fun useService(service: ServiceBackend, use: ServiceUse) = model.useService(service, use)
+
+    override fun moveProvider(scheme: String, onto: Int) = model.moveProvider(scheme, onto)
 }
 
 @Composable
@@ -92,27 +98,92 @@ fun ProvidersScreen() {
     val book by model.book.collectAsStateWithLifecycle()
     val hostedServices by model.hostedServices.collectAsStateWithLifecycle()
     val downloadOnMetered by model.downloadOnMetered.collectAsStateWithLifecycle()
-    val online by model.online.collectAsStateWithLifecycle()
-    val backends by model.backends.collectAsStateWithLifecycle()
+    val ranked by model.ranked.collectAsStateWithLifecycle()
     val presses = remember(model, navigator) { ModelProvidersPresses(model, navigator) }
-    ProvidersPage(ProvidersState(book, hostedServices, downloadOnMetered, online, backends), presses)
+    ProvidersPage(ProvidersState(book, hostedServices, downloadOnMetered, ranked.providers), presses)
 }
 
 @Composable
 fun ProvidersPage(state: ProvidersState, presses: ProvidersPresses) {
     val words = words()
+    val list = rememberLazyListState()
+    val reorder =
+        rememberReorder(
+            items = state.ranked,
+            list = list,
+            keyOf = { it.scheme },
+            firstIndex = { ROWS_ABOVE_THE_RANKED },
+            onMove = { from, to -> state.ranked.getOrNull(from)?.let { presses.moveProvider(it.scheme, to) } },
+        )
+    var choosing by rememberSaveable { mutableStateOf<String?>(null) }
     Page(stringResource(R.string.providers_title)) { padding ->
         val all = state.book
         if (all == null) {
             Loading(padding)
             return@Page
         }
-        SettingsList(padding, Modifier.testTag("providers-list")) {
-            item(key = "intro") {
-                Note(
-                    stringResource(R.string.providers_intro, accountsLead(words, all.asked.size))
+        SettingsList(padding, Modifier.testTag("providers-list"), list) {
+            item(key = "intro") { Note(stringResource(R.string.providers_intro, accountsLead(words, all.asked.size))) }
+            item(key = "ranked-header") { SectionHeader(stringResource(R.string.providers_ranked)) }
+            item(key = "ranked-note") { Note(stringResource(R.string.providers_ranked_note)) }
+            itemsIndexed(reorder.shown, key = { _, service -> service.scheme }) { place, service ->
+                RankedRow(
+                    reorder = reorder,
+                    key = service.scheme,
+                    title = service.title,
+                    supporting = serviceStanding(words, service, all),
+                    icon = iconOf(service.scheme),
+                    place = place,
+                    last = reorder.shown.lastIndex,
+                    onMove = { presses.moveProvider(service.scheme, it) },
+                    modifier = Modifier.testTag("ranked-${service.scheme}"),
+                    onClick = {
+                        val signIn = all.signInOf(service.scheme)
+                        when {
+                            service.setUp -> choosing = service.scheme
+                            signIn != null -> presses.open(signIn)
+                            else -> presses.setHostedServices(true)
+                        }
+                    },
                 )
             }
+            item(key = "sources-header") { SectionHeader(stringResource(R.string.providers_yours)) }
+            if (all.kept.isEmpty()) {
+                item(key = "none") { Note(stringResource(R.string.providers_none)) }
+            }
+            all.kept.forEach { kept ->
+                item(key = "account-${kept.id}") {
+                    SettingRow(
+                        title = providerName(kept.account.provider),
+                        icon = iconFor(kept.account.provider),
+                        supporting = accountSummary(words, kept.account, kept.on, all.readiness(kept)),
+                        trailing = {
+                            Switch(
+                                checked = kept.on,
+                                onCheckedChange = { presses.turnAccount(kept.id, it) },
+                                modifier = Modifier.testTag("provider-on-${kept.id}"),
+                            )
+                        },
+                        onClick = { presses.open(Screen.ProviderAccount(kept.id, kept.account.provider.name)) },
+                        modifier = Modifier.testTag("provider-account-${kept.id}"),
+                    )
+                }
+            }
+            item(key = "add-header") { SectionHeader(stringResource(R.string.providers_add)) }
+            providersShown.filter(all::accepts).forEach { provider ->
+                item(key = "add-${provider.name}") {
+                    SettingRow(
+                        title = providerName(provider),
+                        icon = Icons.Rounded.Add,
+                        supporting = providerDetail(words, provider),
+                        onClick = {
+                            presses.open(Screen.ProviderAccount(ProviderAccountBook.UNSAVED, provider.name))
+                        },
+                        modifier = Modifier.testTag("add-${provider.name.lowercase()}"),
+                    )
+                }
+            }
+            item(key = "asking-header") { SectionHeader(stringResource(R.string.providers_asking)) }
             item(key = "hosted-services") {
                 SwitchRow(
                     title = stringResource(R.string.providers_hosted_services),
@@ -133,98 +204,20 @@ fun ProvidersPage(state: ProvidersState, presses: ProvidersPresses) {
                     modifier = Modifier.testTag("setting-download-on-metered"),
                 )
             }
-            item(key = "sources-header") { SectionHeader(stringResource(R.string.providers_yours)) }
-            if (all.kept.isEmpty()) {
-                item(key = "none") { Note(stringResource(R.string.providers_none)) }
-            }
-            all.kept.forEach { kept ->
-                item(key = "account-${kept.id}") {
-                    SettingRow(
-                        title = providerName(kept.account.provider),
-                        icon = iconFor(kept.account.provider),
-                        supporting = accountSummary(words, kept.account, kept.on),
-                        trailing = {
-                            Switch(
-                                checked = kept.on,
-                                onCheckedChange = { presses.turnAccount(kept.id, it) },
-                                modifier = Modifier.testTag("provider-on-${kept.id}"),
-                            )
-                        },
-                        onClick = {
-                            presses.open(
-                                Screen.ProviderAccount(kept.id, kept.account.provider.name)
-                            )
-                        },
-                        modifier = Modifier.testTag("provider-account-${kept.id}"),
-                    )
-                }
-            }
-            item(key = "add-header") { SectionHeader(stringResource(R.string.providers_add)) }
-            providersShown.filter(all::accepts).forEach { provider ->
-                item(key = "add-${provider.name}") {
-                    SettingRow(
-                        title = providerName(provider),
-                        icon = Icons.Rounded.Add,
-                        supporting = providerDetail(words, provider),
-                        onClick = {
-                            presses.open(
-                                Screen.ProviderAccount(ProviderAccountBook.UNSAVED, provider.name)
-                            )
-                        },
-                        modifier = Modifier.testTag("add-${provider.name.lowercase()}"),
-                    )
-                }
-            }
-            item(key = "roles-header") { SectionHeader(stringResource(R.string.providers_roles)) }
-            if (state.backends.isEmpty()) {
-                item(key = "roles-none") {
-                    Note(
-                        stringResource(
-                            if (state.online) R.string.providers_roles_none
-                            else R.string.providers_roles_offline
-                        )
-                    )
-                }
-            }
-            state.backends.forEach { service ->
-                ServiceRole.entries.filter(service::offers).forEach { role ->
-                    item(key = "role-${service.scheme}-${role.kept}") {
-                        ServiceRoleRow(service, role) { presses.turnService(service.scheme, role, it) }
-                    }
-                }
-            }
-            item(key = "keystore") {
-                Footnote(stringResource(R.string.provider_keystore))
-            }
+            item(key = "keystore") { Footnote(stringResource(R.string.provider_keystore)) }
         }
     }
+    state.ranked
+        .firstOrNull { it.scheme == choosing }
+        ?.let { service ->
+            ChoiceDialog(
+                title = service.title,
+                choices = service.uses.map { Choice(it, useLabel(words, it), useDetail(words, it)) },
+                selected = service.use,
+                onChoose = { presses.useService(service, it) },
+                onDismiss = { choosing = null },
+            )
+        }
 }
 
-@Composable
-private fun ServiceRoleRow(service: ServiceBackend, role: ServiceRole, onTurn: (Boolean) -> Unit) {
-    SwitchRow(
-        title =
-            stringResource(
-                when (role) {
-                    ServiceRole.STREAM -> R.string.providers_stream_from
-                    ServiceRole.DOWNLOAD -> R.string.providers_download_from
-                },
-                service.title,
-            ),
-        icon =
-            when (role) {
-                ServiceRole.STREAM -> Icons.Rounded.PlayCircle
-                ServiceRole.DOWNLOAD -> Icons.Rounded.CloudDownload
-            },
-        supporting =
-            stringResource(
-                when (role) {
-                    ServiceRole.STREAM -> R.string.providers_stream_from_detail
-                    ServiceRole.DOWNLOAD -> R.string.providers_download_from_detail
-                }
-            ),
-        checked = service.leavesOn(role),
-        onCheckedChange = onTurn,
-        modifier = Modifier.testTag("service-${service.scheme}-${role.kept}"),
-    )
-}
+private const val ROWS_ABOVE_THE_RANKED = 3

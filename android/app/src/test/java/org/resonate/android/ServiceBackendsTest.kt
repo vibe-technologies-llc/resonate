@@ -85,6 +85,34 @@ class ServiceBackendsTest {
         assertFalse(jellyfin.leavesOn(ServiceRole.DOWNLOAD))
     }
 
+    private val tidal =
+        ServiceBackend(
+            scheme = "tidal",
+            title = "TIDAL",
+            offersStream = true,
+            offersDownload = true,
+            stream = true,
+            download = false,
+        )
+
+    @Test
+    fun aServiceIsUsedForOnlyWhatItOffers() {
+        val streamsAlone = tidal.copy(offersDownload = false)
+
+        assertEquals(ServiceUse.entries.toList(), tidal.uses)
+        assertEquals(listOf(ServiceUse.STREAM, ServiceUse.NOTHING), streamsAlone.uses)
+        assertEquals(ServiceUse.STREAM, tidal.use)
+    }
+
+    @Test
+    fun choosingAUseTurnsBothRolesAndLeavesTheOtherServicesAsTheyWere() {
+        val nothing = listOf(neither).used(tidal, ServiceUse.NOTHING)
+
+        assertEquals(listOf(neither, ServiceRoles("tidal", stream = false, download = false)), nothing)
+        assertEquals(listOf(neither), nothing.used(tidal, ServiceUse.STREAM_AND_DOWNLOAD))
+        assertEquals(listOf(neither, downloadOnly.copy(scheme = "tidal")), nothing.used(tidal, ServiceUse.DOWNLOAD))
+    }
+
     @Test
     fun aSongIsPlayedAndDownloadedUnlessItsServiceWasToldNotTo() {
         val services =

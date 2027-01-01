@@ -18,7 +18,9 @@ import org.resonate.android.ui.library.PlaylistScreen
 import org.resonate.android.ui.library.SuggestedScreen
 import org.resonate.android.ui.search.SearchScreen
 import org.resonate.android.ui.search.WantedScreen
+import org.resonate.android.ui.server.RadioScreen
 import org.resonate.android.ui.server.ServedAlbumScreen
+import org.resonate.android.ui.server.StationScreen
 import org.resonate.android.ui.server.ServedArtistScreen
 import org.resonate.android.ui.server.ServerScreen
 import org.resonate.android.ui.settings.AppearanceScreen
@@ -33,6 +35,7 @@ import org.resonate.android.ui.settings.ProcessingScreen
 import org.resonate.android.ui.settings.ProviderAccountScreen
 import org.resonate.android.ui.settings.ProvidersScreen
 import org.resonate.android.ui.settings.ScrobblingScreen
+import org.resonate.android.ui.settings.SearchingScreen
 import org.resonate.android.ui.settings.SettingsScreen
 import org.resonate.android.ui.settings.SpotifyScreen
 import org.resonate.android.ui.settings.StatisticsScreen
@@ -85,6 +88,7 @@ fun ScreenContent(screen: Screen) {
         Screen.MusicbrainzCopy -> MusicbrainzCopyScreen()
         Screen.Providers -> ProvidersScreen()
         is Screen.ProviderAccount -> ProviderAccountScreen(screen)
+        Screen.Searching -> SearchingScreen()
         Screen.Scrobbling -> ScrobblingScreen()
         Screen.Spotify -> SpotifyScreen()
         Screen.Sync -> SyncScreen()
@@ -95,5 +99,7 @@ fun ScreenContent(screen: Screen) {
         Screen.Server -> ServerScreen()
         is Screen.ServedArtist -> ServedArtistScreen(screen)
         is Screen.ServedAlbum -> ServedAlbumScreen(screen)
+        is Screen.Radio -> RadioScreen(screen)
+        is Screen.Station -> StationScreen(screen)
     }
 }

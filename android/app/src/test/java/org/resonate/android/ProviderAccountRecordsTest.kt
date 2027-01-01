@@ -125,6 +125,22 @@ class ProviderAccountRecordsTest {
     }
 
     @Test
+    fun anAppleMusicAccountIsStoredAsItsPlaceAloneAndReadsAsSignedOutWithoutASession() {
+        val book =
+            ProviderAccountBook()
+                .saved(1, subsonic("https://a", "u1", "p1"))
+                .appleMusicSettled(true)
+        val written = stored(emptyMap(), ProviderAccountRecords.encode(book, seal, emptySet()))
+        val read = ProviderAccountRecords.decode(written, open)
+
+        assertEquals(book.kept, read.kept)
+        assertTrue(written.filterKeys { it.startsWith("account-2-") }.values.none { "sealed" in it.toString() })
+        assertEquals(Readiness.SIGNED_OUT, read.readiness(read.kept.last()))
+        assertEquals(listOf(subsonic("https://a", "u1", "p1")), read.asked)
+        assertEquals(book.asked, read.copy(appleMusicSignedIn = true).asked)
+    }
+
+    @Test
     fun writingAShorterListDropsTheKeysOfTheAccountsRemoved() {
         val book =
             ProviderAccountBook()

@@ -3,6 +3,7 @@ package org.resonate.android
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.junit4.accessibility.disableAccessibilityChecks
 import androidx.compose.ui.test.junit4.accessibility.enableAccessibilityChecks
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -11,6 +12,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.tryPerformAccessibilityChecks
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -58,14 +60,71 @@ class A11ySweepTest {
         rule.onNodeWithTag("pitch-black").assertExists()
     }
 
+    private fun pressedIn(list: String, tag: String) {
+        rule.onNodeWithTag(list).performScrollToNode(hasTestTag(tag))
+        rule.onNodeWithTag(tag).performClick()
+        rule.waitForIdle()
+    }
+
+    private fun openSetting(tag: String) {
+        rule.disableAccessibilityChecks()
+        rule.onNodeWithContentDescription("Settings").performClick()
+        rule.waitForIdle()
+        pressedIn("settings-list", tag)
+    }
+
+    private fun openTheAppleMusicSignIn() {
+        openSetting("setting-providers")
+        pressedIn("providers-list", "ranked-apple-music")
+    }
+
+    private fun passesTheChecks(list: String) {
+        rule.enableAccessibilityChecks()
+        rule.onNodeWithTag(list).tryPerformAccessibilityChecks()
+    }
+
+    private fun nothingIsClippedOn(screen: String) {
+        val clipped = clippedTexts()
+        assertTrue("$screen clips text without an ellipsis: $clipped", clipped.isEmpty())
+    }
+
+    @Test
+    fun whoASearchAsksPassesTheAccessibilityChecks() {
+        openSetting("setting-searching")
+        rule.onNodeWithTag("searched-musicbrainz").assertExists()
+        rule.onNodeWithTag("search-no-more-musicbrainz").assertExists()
+        passesTheChecks("searching-list")
+    }
+
+    @Test
+    fun theAppleMusicSignInPassesTheAccessibilityChecks() {
+        openTheAppleMusicSignIn()
+        rule.onNodeWithTag("apple-music-apple-id").assertExists()
+        rule.onNodeWithTag("apple-music-password").assertExists()
+        passesTheChecks("apple-music-list")
+    }
+
+    @Test
+    fun theLargestTextDoesNotClipWhoASearchAsks() {
+        settingTheFontScale(LARGEST_FONT_SCALE)
+        openSetting("setting-searching")
+        nothingIsClippedOn("searching")
+    }
+
+    @Test
+    fun theLargestTextDoesNotClipTheAppleMusicSignIn() {
+        settingTheFontScale(LARGEST_FONT_SCALE)
+        openTheAppleMusicSignIn()
+        nothingIsClippedOn("apple-music")
+    }
+
     @Test
     fun theLargestTextDoesNotClipAnyRootScreen() {
         settingTheFontScale(LARGEST_FONT_SCALE)
         ROOT_TABS.forEach { tab ->
             rule.onNodeWithTag(tab).performClick()
             rule.waitForIdle()
-            val clipped = clippedTexts()
-            assertTrue("$tab clips text without an ellipsis: $clipped", clipped.isEmpty())
+            nothingIsClippedOn(tab)
         }
     }
 

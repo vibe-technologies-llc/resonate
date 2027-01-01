@@ -224,16 +224,18 @@ fun LazyItemScope.reorderable(reorder: Reorder<*>, key: Any): Modifier {
 fun Modifier.reorderActions(
     words: Words,
     title: String,
-    @StringRes removal: Int,
+    @StringRes removal: Int?,
     onRemove: () -> Unit,
     onMoveUp: (() -> Unit)?,
     onMoveDown: (() -> Unit)?,
 ): Modifier = semantics {
     customActions =
         listOfNotNull(
-            CustomAccessibilityAction(words.string(removal, title)) {
-                onRemove()
-                true
+            removal?.let { spoken ->
+                CustomAccessibilityAction(words.string(spoken, title)) {
+                    onRemove()
+                    true
+                }
             },
             onMoveUp?.let { up ->
                 CustomAccessibilityAction(words.string(R.string.reorder_move_up, title)) {

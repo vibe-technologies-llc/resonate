@@ -339,7 +339,7 @@ private fun LazyListScope.answered(
                 Text(stringResource(R.string.search_nothing, answer.query), maxLines = 2)
             }
         }
-        onlineSection(state.online, state.onlineTop, presses)
+        onlineSection(state, presses)
         return
     }
     item(key = "scopes") { ScopeChips(found, scope, presses::chooseScope) }
@@ -406,7 +406,7 @@ private fun LazyListScope.answered(
                     }
                 }
             }
-            onlineSection(state.online, state.onlineTop, presses)
+            onlineSection(state, presses)
         }
         LibraryScope.SONGS -> {
             item(key = "save-search") {
@@ -495,17 +495,13 @@ private fun LazyListScope.answered(
     }
 }
 
-private fun LazyListScope.onlineSection(
-    online: Boolean,
-    onlineFound: OnlineTop?,
-    presses: SearchPresses,
-) {
+private fun LazyListScope.onlineSection(state: SearchState, presses: SearchPresses) {
     when {
-        !online -> {
+        !state.online -> {
             item(key = "online-header") { SectionHeader(stringResource(R.string.search_online)) }
             item(key = "online-off") { OnlineOffCard(presses::turnOnline) }
         }
-        onlineFound != null -> onlineTop(onlineFound, presses::retryOnline, presses::openOnline, presses::actOnline)
+        state.beyond != null -> beyondLibrary(state.beyond, state.services, state.widened, presses)
     }
 }
 

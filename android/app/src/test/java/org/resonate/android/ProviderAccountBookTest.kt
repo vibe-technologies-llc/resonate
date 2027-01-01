@@ -13,6 +13,8 @@ class ProviderAccountBookTest {
     private fun subsonic(server: String, user: String = "me", password: String = "pw") =
         DownloadAccount(MusicProvider.SUBSONIC, server, user, password, "", "", "")
 
+    private val appleMusic = emptyAccount(MusicProvider.APPLE_MUSIC)
+
     private val tidal = DownloadAccount(MusicProvider.TIDAL, "", "", "", "client", "", "token")
 
     @Test
@@ -58,16 +60,43 @@ class ProviderAccountBookTest {
 
     @Test
     fun readinessFollowsWhatEachKindNeeds() {
-        assertEquals(Readiness.READY, emptyAccount(MusicProvider.MONOCHROME).readiness())
-        assertEquals(Readiness.READY, emptyAccount(MusicProvider.HIFI_API).readiness())
-        assertEquals(Readiness.MISSING_SERVER, emptyAccount(MusicProvider.SUBSONIC).readiness())
-        assertEquals(Readiness.MISSING_LOGIN, subsonic("https://a", user = " ").readiness())
-        assertEquals(Readiness.MISSING_CLIENT, emptyAccount(MusicProvider.TIDAL).readiness())
+        assertEquals(Readiness.READY, emptyAccount(MusicProvider.MONOCHROME).readiness(appleMusicSignedIn = false))
+        assertEquals(Readiness.READY, emptyAccount(MusicProvider.HIFI_API).readiness(appleMusicSignedIn = false))
+        assertEquals(Readiness.MISSING_SERVER, emptyAccount(MusicProvider.SUBSONIC).readiness(appleMusicSignedIn = false))
+        assertEquals(Readiness.MISSING_LOGIN, subsonic("https://a", user = " ").readiness(appleMusicSignedIn = false))
+        assertEquals(Readiness.MISSING_CLIENT, emptyAccount(MusicProvider.TIDAL).readiness(appleMusicSignedIn = false))
         assertEquals(
             Readiness.NEEDS_SIGN_IN,
-            emptyAccount(MusicProvider.TIDAL).copy(clientId = "client").readiness(),
+            emptyAccount(MusicProvider.TIDAL).copy(clientId = "client").readiness(appleMusicSignedIn = false),
         )
-        assertEquals(Readiness.READY, tidal.readiness())
+        assertEquals(Readiness.READY, tidal.readiness(appleMusicSignedIn = false))
+    }
+
+    @Test
+    fun anAppleMusicAccountIsReadyOnlyWhileThePlayerHoldsItsSession() {
+        val book = ProviderAccountBook().saved(1, appleMusic).saved(2, subsonic("https://a"))
+        val signedIn = book.copy(appleMusicSignedIn = true)
+
+        assertEquals(Readiness.SIGNED_OUT, book.readiness(book.kept.first()))
+        assertEquals(listOf("https://a"), book.asked.map { it.server })
+
+        assertEquals(Readiness.READY, signedIn.readiness(signedIn.kept.first()))
+        assertEquals(listOf(appleMusic, subsonic("https://a")), signedIn.asked)
+    }
+
+    @Test
+    fun signingInToAppleMusicAddsItOnceAndSigningOutTakesItAway() {
+        val book = ProviderAccountBook().saved(1, subsonic("https://a"))
+
+        val signedIn = book.appleMusicSettled(true)
+        val again = signedIn.turned(2, false).appleMusicSettled(true)
+        val signedOut = again.appleMusicSettled(false)
+
+        assertEquals(listOf(1L, 2L), signedIn.kept.map { it.id })
+        assertEquals(appleMusic, signedIn.account(2)?.account)
+        assertFalse(signedIn.accepts(MusicProvider.APPLE_MUSIC))
+        assertEquals(signedIn.turned(2, false), again)
+        assertEquals(book, signedOut)
     }
 
     @Test

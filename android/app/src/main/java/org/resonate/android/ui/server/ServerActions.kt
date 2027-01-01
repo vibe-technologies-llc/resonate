@@ -1,6 +1,8 @@
 package org.resonate.android.ui.server
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import kotlin.random.Random
@@ -23,6 +25,12 @@ interface ServedPresses {
     fun playFrom(songs: List<ServedSong>, index: Int)
 
     fun favour(uri: String, enabled: Boolean, undo: () -> Unit)
+
+    fun playStation(station: String, songs: List<ServedSong>, index: Int)
+
+    suspend fun startsAStation(uri: String): Boolean
+
+    fun startStation(uri: String)
 }
 
 class ServerActions(private val resonate: Resonate, private val scope: CoroutineScope) :
@@ -60,6 +68,13 @@ class ServerActions(private val resonate: Resonate, private val scope: Coroutine
         }
     }
 
+    override fun playStation(station: String, songs: List<ServedSong>, index: Int) =
+        resonate.playback.playStation(station, songs.map { it.uri }, index)
+
+    override suspend fun startsAStation(uri: String): Boolean = resonate.startsAStation(uri)
+
+    override fun startStation(uri: String) = resonate.startStation(uri, scope)
+
     private fun expanded(uri: String, then: (List<String>) -> Unit) {
         resonate.attempt(scope) { native ->
             resonate.features.served.bind(native)
@@ -67,6 +82,23 @@ class ServerActions(private val resonate: Resonate, private val scope: Coroutine
             if (uris.isNotEmpty()) then(uris)
         }
     }
+}
+
+suspend fun Resonate.startsAStation(uri: String): Boolean =
+    read { native -> withContext(Dispatchers.IO) { native.startsAStation(uri) } }.getOrDefault(false)
+
+fun Resonate.startStation(uri: String, scope: CoroutineScope) {
+    attempt(scope) { native ->
+        features.served.bind(native)
+        withContext(Dispatchers.IO) { native.startStationFrom(uri) }
+        playback.takeOver()
+    }
+}
+
+@Composable
+fun rememberStartsAStation(uri: String, asks: suspend (String) -> Boolean): Boolean {
+    val starts by produceState(false, uri, asks) { value = asks(uri) }
+    return starts
 }
 
 @Composable

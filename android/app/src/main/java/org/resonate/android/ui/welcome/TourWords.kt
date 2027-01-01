@@ -4,6 +4,7 @@ import androidx.annotation.StringRes
 import org.resonate.android.Appearance
 import org.resonate.android.ProviderAccountBook
 import org.resonate.android.R
+import org.resonate.android.RankedServices
 import org.resonate.android.Words
 import org.resonate.android.emptyAccount
 import org.resonate.android.nativecore.SyncedDevice
@@ -13,6 +14,7 @@ enum class WelcomeStep(@StringRes val title: Int) {
     LOOK(R.string.welcome_step_look),
     LIBRARY(R.string.welcome_step_library),
     ACCOUNTS(R.string.welcome_step_accounts),
+    SERVICE(R.string.welcome_step_service),
     GUIDE(R.string.welcome_step_guide),
     DONE(R.string.welcome_step_done),
 }
@@ -80,6 +82,7 @@ object TourFlow {
 
 data class AccountsHeld(
     val services: Int = 0,
+    val appleMusic: Boolean = false,
     val lastfm: Boolean = false,
     val listenbrainz: Boolean = false,
     val spotify: Boolean = false,
@@ -89,7 +92,7 @@ data class AccountsHeld(
         get() = devices > 0
 
     val count: Int
-        get() = services + listOf(lastfm, listenbrainz, spotify, paired).count { it }
+        get() = services + listOf(appleMusic, lastfm, listenbrainz, spotify, paired).count { it }
 
     companion object {
         fun servicesBrought(book: ProviderAccountBook?): Int =
@@ -97,6 +100,28 @@ data class AccountsHeld(
 
         fun otherDevices(devices: List<SyncedDevice>?): Int =
             devices.orEmpty().count { !it.thisDevice }
+    }
+}
+
+data class MainService(
+    val scheme: String,
+    val title: String,
+    val linked: Boolean = false,
+    val leads: Boolean = false,
+) {
+    companion object {
+        private val ASKED = listOf("apple-music", "tidal", "jellyfin", "subsonic")
+
+        fun offered(ranked: RankedServices): List<MainService> {
+            val leading = ranked.searched.firstOrNull { it.rank == 0u }?.source
+            return ASKED.mapNotNull { scheme ->
+                ranked.providers
+                    .firstOrNull { it.scheme == scheme }
+                    ?.let { MainService(scheme, it.title, linked = it.setUp, leads = scheme == leading) }
+            }
+        }
+
+        fun linked(services: List<MainService>): List<String> = services.filter { it.linked }.map { it.scheme }
     }
 }
 
@@ -111,6 +136,20 @@ object TourWords {
     fun services(words: Words, held: AccountsHeld): String =
         if (held.services == 0) words.string(R.string.welcome_accounts_none)
         else words.plural(R.plurals.welcome_accounts_services_kept, held.services, held.services)
+
+    fun appleMusic(words: Words, held: AccountsHeld): String =
+        words.string(
+            if (held.appleMusic) R.string.welcome_accounts_apple_music_signed_in
+            else R.string.welcome_accounts_none
+        )
+
+    fun mainService(words: Words, services: List<MainService>): String {
+        val main = services.firstOrNull { it.leads } ?: return words.string(R.string.welcome_service_none_means)
+        return words.string(
+            if (main.linked) R.string.welcome_service_leads else R.string.welcome_service_waits,
+            main.title,
+        )
+    }
 
     fun scrobbling(words: Words, held: AccountsHeld): String =
         when {

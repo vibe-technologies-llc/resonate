@@ -8,16 +8,19 @@ import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.FlowPreview
-import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -29,6 +32,7 @@ import org.resonate.android.nativecore.SearchAlbum
 import org.resonate.android.nativecore.SearchArtist
 import org.resonate.android.nativecore.SearchRelease
 import org.resonate.android.nativecore.SearchSong
+import org.resonate.android.nativecore.ServedService
 import org.resonate.android.nativecore.Track
 import org.resonate.android.nativecore.foldedText
 import org.resonate.android.nativecore.highlights
@@ -68,20 +72,6 @@ sealed interface OnlineAnswer {
     ) : OnlineAnswer
 }
 
-sealed interface OnlineSection<out T> {
-    data object Loading : OnlineSection<Nothing>
-
-    data class Failed(val reason: String?) : OnlineSection<Nothing>
-
-    data class Ready<T>(val items: List<T>) : OnlineSection<T>
-}
-
-data class OnlineTop(
-    val songs: OnlineSection<SearchSong>,
-    val albums: OnlineSection<SearchAlbum>,
-    val artists: OnlineSection<SearchArtist>,
-)
-
 sealed interface OnlineShown {
     data object Idle : OnlineShown
 
@@ -117,7 +107,8 @@ class SearchViewModel(private val resonate: Resonate) : ViewModel() {
     private val fetched = MutableStateFlow<Map<OnlineRequest, Fetched>>(emptyMap())
     private val mutableMore = MutableStateFlow(false)
     private val mutableMoreSongs = MutableStateFlow(false)
-    private var chain: Job? = null
+    private val beyondSearch = BeyondSearch(viewModelScope, ::walked)
+    private val mutableWidened = MutableStateFlow<Set<OnlineKind>>(emptySet())
 
     val loadingMoreSongs: StateFlow<Boolean> = mutableMoreSongs.asStateFlow()
     val scope: StateFlow<LibraryScope> = mutableScope.asStateFlow()
@@ -143,15 +134,13 @@ class SearchViewModel(private val resonate: Resonate) : ViewModel() {
             }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), LibraryShown.Idle)
 
-    val onlineTop: StateFlow<OnlineTop?> =
-        combine(query, fetched, features.online) { text, answers, enabled ->
-                if (!enabled || text.length < ONLINE_TEXT_AT_LEAST || isLink(text)) null
-                else
-                    OnlineTop(
-                        section(answers[OnlineRequest.Songs(text)]) { (it as? OnlineAnswer.Songs)?.songs },
-                        section(answers[OnlineRequest.Albums(text)]) { (it as? OnlineAnswer.Albums)?.albums },
-                        section(answers[OnlineRequest.Artists(text)]) { (it as? OnlineAnswer.Artists)?.artists },
-                    )
+    val services: StateFlow<List<ServedService>> = features.served.services
+    val widened: StateFlow<Set<OnlineKind>> = mutableWidened.asStateFlow()
+
+    val beyond: StateFlow<Beyond?> =
+        combine(query, beyondSearch.asked, features.online) { text, asked, enabled ->
+                if (!asksBeyond(enabled, text)) null
+                else asked?.takeIf { it.text == text }?.beyond ?: Beyond.Asking(null)
             }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
@@ -185,6 +174,19 @@ class SearchViewModel(private val resonate: Resonate) : ViewModel() {
             features.online.drop(1).collect { enabled -> if (enabled) root(query.value) }
         }
         viewModelScope.launch {
+            features.served.ranked
+                .map { whoAnswers(it.searched) }
+                .distinctUntilChanged()
+                .drop(1)
+                .collect {
+                    beyondSearch.forget()
+                    askTop(query.value, forced = false)
+                }
+        }
+        viewModelScope.launch {
+            beyondSearch.asked.collect { asked -> if (asked?.beyond?.worthKeeping == true) keepRows(asked) }
+        }
+        viewModelScope.launch {
             features.searchAsked.collect { text ->
                 if (text == null) return@collect
                 features.searchAsked.value = null
@@ -201,6 +203,8 @@ class SearchViewModel(private val resonate: Resonate) : ViewModel() {
     private fun typedText(text: String) {
         if (text == query.value) return
         query.value = text
+        mutableWidened.value = emptySet()
+        beyondSearch.leave()
         failure.forget()
         if (text.isEmpty()) {
             answer.value = null
@@ -412,17 +416,30 @@ class SearchViewModel(private val resonate: Resonate) : ViewModel() {
     }
 
     private fun askTop(text: String, forced: Boolean) {
-        chain?.cancel()
-        if (!features.online.value || text.length < ONLINE_TEXT_AT_LEAST || isLink(text)) return
-        chain =
-            viewModelScope.launch {
-                listOf(
-                        OnlineRequest.Songs(text),
-                        OnlineRequest.Albums(text),
-                        OnlineRequest.Artists(text),
-                    )
-                    .forEach { ask(it, forced) }
+        if (asksBeyond(features.online.value, text)) beyondSearch.ask(text, forced) else beyondSearch.leave()
+    }
+
+    private fun walked(text: String): Flow<Beyond> =
+        flow {
+                library.holding { native ->
+                    features.served.bind(native)
+                    emitAll(walkBeyond(text, native))
+                }
             }
+            .catch { failure -> emit(Beyond.Failed((failure as? Exception)?.message)) }
+
+    private fun keepRows(asked: BeyondAsked) {
+        val found = (asked.beyond as Beyond.Found).found
+        if (found.songs.isNotEmpty())
+            settle(OnlineRequest.Songs(asked.text), Fetched.Ready(OnlineAnswer.Songs(found.songs)))
+        if (found.albums.isNotEmpty())
+            settle(OnlineRequest.Albums(asked.text), Fetched.Ready(OnlineAnswer.Albums(found.albums)))
+        if (found.artists.isNotEmpty())
+            settle(OnlineRequest.Artists(asked.text), Fetched.Ready(OnlineAnswer.Artists(found.artists)))
+    }
+
+    fun widen(kind: OnlineKind) {
+        mutableWidened.value += kind
     }
 
     private fun fetch() {
@@ -448,14 +465,6 @@ class SearchViewModel(private val resonate: Resonate) : ViewModel() {
         }
     }
 
-    private fun <T> section(found: Fetched?, items: (OnlineAnswer) -> List<T>?): OnlineSection<T> =
-        when (found) {
-            null,
-            Fetched.Loading -> OnlineSection.Loading
-            is Fetched.Failed -> OnlineSection.Failed(found.reason)
-            is Fetched.Ready -> OnlineSection.Ready(items(found.answer).orEmpty())
-        }
-
     private fun settle(request: OnlineRequest, value: Fetched) {
         val kept = fetched.value - request
         val trimmed =
@@ -470,9 +479,12 @@ class SearchViewModel(private val resonate: Resonate) : ViewModel() {
                 found is Fetched.Ready &&
                     (found.answer is OnlineAnswer.Songs || found.answer is OnlineAnswer.Link)
             }
-        if (stale.isEmpty()) return
-        fetched.value = fetched.value - stale.keys
-        fetch()
+        if (stale.isNotEmpty()) {
+            fetched.value = fetched.value - stale.keys
+            fetch()
+        }
+        if (beyondSearch.asked.value == null) return
+        beyondSearch.forget()
         askTop(query.value, forced = false)
     }
 

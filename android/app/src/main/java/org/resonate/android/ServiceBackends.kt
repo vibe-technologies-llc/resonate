@@ -9,6 +9,19 @@ enum class ServiceRole(val kept: String) {
     DOWNLOAD("download"),
 }
 
+enum class ServiceUse(val streams: Boolean, val downloads: Boolean) {
+    STREAM_AND_DOWNLOAD(true, true),
+    STREAM(true, false),
+    DOWNLOAD(false, true),
+    NOTHING(false, false),
+}
+
+val ServiceBackend.uses: List<ServiceUse>
+    get() = ServiceUse.entries.filter { (offersStream || !it.streams) && (offersDownload || !it.downloads) }
+
+val ServiceBackend.use: ServiceUse
+    get() = ServiceUse.entries.first { it.streams == stream && it.downloads == download }
+
 fun ServiceBackend.offers(role: ServiceRole): Boolean =
     when (role) {
         ServiceRole.STREAM -> offersStream
@@ -31,6 +44,17 @@ fun List<ServiceRoles>.turned(scheme: String, role: ServiceRole, on: Boolean): L
     val others = filterNot { it.scheme == scheme }
     return if (chosen.everythingOn) others else others + chosen
 }
+
+fun List<ServiceRoles>.used(service: ServiceBackend, use: ServiceUse): List<ServiceRoles> =
+    ServiceRole.entries.filter(service::offers).fold(this) { chosen, role ->
+        chosen.turned(service.scheme, role, use.leavesOn(role))
+    }
+
+private fun ServiceUse.leavesOn(role: ServiceRole): Boolean =
+    when (role) {
+        ServiceRole.STREAM -> streams
+        ServiceRole.DOWNLOAD -> downloads
+    }
 
 private val ServiceRoles.everythingOn: Boolean
     get() = stream && download

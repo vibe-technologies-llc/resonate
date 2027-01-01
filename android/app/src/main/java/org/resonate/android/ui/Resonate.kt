@@ -96,6 +96,20 @@ class Playback(
         remote.play()
     }
 
+    fun playStation(station: String, uris: List<String>, index: Int = 0) {
+        val remote = remote() ?: return
+        val start = index.coerceAtLeast(0).toUInt()
+        library.request { it.playStation(station, uris, start) }
+        remote.prepare()
+        remote.play()
+    }
+
+    fun takeOver() {
+        val remote = remote() ?: return
+        remote.prepare()
+        remote.play()
+    }
+
     fun playMixed(songs: List<QueueSong>, tracksById: Map<ULong, Track>, index: Int = 0) {
         val remote = remote() ?: return
         if (songs.isEmpty()) return

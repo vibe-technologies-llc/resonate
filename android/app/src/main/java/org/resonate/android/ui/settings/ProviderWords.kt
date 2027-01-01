@@ -1,11 +1,14 @@
 package org.resonate.android.ui.settings
 
+import org.resonate.android.ProviderAccountBook
 import org.resonate.android.R
 import org.resonate.android.Readiness
+import org.resonate.android.ServiceUse
 import org.resonate.android.Words
 import org.resonate.android.nativecore.DownloadAccount
 import org.resonate.android.nativecore.MusicProvider
-import org.resonate.android.readiness
+import org.resonate.android.nativecore.ServiceBackend
+import org.resonate.android.use
 
 enum class ProviderField {
     SERVER,
@@ -23,6 +26,7 @@ val providersShown =
         MusicProvider.SUBSONIC,
         MusicProvider.JELLYFIN,
         MusicProvider.TIDAL,
+        MusicProvider.APPLE_MUSIC,
     )
 
 fun providerName(provider: MusicProvider): String =
@@ -32,6 +36,7 @@ fun providerName(provider: MusicProvider): String =
         MusicProvider.SUBSONIC -> "Subsonic"
         MusicProvider.JELLYFIN -> "Jellyfin"
         MusicProvider.TIDAL -> "TIDAL"
+        MusicProvider.APPLE_MUSIC -> "Apple Music"
     }
 
 fun providerDetail(words: Words, provider: MusicProvider): String =
@@ -42,6 +47,7 @@ fun providerDetail(words: Words, provider: MusicProvider): String =
             MusicProvider.SUBSONIC -> R.string.provider_detail_subsonic
             MusicProvider.JELLYFIN -> R.string.provider_detail_jellyfin
             MusicProvider.TIDAL -> R.string.provider_detail_tidal
+            MusicProvider.APPLE_MUSIC -> R.string.provider_detail_apple_music
         }
     )
 
@@ -54,6 +60,7 @@ fun providerFields(provider: MusicProvider): List<ProviderField> =
             listOf(ProviderField.SERVER, ProviderField.USER, ProviderField.PASSWORD)
         MusicProvider.TIDAL ->
             listOf(ProviderField.CLIENT_ID, ProviderField.CLIENT_SECRET, ProviderField.REFRESH_TOKEN)
+        MusicProvider.APPLE_MUSIC -> emptyList()
     }
 
 fun accountIdentity(account: DownloadAccount): String =
@@ -90,6 +97,7 @@ fun readinessWords(words: Words, readiness: Readiness): String =
             Readiness.MISSING_LOGIN -> R.string.provider_missing_login
             Readiness.MISSING_CLIENT -> R.string.provider_missing_client
             Readiness.NEEDS_SIGN_IN -> R.string.provider_needs_sign_in
+            Readiness.SIGNED_OUT -> R.string.provider_signed_out
         }
     )
 
@@ -97,7 +105,7 @@ fun accountLocation(words: Words, account: DownloadAccount): String {
     val server = account.server.trim().substringAfter("://").trimEnd('/')
     return when {
         server.isNotEmpty() -> server
-        account.provider == MusicProvider.TIDAL ->
+        account.provider == MusicProvider.TIDAL || account.provider == MusicProvider.APPLE_MUSIC ->
             words.string(R.string.provider_location_subscription)
         account.provider == MusicProvider.HIFI_API && account.password.isNotBlank() ->
             words.string(R.string.provider_location_own_server)
@@ -108,10 +116,40 @@ fun accountLocation(words: Words, account: DownloadAccount): String {
     }
 }
 
-fun accountSummary(words: Words, account: DownloadAccount, on: Boolean): String {
-    val status =
-        if (on) readinessWords(words, account.readiness()) else words.string(R.string.provider_off)
+fun accountSummary(words: Words, account: DownloadAccount, on: Boolean, readiness: Readiness): String {
+    val status = if (on) readinessWords(words, readiness) else words.string(R.string.provider_off)
     return "${accountLocation(words, account)} · $status"
+}
+
+fun useLabel(words: Words, use: ServiceUse): String =
+    words.string(
+        when (use) {
+            ServiceUse.STREAM_AND_DOWNLOAD -> R.string.service_use_both
+            ServiceUse.STREAM -> R.string.service_use_stream
+            ServiceUse.DOWNLOAD -> R.string.service_use_download
+            ServiceUse.NOTHING -> R.string.service_use_nothing
+        }
+    )
+
+fun useDetail(words: Words, use: ServiceUse): String =
+    words.string(
+        when (use) {
+            ServiceUse.STREAM_AND_DOWNLOAD -> R.string.service_use_both_detail
+            ServiceUse.STREAM -> R.string.service_use_stream_detail
+            ServiceUse.DOWNLOAD -> R.string.service_use_download_detail
+            ServiceUse.NOTHING -> R.string.service_use_nothing_detail
+        }
+    )
+
+fun serviceStanding(words: Words, service: ServiceBackend, book: ProviderAccountBook): String {
+    if (service.setUp) return useLabel(words, service.use)
+    val provider = providerOf(service.scheme) ?: return words.string(R.string.service_hosted_off)
+    val kept = book.kept.firstOrNull { it.account.provider == provider }
+    return when {
+        kept == null -> words.string(R.string.service_not_set_up)
+        !kept.on -> words.string(R.string.service_account_off)
+        else -> readinessWords(words, book.readiness(kept))
+    }
 }
 
 fun accountsLead(words: Words, count: Int): String =

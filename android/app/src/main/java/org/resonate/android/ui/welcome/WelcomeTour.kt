@@ -61,9 +61,12 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -71,8 +74,10 @@ import org.resonate.android.Accent
 import org.resonate.android.Appearance
 import org.resonate.android.MusicFolder
 import org.resonate.android.MusicDocuments
+import org.resonate.android.ProviderAccountBook
 import org.resonate.android.R
 import org.resonate.android.ThemeMode
+import org.resonate.android.nativecore.MusicProvider
 import org.resonate.android.ui.Resonate
 import org.resonate.android.ui.components.Calm
 import org.resonate.android.ui.components.LocalPageBottomPadding
@@ -81,6 +86,7 @@ import org.resonate.android.ui.navigation.LocalNavigator
 import org.resonate.android.ui.navigation.Navigator
 import org.resonate.android.ui.navigation.Screen
 import org.resonate.android.ui.resonateViewModel
+import org.resonate.android.ui.settings.signInOf
 
 class WelcomeViewModel(private val resonate: Resonate) : ViewModel() {
     private val features = resonate.features
@@ -110,6 +116,7 @@ class WelcomeViewModel(private val resonate: Resonate) : ViewModel() {
             ) { book, scrobbling, spotify, sync, status ->
                 AccountsHeld(
                     services = AccountsHeld.servicesBrought(book),
+                    appleMusic = book?.appleMusicSignedIn == true,
                     lastfm = scrobbling?.lastfmSession?.isNotEmpty() == true,
                     listenbrainz = scrobbling?.listenbrainzToken?.isNotEmpty() == true,
                     spotify = spotify?.signedIn == true,
@@ -119,8 +126,27 @@ class WelcomeViewModel(private val resonate: Resonate) : ViewModel() {
                 )
             }
             .stateIn(viewModelScope, SharingStarted.Eagerly, AccountsHeld())
+    val mains: StateFlow<List<MainService>> =
+        features.served.ranked
+            .map(MainService::offered)
+            .distinctUntilChanged()
+            .stateIn(viewModelScope, SharingStarted.Eagerly, MainService.offered(features.served.ranked.value))
+    private val led = MutableStateFlow<String?>(null)
     val returning: Boolean
         get() = resonate.welcoming.returning
+
+    init {
+        viewModelScope.launch {
+            mains.map(MainService::linked).distinctUntilChanged().drop(1).collect { linked ->
+                led.value?.let { features.leadSearchWith(it, linked) }
+            }
+        }
+    }
+
+    fun leadSearchWith(scheme: String?) {
+        led.value = scheme
+        features.leadSearchWith(scheme, MainService.linked(mains.value))
+    }
 
     fun chooseMode(mode: ThemeMode) = store.chooseMode(mode)
 
@@ -138,6 +164,8 @@ class WelcomeViewModel(private val resonate: Resonate) : ViewModel() {
 
     fun setOnline(enabled: Boolean) = features.setOnline(enabled)
 
+    fun signInOf(scheme: String): Screen? = features.providerAccounts.value.signInOf(scheme)
+
     fun finish() = resonate.welcoming.welcomed()
 }
 
@@ -152,6 +180,7 @@ data class WelcomeState(
     val online: Boolean,
     val returning: Boolean,
     val firstStep: WelcomeStep = WelcomeStep.HELLO,
+    val mains: List<MainService> = emptyList(),
 )
 
 interface WelcomePresses {
@@ -165,6 +194,8 @@ interface WelcomePresses {
     fun canReadWelcomeAudio(): Boolean
     fun setWelcomeOnline(enabled: Boolean)
     fun openWelcomeAccount(page: AccountPage)
+    fun leadWelcomeSearchWith(scheme: String?)
+    fun openWelcomeService(scheme: String)
     fun finishWelcome()
 }
 
@@ -193,6 +224,12 @@ private class ModelWelcomePresses(
 
     override fun openWelcomeAccount(page: AccountPage) = navigator.open(page.screen)
 
+    override fun leadWelcomeSearchWith(scheme: String?) = model.leadSearchWith(scheme)
+
+    override fun openWelcomeService(scheme: String) {
+        model.signInOf(scheme)?.let(navigator::open)
+    }
+
     override fun finishWelcome() = model.finish()
 }
 
@@ -207,10 +244,22 @@ fun WelcomeTour() {
     val downloads by model.downloads.collectAsStateWithLifecycle()
     val accounts by model.accounts.collectAsStateWithLifecycle()
     val online by model.online.collectAsStateWithLifecycle()
+    val mains by model.mains.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val navigator = LocalNavigator.current
     WelcomePage(
-        WelcomeState(appearance, folders, scanning, read, songs, downloads, accounts, online, model.returning),
+        WelcomeState(
+            appearance,
+            folders,
+            scanning,
+            read,
+            songs,
+            downloads,
+            accounts,
+            online,
+            model.returning,
+            mains = mains,
+        ),
         ModelWelcomePresses(model, navigator) { audioAllowed(context) },
         rememberCalm(),
     )
@@ -260,6 +309,7 @@ fun WelcomePage(state: WelcomeState, presses: WelcomePresses, calm: Calm) {
                         WelcomeStep.LIBRARY -> LibraryStep(state, presses, active, calm)
                         WelcomeStep.ACCOUNTS ->
                             AccountsStep(state, presses, active, calm)
+                        WelcomeStep.SERVICE -> ServiceStep(state, presses, active, calm)
                         WelcomeStep.GUIDE -> GuideStep(guide, active, calm)
                         WelcomeStep.DONE -> DoneStep(state, active, calm)
                     }
@@ -273,6 +323,8 @@ fun WelcomePage(state: WelcomeState, presses: WelcomePresses, calm: Calm) {
 val AccountPage.screen: Screen
     get() =
         when (this) {
+            AccountPage.APPLE_MUSIC ->
+                Screen.ProviderAccount(ProviderAccountBook.UNSAVED, MusicProvider.APPLE_MUSIC.name)
             AccountPage.SERVICES -> Screen.Providers
             AccountPage.SCROBBLING -> Screen.Scrobbling
             AccountPage.SPOTIFY -> Screen.Spotify

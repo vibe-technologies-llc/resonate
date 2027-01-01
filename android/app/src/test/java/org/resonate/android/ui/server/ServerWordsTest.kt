@@ -16,7 +16,8 @@ class ServerWordsTest {
         album: String? = "Salt Meadow",
         track: UInt? = null,
         milliseconds: ULong? = 215_000uL,
-    ) = ServedSong("subsonic:track/1", title, artist, album, track, milliseconds, null, null, null)
+        live: Boolean = false,
+    ) = ServedSong("subsonic:track/1", title, artist, album, track, milliseconds, null, null, null, false, live, true)
 
     @Test
     fun anArtistCountsItsAlbumsWhenTheServerSaysHowMany() {
@@ -46,9 +47,14 @@ class ServerWordsTest {
 
     @Test
     fun aSongInAnAlbumDropsTheAlbumAndOneFoundElsewhereKeepsIt() {
-        assertEquals("Kestrel · 3:35", songLine(song(), withAlbum = false))
-        assertEquals("Kestrel · Salt Meadow · 3:35", songLine(song(), withAlbum = true))
-        assertEquals("", songLine(song(artist = null, album = null, milliseconds = null), withAlbum = true))
+        assertEquals("Kestrel · 3:35", songLine(English, song(), withAlbum = false))
+        assertEquals("Kestrel · Salt Meadow · 3:35", songLine(English, song(), withAlbum = true))
+        assertEquals("", songLine(English, song(artist = null, album = null, milliseconds = null), withAlbum = true))
+    }
+
+    @Test
+    fun aLiveStationSaysSoInPlaceOfALength() {
+        assertEquals("Kestrel · Live", songLine(English, song(live = true), withAlbum = false))
     }
 
     @Test

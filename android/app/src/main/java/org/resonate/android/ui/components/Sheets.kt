@@ -27,6 +27,7 @@ import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Layers
 import androidx.compose.material.icons.rounded.QueryStats
+import androidx.compose.material.icons.rounded.Radio
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Lyrics
 import androidx.compose.material.icons.rounded.Person
@@ -95,6 +96,9 @@ import org.resonate.android.ui.library.SearchEditing
 import org.resonate.android.ui.navigation.LocalNavigator
 import org.resonate.android.ui.navigation.Navigator
 import org.resonate.android.ui.navigation.Screen
+import org.resonate.android.ui.server.rememberStartsAStation
+import org.resonate.android.ui.server.startStation
+import org.resonate.android.ui.server.startsAStation
 import org.resonate.android.ui.shownArtist
 import org.resonate.android.ui.shownTitle
 import org.resonate.android.ui.theme.ArtworkTheme
@@ -209,8 +213,9 @@ fun Resonate.shareLink(track: Track, scope: CoroutineScope) {
 @Composable
 fun SheetHost() {
     val sheets = LocalSheets.current
+    val scope = rememberCoroutineScope()
     ArtworkTheme(sheets.worn ?: MaterialTheme.colorScheme) {
-        sheets.song?.let { request -> SongSheet(request) { sheets.song = null } }
+        sheets.song?.let { request -> SongSheet(request, scope) { sheets.song = null } }
         sheets.picker?.let { tracks -> PlaylistPicker(tracks) { sheets.picker = null } }
         sheets.naming?.let { request -> NamePlaylistDialog(request) { sheets.naming = null } }
         sheets.searching?.let { request -> SavedSearchDialog(request) { sheets.searching = null } }
@@ -269,11 +274,10 @@ private fun DeleteSongsDialog(tracks: List<Track>, everywhere: Boolean, dismiss:
 }
 
 @Composable
-private fun SongSheet(request: SongSheetRequest, dismiss: () -> Unit) {
+private fun SongSheet(request: SongSheetRequest, scope: CoroutineScope, dismiss: () -> Unit) {
     val resonate = LocalResonate.current
     val navigator = LocalNavigator.current
     val sheets = LocalSheets.current
-    val scope = rememberCoroutineScope()
     val words = words()
     val catalog by resonate.library.allTracks.collectAsStateWithLifecycle()
     val online by resonate.features.online.collectAsStateWithLifecycle()
@@ -291,6 +295,15 @@ private fun SongSheet(request: SongSheetRequest, dismiss: () -> Unit) {
                         .read { native -> withContext(Dispatchers.IO) { native.variantsOf(track.id) } }
                         .getOrDefault(emptyList())
         }
+    val startsAStation = track.served && rememberStartsAStation(track.uri, resonate::startsAStation)
+    val stations =
+        if (!startsAStation) emptyList()
+        else
+            listOf(
+                SheetAction(Icons.Rounded.Radio, words.string(R.string.radio_start_a_station)) {
+                    resonate.startStation(track.uri, scope)
+                }
+            )
     val queueing =
         if (track.served) emptyList()
         else
@@ -369,16 +382,18 @@ private fun SongSheet(request: SongSheetRequest, dismiss: () -> Unit) {
     val listening =
         if (!request.inPlayer) emptyList()
         else
-            listOf(
+            listOfNotNull(
                 SheetAction(Icons.Rounded.Bedtime, words.string(R.string.player_sleep_timer)) {
                     sheets.sleeping = true
                 },
                 SheetAction(Icons.Rounded.Speed, words.string(R.string.speed_title)) {
                     sheets.pacing = true
-                },
+                }
+                    .takeUnless { track.live },
                 SheetAction(Icons.Rounded.Bookmarks, words.string(R.string.bookmarks_title)) {
                     sheets.marking = true
-                },
+                }
+                    .takeUnless { track.live },
             )
     val sound =
         if (!request.inPlayer) emptyList()
@@ -420,7 +435,7 @@ private fun SongSheet(request: SongSheetRequest, dismiss: () -> Unit) {
         }
     }
     val groups =
-        listOf(queueing, keeping, places, about, versions, listening, sound, removal).filter { it.isNotEmpty() }
+        listOf(stations, queueing, keeping, places, about, versions, listening, sound, removal).filter { it.isNotEmpty() }
     ModalBottomSheet(onDismissRequest = dismiss) {
         Column(
             Modifier.verticalScroll(rememberScrollState()).navigationBarsPadding().semantics {

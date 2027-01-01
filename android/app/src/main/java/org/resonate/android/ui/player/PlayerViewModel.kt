@@ -44,7 +44,12 @@ data class Playing(
     val pace: Pace = Pace.NORMAL,
     val looped: LoopedPassage? = null,
     val signalPath: SignalPath? = null,
+    val live: Boolean = false,
+    val seekable: Boolean = true,
 ) {
+    val seekableMs: Long
+        get() = if (seekable && !live) durationMs else 0L
+
     val active: Boolean
         get() = transport == Transport.PLAYING || transport == Transport.LOADING
 }
@@ -88,6 +93,8 @@ private fun Snapshot.playing() =
         pace = Pacing.of(this),
         looped = looped,
         signalPath = signalPath,
+        live = live,
+        seekable = seekable,
     )
 
 @OptIn(ExperimentalCoroutinesApi::class)

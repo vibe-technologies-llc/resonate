@@ -64,6 +64,8 @@ import org.resonate.android.nativecore.AlbumHit
 import org.resonate.android.nativecore.ArtistHit
 import org.resonate.android.nativecore.SavedSearch
 import org.resonate.android.nativecore.SearchSong
+import org.resonate.android.nativecore.ServedService
+import org.resonate.android.nativecore.ServedSong
 import org.resonate.android.nativecore.Track
 import org.resonate.android.ui.components.LocalPageBottomPadding
 import org.resonate.android.ui.components.LocalSheets
@@ -77,6 +79,8 @@ import org.resonate.android.ui.navigation.LocalNavigator
 import org.resonate.android.ui.navigation.Navigator
 import org.resonate.android.ui.navigation.Screen
 import org.resonate.android.ui.resonateViewModel
+import org.resonate.android.ui.server.ServedPresses
+import org.resonate.android.ui.server.rememberServerActions
 
 val ContentWidth = 840.dp
 
@@ -87,12 +91,14 @@ data class SearchState(
     val playing: ULong?,
     val recent: List<String>,
     val online: Boolean,
-    val onlineTop: OnlineTop? = null,
+    val beyond: Beyond? = null,
+    val services: List<ServedService> = emptyList(),
+    val widened: Set<OnlineKind> = emptySet(),
     val loadingMoreSongs: Boolean = false,
     val onlinePage: Boolean = false,
 )
 
-interface SearchPresses {
+interface SearchPresses : ServedPresses {
     fun clearSearch()
 
     fun submitSearch()
@@ -132,14 +138,24 @@ interface SearchPresses {
     fun openOnline(view: OnlineView)
 
     fun actOnline(song: SearchSong)
+
+    fun playOffered(song: ServedSong)
+
+    fun openOffered(screen: Screen)
+
+    fun downloadOffered(song: SearchSong)
+
+    fun widenOffered(kind: OnlineKind)
 }
 
 private class ModelSearchPresses(
     private val model: SearchViewModel,
     private val navigator: Navigator,
     private val sheets: Sheets,
+    private val actions: ServedPresses,
     private val act: (SearchSong) -> Unit,
-) : SearchPresses {
+    private val choose: (List<SearchSong>) -> Unit,
+) : SearchPresses, ServedPresses by actions {
     override fun clearSearch() = model.clear()
 
     override fun submitSearch() = model.submit()
@@ -185,6 +201,23 @@ private class ModelSearchPresses(
     override fun openOnline(view: OnlineView) = model.open(view)
 
     override fun actOnline(song: SearchSong) = act(song)
+
+    override fun playOffered(song: ServedSong) {
+        model.keep()
+        actions.playFrom(listOf(song), 0)
+    }
+
+    override fun openOffered(screen: Screen) {
+        model.keep()
+        navigator.open(screen)
+    }
+
+    override fun downloadOffered(song: SearchSong) {
+        val songs = listOf(song)
+        model.downloads.request(songs) { choose(songs) }
+    }
+
+    override fun widenOffered(kind: OnlineKind) = model.widen(kind)
 }
 
 @Composable
@@ -215,16 +248,26 @@ fun SearchScreen() {
     val playing by model.playing.collectAsStateWithLifecycle()
     val recent by model.recent.collectAsStateWithLifecycle()
     val online by model.online.collectAsStateWithLifecycle()
-    val onlineFound by model.onlineTop.collectAsStateWithLifecycle()
+    val beyond by model.beyond.collectAsStateWithLifecycle()
+    val services by model.services.collectAsStateWithLifecycle()
+    val widened by model.widened.collectAsStateWithLifecycle()
     val loadingMoreSongs by model.loadingMoreSongs.collectAsStateWithLifecycle()
     val songs = (library as? LibraryShown.Answered)?.let { shownSongs(chosen, it.answer.found) }.orEmpty()
     val selection = rememberSelection<ULong>()
     LaunchedEffect(songs) { selection.retain(songs) { it.id } }
     LaunchedEffect(onlinePage) { if (onlinePage) selection.clear() }
     BackHandler(enabled = trail.nested) { model.back() }
+    val actions = rememberServerActions()
     val presses =
-        remember(model, navigator, sheets) {
-            ModelSearchPresses(model, navigator, sheets, act = { acting = it })
+        remember(model, navigator, sheets, actions) {
+            ModelSearchPresses(
+                model,
+                navigator,
+                sheets,
+                actions,
+                act = { acting = it },
+                choose = { choosing = it },
+            )
         }
 
     SearchPage(
@@ -235,7 +278,9 @@ fun SearchScreen() {
             playing = playing,
             recent = recent,
             online = online,
-            onlineTop = onlineFound,
+            beyond = beyond,
+            services = services,
+            widened = widened,
             loadingMoreSongs = loadingMoreSongs,
             onlinePage = onlinePage,
         ),

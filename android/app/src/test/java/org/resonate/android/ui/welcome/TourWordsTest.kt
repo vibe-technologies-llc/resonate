@@ -9,11 +9,16 @@ import org.resonate.android.Appearance
 import org.resonate.android.English
 import org.resonate.android.KeptAccount
 import org.resonate.android.ProviderAccountBook
+import org.resonate.android.R
+import org.resonate.android.RankedServices
 import org.resonate.android.ThemeMode
 import org.resonate.android.emptyAccount
 import org.resonate.android.nativecore.DevicePlatform
 import org.resonate.android.nativecore.DownloadAccount
 import org.resonate.android.nativecore.MusicProvider
+import org.resonate.android.nativecore.SearchAnswers
+import org.resonate.android.nativecore.SearchPlace
+import org.resonate.android.nativecore.ServiceBackend
 import org.resonate.android.nativecore.SyncedDevice
 
 class TourWordsTest {
@@ -32,8 +37,12 @@ class TourWordsTest {
     fun backwardReturnsACardThenAStepAndLeavesOnlyAReturnVisitFromTheFirst() {
         assertEquals(TourMove.ToCard(2), TourFlow.backward(WelcomeStep.GUIDE, 3, returning = false))
         assertEquals(
-            TourMove.ToStep(WelcomeStep.ACCOUNTS),
+            TourMove.ToStep(WelcomeStep.SERVICE),
             TourFlow.backward(WelcomeStep.GUIDE, 0, returning = false),
+        )
+        assertEquals(
+            TourMove.ToStep(WelcomeStep.ACCOUNTS),
+            TourFlow.backward(WelcomeStep.SERVICE, 0, returning = false),
         )
         assertEquals(TourMove.Stay, TourFlow.backward(WelcomeStep.HELLO, 0, returning = false))
         assertEquals(TourMove.Finish, TourFlow.backward(WelcomeStep.HELLO, 0, returning = true))
@@ -53,6 +62,7 @@ class TourWordsTest {
         val some =
             AccountsHeld(
                 services = 2,
+                appleMusic = true,
                 lastfm = true,
                 listenbrainz = true,
                 spotify = true,
@@ -61,6 +71,8 @@ class TourWordsTest {
 
         assertEquals("Not set up", TourWords.services(English, none))
         assertEquals("2 services set up", TourWords.services(English, some))
+        assertEquals("Not set up", TourWords.appleMusic(English, none))
+        assertEquals("Signed in", TourWords.appleMusic(English, some))
         assertEquals("Last.fm signed in", TourWords.scrobbling(English, none.copy(lastfm = true)))
         assertEquals(
             "ListenBrainz connected",
@@ -69,8 +81,8 @@ class TourWordsTest {
         assertEquals("Last.fm and ListenBrainz connected", TourWords.scrobbling(English, some))
         assertEquals("Signed in", TourWords.spotify(English, some))
         assertEquals("Paired with 1 device", TourWords.devices(English, some))
-        assertEquals(6, some.count)
-        assertEquals("6 set up", TourWords.accounts(English, some))
+        assertEquals(7, some.count)
+        assertEquals("7 set up", TourWords.accounts(English, some))
         assertEquals("Not set up", TourWords.accounts(English, none))
     }
 
@@ -122,6 +134,60 @@ class TourWordsTest {
         assertEquals(
             "26 songs in your library",
             TourWords.library(English, LibraryHeld(1, false, 26, 26)),
+        )
+    }
+
+    private fun service(scheme: String, title: String, setUp: Boolean) =
+        ServiceBackend(
+            scheme,
+            title,
+            offersStream = true,
+            offersDownload = true,
+            stream = true,
+            download = true,
+            setUp = setUp,
+        )
+
+    private val ranked =
+        RankedServices(
+            providers =
+                listOf(
+                    service("monochrome", "Monochrome", setUp = true),
+                    service("subsonic", "Subsonic", setUp = true),
+                    service("apple-music", "Apple Music", setUp = false),
+                ),
+            searched =
+                listOf(
+                    SearchPlace("musicbrainz", "MusicBrainz", 1u, SearchAnswers.READY),
+                    SearchPlace("subsonic", "Subsonic", 0u, SearchAnswers.READY),
+                ),
+        )
+
+    @Test
+    fun theMainServicesAreTheSubscriptionsAndServersTheBoundaryNamesInOneOrder() {
+        val offered = MainService.offered(ranked)
+
+        assertEquals(listOf("apple-music", "subsonic"), offered.map { it.scheme })
+        assertEquals(listOf("subsonic"), MainService.linked(offered))
+        assertEquals(listOf("subsonic"), offered.filter { it.leads }.map { it.scheme })
+    }
+
+    @Test
+    fun theMainServiceSaysItLeadsOrWaitsForItsSignIn() {
+        val offered = MainService.offered(ranked)
+        val waiting = offered.map { it.copy(leads = it.scheme == "apple-music") }
+
+        assertEquals(
+            English.string(R.string.welcome_service_leads, "Subsonic"),
+            TourWords.mainService(English, offered),
+        )
+        assertEquals(
+            English.string(R.string.welcome_service_waits, "Apple Music"),
+            TourWords.mainService(English, waiting),
+        )
+        assertEquals(
+            English.string(R.string.welcome_service_none_means),
+            TourWords.mainService(English, offered.map { it.copy(leads = false) }),
         )
     }
 }

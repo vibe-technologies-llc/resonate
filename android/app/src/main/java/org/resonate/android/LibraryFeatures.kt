@@ -78,6 +78,13 @@ import org.resonate.android.nativecore.ScrobbleAccount
 import org.resonate.android.nativecore.ScrobbleService
 import org.resonate.android.nativecore.SearchAlbum
 import org.resonate.android.nativecore.SearchArtist
+import org.resonate.android.nativecore.ServiceBackend
+import org.resonate.android.nativecore.defaultSearchOrder
+import org.resonate.android.nativecore.providerOrderMoved
+import org.resonate.android.nativecore.searchOrderLedBy
+import org.resonate.android.nativecore.searchOrderMoved
+import org.resonate.android.nativecore.searchOrderWith
+import org.resonate.android.nativecore.searchOrderWithout
 import org.resonate.android.nativecore.SearchRelease
 import org.resonate.android.nativecore.SearchSong
 import org.resonate.android.nativecore.OutputStream
@@ -260,6 +267,8 @@ class LibraryFeatures(private val context: Context, private val library: Library
     val hostedServices = MutableStateFlow(settings.getBoolean("hosted-services", true))
     val suggestedBy = MutableStateFlow(StoredChoices.suggestedBy(settings::storedText))
     private val serviceRoles = MutableStateFlow(KeptServiceRoles.read(settings.storedText(KeptServiceRoles.KEY)))
+    private val providerOrder = MutableStateFlow(KeptOrders.providers(settings.storedText(KeptOrders.PROVIDERS)))
+    private val searchOrder = MutableStateFlow(KeptOrders.search(settings.storedText(KeptOrders.SEARCH)))
     val enrichOnMetered = MutableStateFlow(settings.getBoolean("enrich-on-metered", false))
     val downloadOnMetered = MutableStateFlow(StoredChoices.downloadOnMetered(settings::storedFlag))
     val downloadsWaitOnTheMeter = MutableStateFlow(false)
@@ -269,9 +278,16 @@ class LibraryFeatures(private val context: Context, private val library: Library
             downloads.wantsChanged()
         }
     val served =
-        Served(library, scope, online, providerAccounts, hostedServices, serviceRoles) { minted ->
+        Served(library, scope, online, providerAccounts, hostedServices, serviceRoles, providerOrder) { minted ->
             changeAccounts { it.deviceMinted(minted) }
         }
+    val appleMusic =
+        AppleMusicAccount(
+            scope,
+            asking = { action -> library.holding { action(it) } },
+            settled = ::appleMusicSettled,
+            failed = { failure -> if (failure is Exception) library.report(failure) },
+        )
     val folders = MutableStateFlow<List<MusicFolder>>(emptyList())
     val organising =
         FolderOrganising(
@@ -451,9 +467,10 @@ class LibraryFeatures(private val context: Context, private val library: Library
         catalogOffering.begin(native)
         routes.start()
         tags.initialize(native)
+        val signedInToAppleMusic = appleMusic.read(native)
         providerAccounts.value =
             try {
-                accounts.readAccounts()
+                accounts.readAccounts().copy(appleMusicSignedIn = signedInToAppleMusic)
             } catch (failure: Exception) {
                 library.report(failure)
                 ProviderAccountBook()
@@ -551,6 +568,7 @@ class LibraryFeatures(private val context: Context, private val library: Library
         native.configureHostedServices(hostedServices.value)
         native.configureSuggestionAlgorithm(suggestedBy.value)
         native.configureServiceRoles(serviceRoles.value)
+        giveOrders(native, providerOrder.value, searchOrder.value)
         native.configureEnrichOnMetered(enrichOnMetered.value)
         native.configureDownloadOnMetered(downloadOnMetered.value)
         val kept = historyKept.value
@@ -807,12 +825,43 @@ class LibraryFeatures(private val context: Context, private val library: Library
         }
     }
 
-    fun turnService(scheme: String, role: ServiceRole, on: Boolean) {
-        val chosen = serviceRoles.updateAndGet { it.turned(scheme, role, on) }
+    fun useService(service: ServiceBackend, use: ServiceUse) {
+        val chosen = serviceRoles.updateAndGet { it.used(service, use) }
         settings.edit().putString(KeptServiceRoles.KEY, KeptServiceRoles.written(chosen)).apply()
         work { native ->
             served.serve(native)
             downloads.wantsChanged()
+        }
+    }
+
+    fun moveProvider(scheme: String, onto: Int) {
+        val order = providerOrder.updateAndGet { providerOrderMoved(it, scheme, onto.toUInt()) }
+        settings.edit().putString(KeptOrders.PROVIDERS, KeptOrders.written(order)).apply()
+        work { native ->
+            served.serve(native)
+            downloads.wantsChanged()
+        }
+    }
+
+    fun moveSearched(source: String, onto: Int) =
+        orderSearch { searchOrderMoved(it, source, onto.toUInt()) }
+
+    fun searchAlso(source: String) = orderSearch { searchOrderWith(it, source) }
+
+    fun searchNoMore(source: String) = orderSearch { searchOrderWithout(it, source) }
+
+    fun searchAsBuilt() = orderSearch { defaultSearchOrder() }
+
+    fun leadSearchWith(scheme: String?, linked: List<String>) =
+        orderSearch { if (scheme == null) defaultSearchOrder() else searchOrderLedBy(scheme, linked) }
+
+    private fun orderSearch(edit: (List<String>) -> List<String>) {
+        val order = edit(searchOrder.value ?: defaultSearchOrder())
+        searchOrder.value = order
+        settings.edit().putString(KeptOrders.SEARCH, KeptOrders.written(order)).apply()
+        work { native ->
+            native.configureSearchOrder(order)
+            served.rank(native)
         }
     }
 
@@ -2593,7 +2642,18 @@ class LibraryFeatures(private val context: Context, private val library: Library
     }
 
     private fun changeAccounts(edit: (ProviderAccountBook) -> ProviderAccountBook) {
-        synchronized(accounts) { providerAccounts.value = accounts.change(edit) }
+        synchronized(accounts) {
+            val changed = accounts.change(edit)
+            providerAccounts.value = changed.copy(appleMusicSignedIn = appleMusic.signing.value.signedIn)
+        }
+    }
+
+    private fun appleMusicSettled(signedIn: Boolean) {
+        changeAccounts { it.appleMusicSettled(signedIn) }
+        downloads.wantsChanged()
+        library.notice(
+            if (signedIn) R.string.apple_music_signed_in else R.string.apple_music_signed_out
+        )
     }
 
     fun keepProviderAccount(id: Long, account: DownloadAccount): Long {

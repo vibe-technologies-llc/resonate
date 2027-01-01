@@ -226,7 +226,7 @@ import org.resonate.android.ui.player.ZonesState
 import org.resonate.android.ui.search.LibraryScope
 import org.resonate.android.ui.search.LibraryShown
 import org.resonate.android.ui.search.OnlineResultsPresses
-import org.resonate.android.ui.search.OnlineTop
+import org.resonate.android.ui.search.Beyond
 import org.resonate.android.ui.search.OnlineView
 import org.resonate.android.ui.search.SearchPage
 import org.resonate.android.ui.search.SearchPresses
@@ -237,7 +237,15 @@ import org.resonate.android.ui.search.WantedState
 import org.resonate.android.ui.server.ServedPagePresses
 import org.resonate.android.ui.server.ServerPage
 import org.resonate.android.ui.server.ServerPageState
+import org.resonate.android.ui.server.RadioPresses
 import org.resonate.android.ui.server.ServerPresses
+import org.resonate.android.ui.server.StationPresses
+import org.resonate.android.ui.search.OnlineKind
+import org.resonate.android.ui.settings.AppleMusicPresses
+import org.resonate.android.ui.settings.SearchingPresses
+import org.resonate.android.ui.welcome.MainService
+import org.resonate.android.ServiceUse
+import org.resonate.android.nativecore.Station
 import org.resonate.android.ui.settings.AppearancePage
 import org.resonate.android.ui.settings.AppearancePresses
 import org.resonate.android.ui.settings.DrivenPresses
@@ -441,7 +449,7 @@ fun BannersOnStage(
 @Composable
 fun PartyOnStage(scene: LabScene) = PartyPage(scene.party, Unpressed, invitation = {})
 
-private fun playingOf(queue: LabQueue, track: Track?) =
+internal fun playingOf(queue: LabQueue, track: Track?) =
     Playing(
         track = track,
         transport = if (queue.playing) Transport.PLAYING else Transport.PAUSED,
@@ -870,7 +878,7 @@ fun HomeOnStage(scene: LabScene, withReleasesAndDevices: Boolean = false) {
 fun SearchOnStage(
     scene: LabScene,
     scope: LibraryScope = LibraryScope.TOP,
-    onlineTop: OnlineTop? = null,
+    beyond: Beyond? = null,
     onlineContent: (@Composable (PaddingValues) -> Unit)? = null,
 ) {
     val answer = scene.search
@@ -887,8 +895,9 @@ fun SearchOnStage(
             scope = scope,
             playing = scene.queue?.current?.id,
             recent = emptyList(),
-            online = onlineTop != null || scene.online,
-            onlineTop = onlineTop,
+            online = beyond != null || scene.online,
+            beyond = beyond,
+            services = listOf(stagedAppleMusic()),
             onlinePage = onlineContent != null,
         ),
         field = field,
@@ -1056,6 +1065,9 @@ private fun stagedSubsonic() =
         refreshToken = "",
     )
 
+private fun stagedSignedInTidal() =
+    stagedEmptyAccount(MusicProvider.TIDAL).copy(clientId = "lab", refreshToken = "lab")
+
 private fun stagedEmptyAccount(provider: MusicProvider) =
     DownloadAccount(
         provider = provider,
@@ -1067,26 +1079,6 @@ private fun stagedEmptyAccount(provider: MusicProvider) =
         refreshToken = "",
     )
 
-private fun stagedBackends() =
-    listOf(
-        ServiceBackend(
-            scheme = "subsonic",
-            title = "Subsonic",
-            offersStream = true,
-            offersDownload = true,
-            stream = true,
-            download = false,
-        ),
-        ServiceBackend(
-            scheme = "jellyfin",
-            title = "Jellyfin",
-            offersStream = true,
-            offersDownload = true,
-            stream = true,
-            download = false,
-        ),
-    )
-
 @Composable
 fun ProvidersOnStage(scene: LabScene) =
     ProvidersPage(
@@ -1096,14 +1088,13 @@ fun ProvidersOnStage(scene: LabScene) =
                     if (scene.online)
                         listOf(
                             KeptAccount(1L, true, stagedSubsonic()),
-                            KeptAccount(2L, false, stagedEmptyAccount(MusicProvider.TIDAL)),
+                            KeptAccount(2L, true, stagedSignedInTidal()),
                         )
                     else emptyList()
                 ),
             hostedServices = true,
             downloadOnMetered = false,
-            online = scene.online,
-            backends = if (scene.online) stagedBackends() else emptyList(),
+            ranked = stagedRanking(scene).providers,
         ),
         Unpressed,
     )
@@ -1132,14 +1123,15 @@ fun ProviderAccountOnStage(scene: LabScene) {
 
 @Composable
 fun ServerOnStage(scene: LabScene) {
+    val apple = stagedAppleMusic()
     val subsonic = ServedService("subsonic", "Subsonic", favourites = true, plays = true, downloads = true)
     val monochrome = ServedService("monochrome", "Monochrome", favourites = false, plays = true, downloads = true)
     val field = rememberTextFieldState()
 
     ServerPage(
         ServerPageState(
-            services = if (scene.online) listOf(subsonic) else listOf(subsonic, monochrome),
-            chosen = if (scene.online) subsonic else monochrome,
+            services = if (scene.online) listOf(apple, subsonic) else listOf(subsonic, monochrome),
+            chosen = if (scene.online) apple else monochrome,
             firstPage =
                 Loaded.Ready(
                     if (scene.online) stagedServed(scene)
@@ -1297,6 +1289,10 @@ val UNFILTERED =
     )
 
 object Unpressed :
+    SearchingPresses,
+    AppleMusicPresses,
+    RadioPresses,
+    StationPresses,
     PlayerPresses,
     MiniPlayerPresses,
     LibraryPresses,
@@ -2011,7 +2007,61 @@ object Unpressed :
 
     override fun setDownloadOnMetered(enabled: Boolean) {}
 
-    override fun turnService(scheme: String, role: ServiceRole, on: Boolean) {}
+    override fun useService(service: ServiceBackend, use: ServiceUse) {}
+
+    override fun moveProvider(scheme: String, onto: Int) {}
+
+    override fun moveSearched(source: String, onto: Int) {}
+
+    override fun searchAlso(source: String) {}
+
+    override fun searchNoMore(source: String) {}
+
+    override fun searchAsBuilt() {}
+
+    override fun typeAppleId(value: String) {}
+
+    override fun typeApplePassword(value: String) {}
+
+    override fun typeAppleCode(value: String) {}
+
+    override fun signInToAppleMusic() {}
+
+    override fun verifyAppleCode() {}
+
+    override fun textAppleCode() {}
+
+    override fun cancelAppleSignIn() {}
+
+    override fun signOutOfAppleMusic() {}
+
+    override fun goOnlineForAppleMusic() {}
+
+    override fun retryRadio() {}
+
+    override fun openStation(station: Station) {}
+
+    override fun retryStation() {}
+
+    override fun playStation(station: String, songs: List<ServedSong>, index: Int) {}
+
+    override suspend fun startsAStation(uri: String): Boolean = true
+
+    override fun startStation(uri: String) {}
+
+    override fun openRadio(service: ServedService) {}
+
+    override fun playOffered(song: ServedSong) {}
+
+    override fun openOffered(screen: Screen) {}
+
+    override fun downloadOffered(song: SearchSong) {}
+
+    override fun widenOffered(kind: OnlineKind) {}
+
+    override fun leadWelcomeSearchWith(scheme: String?) {}
+
+    override fun openWelcomeService(scheme: String) {}
 
     override fun editAccount(field: ProviderField, value: String) {}
 
@@ -2214,6 +2264,7 @@ fun WelcomeOnStage(scene: LabScene, step: WelcomeStep = WelcomeStep.HELLO) {
                 online = scene.online,
                 returning = false,
                 firstStep = step,
+                mains = MainService.offered(stagedRanking(scene)),
             ),
             Unpressed,
             Calm(reduced = true, spoken = false),

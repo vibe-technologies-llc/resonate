@@ -35,6 +35,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.resonate.android.nativecore.Snapshot
 import org.resonate.android.nativecore.Transport
+import org.resonate.android.ui.performed
 
 @UnstableApi
 open class ResonatePlayerWidgetProvider : AppWidgetProvider() {
@@ -109,7 +110,8 @@ object ResonateWidgets {
             snapshot?.transport == Transport.PLAYING ||
                 snapshot?.transport == Transport.LOADING
         val held = PlaybackService.running
-        val rawArtist = track?.artist
+        val rawArtist =
+            if (track?.live == true) track.performed(ResourceWords(context.resources)) else track?.artist
         val current = latest
         if (
             current != null &&

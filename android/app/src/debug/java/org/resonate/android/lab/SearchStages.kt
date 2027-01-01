@@ -4,15 +4,17 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import org.resonate.android.nativecore.SearchAlbum
 import org.resonate.android.nativecore.SearchArtist
+import org.resonate.android.nativecore.SearchFound
+import org.resonate.android.nativecore.SearchFrom
 import org.resonate.android.nativecore.SearchSong
+import org.resonate.android.nativecore.SearchStanding
+import org.resonate.android.ui.search.Beyond
 import org.resonate.android.ui.search.OnlineAnswer
 import org.resonate.android.ui.search.OnlineKind
 import org.resonate.android.ui.search.OnlineResults
 import org.resonate.android.ui.search.OnlineResultsState
 import org.resonate.android.ui.search.OnlineScroll
-import org.resonate.android.ui.search.OnlineSection
 import org.resonate.android.ui.search.OnlineShown
-import org.resonate.android.ui.search.OnlineTop
 import org.resonate.android.ui.search.OnlineTrail
 import org.resonate.android.ui.search.OnlineView
 
@@ -20,12 +22,12 @@ val SEARCH_RESULT_SCENES = listOf("long-titles", "hebrew-rtl")
 
 @Composable
 fun OnlineSearchOnStage(scene: LabScene) {
-    SearchOnStage(scene, onlineTop = stagedOnlineAnswer(scene))
+    SearchOnStage(scene, beyond = Beyond.Found(stagedOnlineAnswer(scene)))
 }
 
 @Composable
 fun OnlineResultsOnStage(scene: LabScene) {
-    val songs = (stagedOnlineAnswer(scene).songs as OnlineSection.Ready).items
+    val songs = stagedOnlineAnswer(scene).songs
     val scroll = remember { OnlineScroll() }
     SearchOnStage(
         scene,
@@ -47,7 +49,7 @@ fun OnlineResultsOnStage(scene: LabScene) {
     )
 }
 
-private fun stagedOnlineAnswer(scene: LabScene): OnlineTop =
+private fun stagedOnlineAnswer(scene: LabScene): SearchFound =
     if (scene.language == "he") hebrewOnlineAnswer else englishOnlineAnswer
 
 private val englishOnlineAnswer =
@@ -66,10 +68,11 @@ private val hebrewOnlineAnswer =
         secondSong = "Harbour Lights",
     )
 
-private fun onlineAnswer(artist: String, album: String, firstSong: String, secondSong: String): OnlineTop =
-    OnlineTop(
+private fun onlineAnswer(artist: String, album: String, firstSong: String, secondSong: String): SearchFound =
+    SearchFound(
+        answeredBy = SearchFrom("musicbrainz", "MusicBrainz"),
+        standing = SearchStanding.WHOLE,
         songs =
-            OnlineSection.Ready(
                 listOf(firstSong, secondSong).mapIndexed { index, title ->
                     SearchSong(
                         recording = "lab-song-$index",
@@ -81,8 +84,13 @@ private fun onlineAnswer(artist: String, album: String, firstSong: String, secon
                         releaseGroup = "lab-album",
                         artistId = "lab-artist",
                     )
-                }
-            ),
-        albums = OnlineSection.Ready(listOf(SearchAlbum("lab-album", album, artist, "2024"))),
-        artists = OnlineSection.Ready(listOf(SearchArtist("lab-artist", artist, ""))),
+                },
+        albums = listOf(SearchAlbum("lab-album", album, artist, "2024")),
+        artists = listOf(SearchArtist("lab-artist", artist, "")),
+        offeredSongs = emptyList(),
+        offeredAlbums = emptyList(),
+        offeredArtists = emptyList(),
+        unreached = emptyList(),
+        refusal = null,
+        asking = null,
     )

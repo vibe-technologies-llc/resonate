@@ -103,6 +103,13 @@ class SettingsCatalogTest {
     }
 
     @Test
+    fun appleMusicTheRankedProvidersAndWhoASearchAsksAreFoundByName() {
+        assertTrue(Setting.PROVIDERS in found("apple music"))
+        assertTrue(Setting.SEARCHING in found("musicbrainz"))
+        assertEquals(Setting.SEARCHING, found(English.string(Setting.SEARCHING.title)).first())
+    }
+
+    @Test
     fun nothingMatchesNonsense() {
         assertNull(Setting.OUTPUT.match(English, "zzzz"))
         assertTrue(found("zzzz").isEmpty())

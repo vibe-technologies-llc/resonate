@@ -68,15 +68,19 @@ private fun servedPagePresses(retry: () -> Unit): ServedPagePresses {
 }
 
 @Composable
-private fun servicePlays(uri: String): Boolean {
+internal fun servicePlays(uri: String): Boolean {
     val services by LocalResonate.current.features.served.services.collectAsStateWithLifecycle()
     return services.playSongsOf(uri)
 }
 
 @Composable
+internal fun rememberStationSeed(uri: String) = rememberSeedOf(rememberServedCover(uri, null, SEED_EDGE))
+
+@Composable
 private fun QueueingMenu(uri: String, presses: ServedPresses, description: String) {
+    val starts = rememberStartsAStation(uri, presses::startsAStation)
     OverflowMenu(
-        listOf(
+        listOfNotNull(
             listOf(
                 MenuEntry.Action(
                     stringResource(R.string.server_play_next),
@@ -90,7 +94,8 @@ private fun QueueingMenu(uri: String, presses: ServedPresses, description: Strin
                 ) {
                     presses.addToQueue(uri)
                 },
-            )
+            ),
+            if (starts) stationEntry(uri, presses) else null,
         ),
         description = description,
     )

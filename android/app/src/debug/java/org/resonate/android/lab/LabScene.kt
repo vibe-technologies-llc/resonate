@@ -10,8 +10,23 @@ import java.util.Locale
 import org.json.JSONArray
 import org.json.JSONObject
 import org.resonate.android.Pace
+import org.resonate.android.RankedServices
 import org.resonate.android.lyricsKey
 import org.resonate.android.nativecore.AlbumHit
+import org.resonate.android.nativecore.StationPage
+import org.resonate.android.nativecore.StationKind
+import org.resonate.android.nativecore.Station
+import org.resonate.android.nativecore.ServiceBackend
+import org.resonate.android.nativecore.ServedSong
+import org.resonate.android.nativecore.ServedArtist
+import org.resonate.android.nativecore.ServedAlbum
+import org.resonate.android.nativecore.SearchStanding
+import org.resonate.android.nativecore.SearchPlace
+import org.resonate.android.nativecore.SearchFrom
+import org.resonate.android.nativecore.SearchFound
+import org.resonate.android.nativecore.SearchAnswers
+import org.resonate.android.nativecore.RadioShelves
+import org.resonate.android.nativecore.ExploreSong
 import org.resonate.android.nativecore.ArtistHit
 import org.resonate.android.nativecore.Bookmark
 import org.resonate.android.nativecore.BuiltInTarget
@@ -167,6 +182,12 @@ class LabSuggestedPage(
 
 class LabOrganise(val rootId: String, val layout: String, val plan: OrganisePlan)
 
+class LabRadio(val service: String, val shelves: RadioShelves, val pages: List<StationPage>)
+
+class LabSearchBeyond(val text: String, val asking: SearchFrom, val steps: List<SearchFound>)
+
+class LabServices(val radio: LabRadio, val searchBeyond: LabSearchBeyond, val ranked: RankedServices)
+
 class LabScene(
     val name: String,
     val language: String,
@@ -205,6 +226,7 @@ class LabScene(
     val speakerLimits: SpeakerLimits,
     val listeningTest: LabListeningTest,
     val syncControl: SyncControlOffered,
+    val services: LabServices?,
 ) {
     companion object {
         val NAMES =
@@ -256,7 +278,12 @@ class LabScene(
                 looped = scene.optJSONObject("looped")?.looped(),
                 bookmarks = scene.getJSONArray("bookmarks").bookmarks(),
                 signalPath = scene.optJSONObject("signalPath")?.signalPath(),
-                covers = covers(scene.getJSONArray("covers"), scene.getJSONObject("coverOf")),
+                covers =
+                    covers(
+                        scene.getJSONArray("covers"),
+                        scene.getJSONObject("coverOf"),
+                        scene.optJSONObject("services")?.getJSONObject("radio")?.getJSONObject("covers"),
+                    ),
                 preferences = scene.getJSONObject("preferences").preferences(),
                 failure = scene.text("failure"),
                 party = scene.optJSONObject("party")?.party(),
@@ -265,8 +292,146 @@ class LabScene(
                 speakerLimits = scene.getJSONObject("speakerLimits").speakerLimits(),
                 listeningTest = scene.getJSONObject("listeningTest").listeningTest(),
                 syncControl = scene.getJSONObject("syncControl").syncControl(),
+                services = scene.optJSONObject("services")?.services(),
             )
         }
+
+        private fun JSONObject.services(): LabServices {
+            val radio = getJSONObject("radio")
+            val beyond = getJSONObject("searchBeyond")
+            val rankings = getJSONObject("rankings")
+            return LabServices(
+                radio =
+                    LabRadio(
+                        service = radio.getString("service"),
+                        shelves =
+                            RadioShelves(
+                                live = radio.each("live") { it.station() },
+                                stations = radio.each("stations") { it.station() },
+                                shows = radio.each("shows") { it.station() },
+                            ),
+                        pages =
+                            radio.each("pages") { page ->
+                                StationPage(
+                                    page.getJSONObject("station").station(),
+                                    page.named<StationKind>("kind"),
+                                    page.each("songs") { it.servedSong() },
+                                )
+                            },
+                    ),
+                searchBeyond =
+                    LabSearchBeyond(
+                        beyond.getString("text"),
+                        beyond.getJSONObject("asking").searchFrom(),
+                        beyond.each("steps") { it.searchFound() },
+                    ),
+                ranked =
+                    RankedServices(
+                        rankings.each("providers") { it.serviceBackend() },
+                        rankings.each("searchPlaces") { it.searchPlace() },
+                    ),
+            )
+        }
+
+        private fun JSONObject.station() = Station(getString("uri"), getString("name"), text("tagline"))
+
+        private fun JSONObject.searchFrom() = SearchFrom(getString("source"), getString("title"))
+
+        private fun JSONObject.searchFound() =
+            SearchFound(
+                answeredBy = getJSONObject("answeredBy").searchFrom(),
+                standing = named<SearchStanding>("standing"),
+                songs = emptyList(),
+                albums = emptyList(),
+                artists = emptyList(),
+                offeredSongs = each("offeredSongs") { it.offeredSong() },
+                offeredAlbums = each("offeredAlbums") { it.servedAlbum() },
+                offeredArtists = each("offeredArtists") { it.servedArtist() },
+                unreached = each("unreached") { it.searchFrom() },
+                refusal = text("refusal"),
+                asking = optJSONObject("asking")?.searchFrom(),
+            )
+
+        private fun JSONObject.offeredSong(): ExploreSong {
+            val song = getJSONObject("song").servedSong()
+            return ExploreSong(
+                song = song,
+                service = getString("service"),
+                downloads = getBoolean("downloads"),
+                download =
+                    SearchSong(
+                        recording = "",
+                        title = song.title,
+                        artist = song.artist.orEmpty(),
+                        album = song.album.orEmpty(),
+                        durationMs = song.durationMs,
+                        isrcs = emptyList(),
+                        held = getBoolean("held"),
+                        served = song.uri,
+                    ),
+            )
+        }
+
+        private fun JSONObject.servedSong() =
+            ServedSong(
+                uri = getString("uri"),
+                title = getString("title"),
+                artist = text("artist"),
+                album = text("album"),
+                track = if (isNull("track")) null else getInt("track").toUInt(),
+                durationMs = if (isNull("durationMs")) null else getLong("durationMs").toULong(),
+                format = text("format"),
+                cover = text("cover"),
+                favourite = if (isNull("favourite")) null else getBoolean("favourite"),
+                explicit = getBoolean("explicit"),
+                live = getBoolean("live"),
+                downloads = getBoolean("downloads"),
+            )
+
+        private fun JSONObject.servedAlbum() =
+            ServedAlbum(
+                uri = getString("uri"),
+                name = getString("name"),
+                artist = text("artist"),
+                year = if (isNull("year")) null else getInt("year").toUShort(),
+                songs = if (isNull("songs")) null else getInt("songs").toUInt(),
+                cover = text("cover"),
+                explicit = getBoolean("explicit"),
+                station = getBoolean("station"),
+            )
+
+        private fun JSONObject.servedArtist() =
+            ServedArtist(
+                uri = getString("uri"),
+                name = getString("name"),
+                albums = if (isNull("albums")) null else getInt("albums").toUInt(),
+                cover = text("cover"),
+            )
+
+        private fun JSONObject.serviceBackend() =
+            ServiceBackend(
+                scheme = getString("scheme"),
+                title = getString("title"),
+                offersStream = getBoolean("offersStream"),
+                offersDownload = getBoolean("offersDownload"),
+                stream = getBoolean("stream"),
+                download = getBoolean("download"),
+                setUp = getBoolean("setUp"),
+            )
+
+        private fun JSONObject.searchPlace() =
+            SearchPlace(
+                source = getString("source"),
+                title = getString("title"),
+                rank = if (isNull("rank")) null else getInt("rank").toUInt(),
+                answers = named<SearchAnswers>("answers"),
+            )
+
+        private fun <T> JSONObject.each(key: String, read: (JSONObject) -> T): List<T> =
+            getJSONArray(key).let { rows -> List(rows.length()) { read(rows.getJSONObject(it)) } }
+
+        private inline fun <reified T : Enum<T>> JSONObject.named(key: String): T =
+            enumValues<T>().first { it.name.replace("_", "").equals(getString(key), ignoreCase = true) }
 
         private fun JSONObject.songPages(): LabSongPages {
             val mix = getJSONObject("mix")
@@ -608,17 +773,23 @@ class LabScene(
             )
         }
 
-        private fun covers(pictures: JSONArray, coverOf: JSONObject): HeldCovers {
+        private fun covers(pictures: JSONArray, coverOf: JSONObject, served: JSONObject?): HeldCovers {
             val decoded =
                 List(pictures.length()) { index ->
-                    val bytes = Base64.getDecoder().decode(pictures.getString(index))
-                    BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+                    pictured(pictures.getString(index))
                 }
             val bySong = mutableMapOf<ULong, Bitmap>()
             coverOf.keys().forEach { song ->
                 decoded.getOrNull(coverOf.getInt(song))?.let { bySong[song.toULong()] = it }
             }
-            return HeldCovers(bySong)
+            val byUri =
+                served?.keys()?.asSequence()?.associateWith { pictured(served.getString(it)) }.orEmpty()
+            return HeldCovers(bySong, byUri)
+        }
+
+        private fun pictured(encoded: String): Bitmap {
+            val bytes = Base64.getDecoder().decode(encoded)
+            return BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
         }
 
         private fun JSONArray.tracks(): List<Track> = List(length()) { getJSONObject(it).track() }

@@ -51,6 +51,43 @@ class UiSmokeTest {
         }
     }
 
+    @Test
+    fun whoASearchAsksIsKeptOverActivityRecreation() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val device = UiDevice.getInstance(instrumentation)
+        val features =
+            (instrumentation.targetContext.applicationContext as ResonateApplication).library.features
+        fun asksSubsonic() = features.served.ranked.value.searched.any { it.source == "subsonic" && it.rank != null }
+
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            pressed(device, By.desc("Settings"))
+            pressed(device, By.res("setting-searching"))
+            if (asksSubsonic()) pressed(device, By.res("search-no-more-subsonic"))
+            pressed(device, By.res("search-also-subsonic"))
+            eventually(::asksSubsonic)
+
+            scenario.recreate()
+            await(device, By.res("searched-subsonic"))
+
+            pressed(device, By.res("search-no-more-subsonic"))
+            eventually { !asksSubsonic() }
+        }
+    }
+
+    @Test
+    fun aProviderNotSetUpOpensItsSignIn() {
+        val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
+        ActivityScenario.launch(MainActivity::class.java).use {
+            pressed(device, By.desc("Settings"))
+            pressed(device, By.res("setting-providers"))
+            pressed(device, By.res("ranked-apple-music"))
+            await(device, By.res("apple-music-apple-id"))
+            await(device, By.res("apple-music-password"))
+            device.pressBack()
+            await(device, By.res("providers-list"))
+        }
+    }
+
     private fun pressed(device: UiDevice, selector: BySelector) {
         repeat(5) {
             try {

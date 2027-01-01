@@ -39,6 +39,7 @@ fun <T> CollectionPage(
     actions: @Composable RowScope.() -> Unit = {},
     floatingActionButton: @Composable () -> Unit = {},
     selectionBar: (@Composable () -> Unit)? = null,
+    failed: @Composable (Modifier) -> Unit = { Unreadable(onRetry, it) },
     content: LazyListScope.(T) -> Unit,
 ) {
     val reading = rememberSleeveReading()
@@ -54,7 +55,7 @@ fun <T> CollectionPage(
         selectionBar = selectionBar,
         overCover = ready && !past,
     ) { padding ->
-        LoadedContent(loaded, onRetry, Modifier.padding(padding)) { value ->
+        LoadedContent(loaded, onRetry, Modifier.padding(padding), failed) { value ->
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
                 CompositionLocalProvider(
                     LocalSleeveReading provides reading,

@@ -203,6 +203,10 @@ controller actions; **no file, decode, catalog or network work runs on the main 
   goes to `set_speed`; the controller's pitch is not read.
 - State is invalidated only when transport, place, repeat, shuffle, volume, speed, pitch or song moved, or
   the position jumped over a second from the extrapolation (`positionJumped`). The position is read live.
+- **A live song has no length and no seek** (`mobile.md`): its item is dynamic with no duration, its artist reads
+  *Live*, and `commandsHeardHere` drops `COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM` (also where `Snapshot.seekable` is
+  false) and the speed. A paused channel is `STOPPED` with its song still current, which `playbackStateOf` tells
+  as ready, so the notification and lock screen keep it (`LiveSessionTest`).
 - The playlist is the read queue window (`QueueRead`: `first`, `total`, rows); `RustMediaPlayer` adds
   `first` back for seek, add, move and jump. Items are built off the main thread.
 
@@ -524,9 +528,9 @@ Same as iOS's: covers lead, rows are unboxed, one thing acts.
 Settings is the phones' shared root (`SettingsScreen`, `SettingsCatalog.kt`): a search field, then groups
 *Sound* (Equaliser, Sound processing, Audio output, Playback), *Library* (Music folders, Library tools,
 Listening statistics, Made for you, Saved for later, Manage storage), *Online & services* (Online features,
-Explore, *Suggestions picked by* while Explore is on, Download sources, Server while serving, Scrobbling,
-Spotify), *Devices* (Device sync), *Appearance* and *App* (Playback notifications, Check for updates
-(Android only so far), Welcome tour, version).
+Explore, *Suggestions picked by* while Explore is on, Download sources, *Search beyond your library*, Server
+while serving, Scrobbling, Spotify), *Devices* (Device sync), *Appearance* and *App* (Playback
+notifications, Check for updates (Android only so far), Welcome tour, version).
 
 - The page leads with what the phone plays through (`SoundingThrough`), replacing the *Audio output* row;
   both are tagged `setting-output`.
@@ -577,6 +581,9 @@ Spotify), *Devices* (Device sync), *Appearance* and *App* (Playback notification
   `set_loop_start`/`set_loop_end` with no moment (ends land where heard), `nudge_loop`, `bookmark_here`,
   `jump_to_bookmark`, rename (`NameBookmarkDialog`, blank clears) and forget. A song played in place keeps
   none. The seek bar draws the loop (`CommitSlider`'s `band`, `Looping.band`).
+- **A live song shows `LiveMark` where the seek bar and its times stand** (`Unscrubbed`, the signal path under
+  it), and so does any song not `seekable`, with its time heard. `Playing.seekableMs` is 0 then, so no key or
+  skip seeks. It has no download, *Speed* or *Bookmarks*, and the mini-player no ring.
 - **Signal path** is one line between the times (`SpecLine`, tag `signal-path`): `SignalWords.compact`,
   route icon, TalkBack says the route (`described`). Pressing opens `SignalPathSheet` (*Source*,
   *Processing* per stage in chain order, *Output*), which updates while open. With no path the line is
@@ -664,11 +671,20 @@ A pager of Songs, Albums, Artists, Playlists with no app bar (`LibraryHeader.kt`
 ### Search
 
 One page of library and online, as iOS's: library answers (`search_library`, 500, paged), then *Online* (five
-songs, three albums and artists, each *See all*, `OnlineView.Found`). Online is asked 450 ms after typing
-(`SearchViewModel.askTop`, answers kept per spelling); a link shows only online; with online off a card turns
+songs, three albums and artists, each *See all*). A link shows only online; with online off a card turns
 it on. Each online level keeps its scroll. Ten recent searches (`recent-searches`, never a link) unless
 `remember-searches` is off, which clears them. `highlights` is asked once with the answer; `lit` draws
 UTF-16 ranges.
+
+- **Online is the ranked walk** (`mobile.md`; `BeyondSearch`, `walkBeyond`), asked 450 ms after typing
+  (`asksBeyond`: online, long enough, no link). Each step is the whole answer so far, so it replaces the one
+  shown. New words leave the walk, and it is ended however it stops. An answer that is whole with every source
+  reached is kept for its spelling (`worthKeeping`), and the kept ones go when who answers changes
+  (`whoAnswers`).
+- `Beyond` is what the page shows: who is asked, who answered, each source not reached with *Try again*, or that
+  nobody is asked, leading to the setting. Offered songs, albums and artists (`beyondLibrary`, `ui/search/`) play,
+  queue, download and open the served pages; *See all* widens them in place. MusicBrainz's rows keep their own
+  levels (`OnlineView.Found`).
 
 ### Artwork
 
@@ -1232,15 +1248,28 @@ not refetched (`afterMusicbrainzCopyRemoved`). Device sync links to the page rat
 
 - **Accounts are a list** (`ProviderAccountBook`, `ProviderAccountRecords`, `ProviderAccountStore`): any
   number of Monochrome, hifi-api, Subsonic and Jellyfin, and at most one TIDAL (the boundary returns one
-  renewed token, `refreshed_tidal_token`). Asked when on and `Readiness` says ready; `find_download` races
-  them in the desktop's one order (`providers.md`'s *Writing one*); no listener order.
+  renewed token, `refreshed_tidal_token`) and one Apple Music. Asked when on and `Readiness` says ready.
+- **Providers are asked in the listener's order** (`provider-order` in `library-features`, `KeptOrders`; none kept
+  is the built-in one). It is given at start before any account (`giveOrders`) and again with the accounts
+  (`handOver`), and moved by `provider_order_moved`, so the boundary holds the arithmetic.
 - Stored form is version 2 in `provider-accounts` (`accounts-version`, `accounts-ids`, per-id keys; secrets
   sealed). Each write replaces all `account-` keys in one commit. The first read migrates the single-account
   store without opening sealed values; an empty store starts with hosted Monochrome. All changes go through
   `ProviderAccountStore.change` under one lock, renewed tokens included.
-- Settings › Download sources lists accounts; each opens a page (`Screen.ProviderAccount`); *Ask the hosted
-  services* is one switch. *Stream and download* switches each role (`service-roles`, `KeptServiceRoles`,
-  off entries only). A renewed token updates only its field in a typed-in draft.
+- Settings › Download sources leads with every provider ranked (`RankedRow`: dragged by its handle, or *Move up*
+  and *Move down* for TalkBack). Each says what it is used for; pressing it chooses (`ServiceUse`: both, stream,
+  download, nothing; kept as `service-roles`, `KeptServiceRoles`, off entries only), or opens its sign-in where it
+  is not set up. The accounts follow, each with a page (`Screen.ProviderAccount`); *Ask the hosted services* is
+  one switch. A renewed token updates only its field in a typed-in draft.
+- *Search beyond your library* (`SearchingScreen.kt`, `search-order`) ranks who a search asks the same way, with
+  add, remove and the original order. Kept empty means nobody is asked; never kept leaves the boundary's default.
+- **Apple Music's session is the boundary's, never the phone's store** (`AppleMusicAccount`, `mobile.md`). The book
+  keeps an empty account only as its place and switch, and `appleMusicSignedIn`, read at start, makes it ready or
+  `SIGNED_OUT`. Signing in adds it, signing out takes it away (`appleMusicSettled`).
+- **The Apple ID and password live in the page's view model alone** (`AppleMusicTyped`, never saved state, no
+  `toString`): the password goes as soon as the attempt answers, everything as the page is left, which cancels
+  the attempt. Each attempt is numbered, so an answer to one left or superseded changes no step. A refusal that
+  leaves the code standing keeps the code step; the refusal's sentence is the boundary's.
 
 ### Download jobs
 
@@ -1311,11 +1340,18 @@ group, so wanting or dismissing removes it), or one notice if not allowed. Switc
 ## Services played in place
 
 **The Server page browses and plays every service that plays in place** (Subsonic, Jellyfin or Emby, TIDAL,
-Resonate server, hifi-api, Monochrome; `mobile.md`'s *Services played in place*; `Served.kt`, `ui/server/`).
+Apple Music, Resonate server, hifi-api, Monochrome; `mobile.md`'s *Services played in place*; `Served.kt`,
+`ui/server/`).
 
 - `Served` derives `ServedFrom` from download accounts (`ProviderAccountBook.asked`), online, *Ask the
-  hosted services* and roles; none while offline. `serve` runs `configure_service_roles`,
-  `service_backends` and `serve_from` under one lock; each browse binds again first (`Resonate.asked`).
+  hosted services*, roles and order; none while offline. `serve` runs `configure_service_roles`,
+  `configure_provider_order` and `serve_from` under one lock, then reads what Settings draws (`RankedServices`);
+  each browse binds again first (`Resonate.asked`).
+- **Radio** (`RadioScreens.kt`) is a row of the Server page where the chosen service has one (`ServedService.radio`):
+  `Screen.Radio` shelves live channels, stations and shows, `Screen.Station` is one under its cover with *Play*
+  (`play_station`) and a station of songs lists what comes. Both say when they cannot be reached and try again.
+  *Start a station* is in a served song's or artist's menu and the player's song sheet where
+  `starts_a_station` says so.
 - It is a Settings page (`Setting.SERVER`, `Screen.Server`), listed only while serving; when the last service
   goes the stacks are cut at the first served page (`Navigator.leave`, `Screen.isServed`).
 - One service at a time (`FilterChip`s, `ServerViewModel.chosenService`). `served_first_page` and
@@ -1452,8 +1488,10 @@ closes).
 
 - The tour is drawn over the shell (`rememberTouring`, `WelcomeHost` with its own back stack,
   `Screen.Welcome`), hiding the shell from accessibility; only `StatusNotice` stands under it.
-- Six steps (`WelcomeStep`, `TOUR_WIDTH`, each scrolls): Hello, Look, Library (host folder flows,
-  `scanRead`), Accounts (`TourCard` rows; `AccountsHeld` counts only what the listener brought), How it works
+- Seven steps (`WelcomeStep`, `TOUR_WIDTH`, each scrolls): Hello, Look, Library (host folder flows,
+  `scanRead`), Accounts (`TourCard` rows; `AccountsHeld` counts only what the listener brought), the main
+  service (`MainService`: the one chosen leads the search order through `search_order_led_by`, again as services are linked, and *None of
+  these* restores the default), How it works
   (`GuideCard` canvases moving only while shown, `LeftToRight`), Done (`TourWords`). Steps between have Back,
   Next, *Skip setup* (`TourFlow`). `rememberCalm` snaps moves.
 - **Instrumented tests start welcomed** (`WelcomedRunner` writes `welcomed` before the application).
@@ -1518,6 +1556,8 @@ covers, `ResonateTheme` with mauve, light or dark) and one `*OnStage` per screen
 `PHONE` 360 x 760 dp at hdpi). One `*ScenesTest` per screen under `android/app/src/testDebug`, in light and
 dark, references in `android/app/src/testDebug/screenshots/<screen>-<scene>-<light|dark>.png`.
 
+- `ServicePagesScenesTest` shoots every `ServicePage` (providers, search order, Apple Music, radio, search beyond,
+  live player, tour) in English and Hebrew, at double text size and in landscape.
 - The usual scenes are `hebrew-rtl`, `playing-with-lyrics`, `long-titles`, `huge-library`, `empty`,
   `offline`; long pages are shot at top and `-end`.
 - `roborazzi.test.verify=true` in `gradle.properties`, so the unit tests fail on a difference or a missing
@@ -1572,7 +1612,8 @@ showing that year; a year told is never told again (`mobile.md`; staging it: `ru
 - Contrast follows `UiModeManager.contrast` joined with *High contrast*; Now Playing drops its wash. Lyrics'
   quiet ink is `QUIET_ALPHA` with the active line bold.
 - **Held by** `ThemeContrastTest` (text 4.5:1, non-text 3:1, page ground 4.5:1, body 7:1 at high contrast) and
-  `A11ySweepTest` (instrumented: root tabs and settings, `fontScale = 2` clipped text after the configuration
+  `A11ySweepTest` (instrumented: root tabs, settings, the search order and the Apple Music sign-in,
+  `fontScale = 2` clipped text after the configuration
   reports the scale, unnamed clickables). Clipped means a line wider than its box or cut off with no ellipsis
   (`ClippedTextTest`).
 
