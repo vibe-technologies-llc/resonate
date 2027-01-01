@@ -305,8 +305,8 @@ impl Phases {
             let bits = magnitude.to_bits();
             let raised = (bits >> (f32::MANTISSA_DIGITS - 1)) & (EXPONENTS as u32 - 1);
 
-            let x =
-                (raised as i32 - EXPONENT_BIAS) as f32 + (bits & 0x7f_ffff) as f32 / 8_388_608.0;
+            let x = (raised as i32).wrapping_sub(EXPONENT_BIAS) as f32
+                + (bits & 0x7f_ffff) as f32 / 8_388_608.0;
             let t = (x - self.from) / across;
             let t = if t > 0.0 { t } else { 0.0 };
             let t = if t < 1.0 { t } else { 1.0 };
@@ -314,14 +314,14 @@ impl Phases {
             *weight = t * t * (3.0 - 2.0 * t) * heard as f32;
             *bin = (bits >> MANTISSA_SHIFT) & (MANTISSA_BINS as u32 - 1);
             *exponent = raised;
-            counted += heard;
+            counted = counted.wrapping_add(heard);
         }
 
-        let mut weighing = 0;
+        let mut weighing = 0_usize;
 
         for (nth, weight) in reads.weights[..read].iter().enumerate() {
             reads.weighing[weighing] = nth as u32;
-            weighing += usize::from(*weight > 0.0);
+            weighing = weighing.wrapping_add(usize::from(*weight > 0.0));
         }
 
         let Summing {

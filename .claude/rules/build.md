@@ -202,6 +202,9 @@ features across the line: gpui turns on `serde_json`'s `preserve_order` and extr
 
 - **The binary is the only default member**, so a bare `cargo build` compiles the player, not the
   WebKitGTK sign-in window, server or phones.
+- **A hot loop counts with `wrapping_add` where the count cannot overflow**: a checked addition keeps a
+  debug build from vectorising the whole loop, and release is the same bits either way
+  (`Phases::sum_into` took a fifth off the analysis tests). Overflow checks and debug assertions stay on.
 - **Debug optimises what plays and nothing else**: workspace at 0, dependencies and realtime-path
   crates at 1 (proc-macros and build scripts at 0), DSP, analysis and heavy maths at 3; debug assertions
   stay on. **A crate joining the realtime path takes a
