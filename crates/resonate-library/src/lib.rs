@@ -70,6 +70,7 @@ mod scan;
 mod schema;
 mod scrobble;
 mod search;
+mod searching;
 mod services;
 mod share;
 mod sheet;
@@ -255,6 +256,11 @@ pub use crate::{
     search::{
         Asked, Clause, ClockUnit, Column, Compare, Condition, Grain, KeySpelling, Lit, Reach,
         Search, Shape, Term, Word, codec_named,
+    },
+    searching::{
+        ALBUMS_OFFERED_AT_MOST, ARTISTS_OFFERED_AT_MOST, OfferedAlbum, OfferedArtist, Offers,
+        SearchAnswer, SearchFailed, SearchOrder, SearchPart, SearchSource, SearchStanding,
+        SearchStep, SearchWalk, Searcher, Searchers,
     },
     services::{
         AppleMusicLogin, HostedServices, Hosting, JellyfinLogin, JellyfinSession, Key, Reachable,

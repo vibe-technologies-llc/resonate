@@ -254,7 +254,7 @@ impl Recommender {
     }
 }
 
-fn offered_by(source: &SongCatalog, song: Song) -> ExploreOffer {
+pub(crate) fn offered_by(source: &SongCatalog, song: Song) -> ExploreOffer {
     let service = source.service();
     ExploreOffer {
         catalog: source.namespace().to_owned(),
@@ -1600,6 +1600,29 @@ impl Library {
         Ok(rows
             .into_iter()
             .find_map(|(id, track)| song.is_the_song(&track).then_some(id)))
+    }
+
+    pub fn offers_not_held(&self, offers: Arc<[ExploreOffer]>) -> Result<Arc<[ExploreOffer]>> {
+        let credited: Vec<String> = offers
+            .iter()
+            .filter_map(|offer| offer.song.artists.as_ref())
+            .flat_map(|artists| [artists.joined(), artists.lead().to_owned()])
+            .collect();
+        let held = self.explore_tracks(credited.iter().map(String::as_str))?;
+
+        if held.is_empty() {
+            return Ok(offers);
+        }
+
+        Ok(offers
+            .iter()
+            .filter(|offer| {
+                let song = ExploreTrack::of(&offer.song);
+
+                !held.iter().any(|(_, track)| song.is_the_song(track))
+            })
+            .cloned()
+            .collect())
     }
 
     fn explore_profile(&self, now: SystemTime, filing: &crate::Filing) -> Result<ExploreProfile> {

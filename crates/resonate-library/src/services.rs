@@ -160,7 +160,7 @@ pub enum Reachable {
     AppleMusic(AppleMusicLogin),
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Hash, PartialEq, Eq)]
 pub enum ServiceKind {
     Resonate,
     Subsonic,
