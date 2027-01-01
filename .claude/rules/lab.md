@@ -254,7 +254,8 @@ data.
   the lab scenes hold none. `organise_exported` gives the scene's songs paths under a made-up
   document root and passes those tracks through the native layout planner, without filing any
   document. `wrapped_exported` reads the year in review from the same fixed listens as Home for
-  `long-titles` and `hebrew-rtl`, as of `LAB_MOMENT`.
+  `long-titles` and `hebrew-rtl`, as of `LAB_MOMENT`, the songs stamped as added then, since its
+  count of songs added is the lab's year's whatever year the export runs in.
 - **Home's feed is exported as a phone reads it, at a moment of the export's own**: the albums of
   the songs heard lately, the recently added albums, the mixes of Home's three shelves weighed at
   `LAB_MOMENT` in UTC (`suggested_lists_at`), the most played artists, the listening glance

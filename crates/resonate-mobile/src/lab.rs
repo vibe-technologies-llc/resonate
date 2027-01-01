@@ -1141,6 +1141,11 @@ mod tests {
         let calendar = Calendar::utc();
         let today = calendar.date_at(UNIX_EPOCH + LAB_MOMENT);
 
+        player
+            .catalog
+            .stamp_added_at(unix_seconds(UNIX_EPOCH + LAB_MOMENT))
+            .expect("the songs added in the lab's year");
+
         let wrapped = player
             .catalog
             .wrapped_on(
