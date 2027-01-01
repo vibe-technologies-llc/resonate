@@ -3178,6 +3178,20 @@ scan. `Error::DestinationNotADirectory` is the one refusal before the thread sta
   `want_found` with `Found::from` that release.
   **The providers are not kept waiting for that release**: the window asks them from the `Found` while
   it is read (`Library::foresee`, `providers.md`).
+- **A search is asked of a ranked list of sources** (`searching.rs`). A `SearchSource` is
+  `MusicBrainz` or a `Service(ServiceKind)`; a `SearchOrder` holds those in use alone, best first, and
+  is `[MusicBrainz]` as built (`search-order`, `binary.md`): a source left out is never asked, and an
+  empty order searches the library alone. `Searcher` is the seam, one over a `Reference` (three
+  `SearchPart`s: songs, albums, artists) and one over a service's `SongCatalog` (`Everything` in one
+  request); `Searchers::ranked` keeps those that can be asked, so a service with no account, or with
+  both its roles off, is passed over. `SearchWalk::step` runs on a background thread, a request at a
+  time, and answers a `SearchStep`. **A source that answers ends the walk; the next is asked only
+  where the one before found nothing or could not be reached**, and answers of two sources are never
+  merged. `unreached` names those that failed, and a walk that found nothing with one unreached is
+  `Refused`, so it is asked again. **A service's hits stay its own** (`Offers`: `ExploreOffer` songs, `OfferedAlbum`,
+  `OfferedArtist`): they carry no MusicBrainz id, so none is made a `Found`, wanted by id or matched on a
+  guess; `Library::offers_not_held` drops the songs held
+  (`a_ranked_service_answers_a_search_with_only_what_the_library_does_not_hold`).
 - **An album or artist the words name is found beside the songs.** `Reference::find_albums` is a
   release-group search (`AlbumMatch`), asked after `find_songs`, failing without failing it.
   `Library::unheld_albums_among` keeps an `AlbumFound` per album or EP (soundtrack counts) every

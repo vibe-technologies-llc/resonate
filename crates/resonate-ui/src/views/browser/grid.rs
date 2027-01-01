@@ -32,7 +32,7 @@ pub(super) fn side_across(width: f32) -> f32 {
     )
 }
 
-pub(super) const CELL_GROUP: &str = "album-cell";
+pub(crate) const CELL_GROUP: &str = "album-cell";
 
 impl RootView {
     pub(crate) fn grid_columns(&self) -> usize {

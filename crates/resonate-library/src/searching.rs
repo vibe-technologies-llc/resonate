@@ -1,13 +1,15 @@
 use std::{collections::VecDeque, result, sync::Arc};
 
 use resonate_core::MediaLocation;
-use resonate_providers::{Album, Artist, Named, SongCatalog};
+use resonate_providers::{Album, Artist, ArtistNames, Named, SongCatalog};
 use thiserror::Error;
 
 use crate::{
     AlbumMatch, ArtistMatch, Error, ExploreOffer, RecordingMatch, Reference, ServiceKind,
     SongsAsked,
-    elsewhere::{albums_named_by, artists_named_by, weighed_for},
+    elsewhere::{
+        albums_named_by, answered_by_names, artists_named_by, name_words_asked, weighed_for,
+    },
     explore::offered_by,
 };
 
@@ -142,6 +144,51 @@ impl Offers {
     #[must_use]
     pub fn is_empty(&self) -> bool {
         self.songs.is_empty() && self.albums.is_empty() && self.artists.is_empty()
+    }
+
+    #[must_use]
+    pub fn songs_alone(self) -> Self {
+        Self {
+            songs: self.songs,
+            ..Self::default()
+        }
+    }
+
+    #[must_use]
+    pub fn still_answering(&self, text: &str) -> Self {
+        let words = name_words_asked(text);
+
+        if words.is_empty() {
+            return Self::default();
+        }
+
+        let songs = self.songs.iter().filter(|offer| {
+            let song = &offer.song;
+            let artists = song.artists.iter().flat_map(ArtistNames::names);
+
+            let names = [Some(&song.title), song.album.as_ref()]
+                .into_iter()
+                .flatten()
+                .chain(artists);
+
+            answered_by_names(names.map(String::as_str), &words)
+        });
+        let albums = self.albums.iter().filter(|offered| {
+            let album = &offered.album;
+            let names = [Some(album.name.as_str()), album.artist.as_deref()];
+
+            answered_by_names(names.into_iter().flatten(), &words)
+        });
+        let artists = self
+            .artists
+            .iter()
+            .filter(|offered| answered_by_names([offered.artist.name.as_str()], &words));
+
+        Self {
+            songs: songs.cloned().collect(),
+            albums: albums.cloned().collect(),
+            artists: artists.cloned().collect(),
+        }
     }
 }
 
@@ -432,7 +479,7 @@ impl SearchWalk {
 mod tests {
     use parking_lot::Mutex;
     use resonate_core::SourceId;
-    use resonate_providers::{ArtistNames, Id, ProviderOp, Song};
+    use resonate_providers::{Id, ProviderOp, Song};
 
     use super::*;
     use crate::songs_asked;
@@ -648,6 +695,21 @@ mod tests {
                 SearchSource::MusicBrainz,
             ]
         );
+    }
+
+    #[test]
+    fn offers_narrow_to_the_ones_the_words_typed_on_still_name() {
+        let offers = Offers {
+            songs: (0..3).map(an_offer).collect(),
+            ..Offers::default()
+        };
+
+        let narrowed = offers.still_answering("art song 2");
+
+        assert_eq!(narrowed.songs.len(), 1);
+        assert_eq!(narrowed.songs[0].song.title, "Song 2");
+        assert!(offers.still_answering("elsewhere").is_empty());
+        assert!(offers.still_answering("  ").is_empty());
     }
 
     #[test]

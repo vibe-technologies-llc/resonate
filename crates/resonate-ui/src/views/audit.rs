@@ -262,6 +262,7 @@ mod words {
         "views/browser/tests/fixtures.rs",
         "views/browser/tests/found.rs",
         "views/browser/tests/new_releases.rs",
+        "views/browser/tests/offering.rs",
         "views/browser/tests/searching.rs",
         "views/browser/tests/wanting.rs",
         "views/root/tests.rs",

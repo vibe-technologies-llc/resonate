@@ -22,7 +22,8 @@ use resonate_engine::{
 };
 use resonate_eq::{Binding, ProfileName};
 use resonate_library::{
-    Ceiling, HistoryKept, Layout, MinimumLength, MusicExtensions, ServiceKind, ServiceOrder,
+    Ceiling, HistoryKept, Layout, MinimumLength, MusicExtensions, SearchOrder, SearchSource,
+    ServiceKind, ServiceOrder,
 };
 use resonate_listen::Listening;
 use resonate_providers::{Backends, Roles};
@@ -559,6 +560,7 @@ impl Config {
             Valued::FlacAbove96kFor => config.flac_above_96k_for = node_names(at, value)?,
             Valued::Backends => config.backends = backends(at, value)?,
             Valued::ProviderOrder => config.provider_order = provider_order(at, value)?,
+            Valued::SearchOrder => config.search_order = search_order(at, value)?,
             Valued::FormatsLearntFor => config.formats_learnt_for = learnt(at, value)?,
             Valued::RenderersAt => config.renderers_at = renderer_addresses(at, value)?,
             Valued::CastAt => config.cast_at = cast_addresses(at, value)?,
@@ -1061,17 +1063,25 @@ fn backends(at: At<'_>, value: &Item) -> Result<Backends> {
     Ok(backends)
 }
 
-fn provider_order(at: At<'_>, value: &Item) -> Result<ServiceOrder> {
-    let schemes = value
+fn words_ranked<'a>(at: At<'_>, value: &'a Item) -> Result<Vec<&'a str>> {
+    value
         .as_array()
         .ok_or_else(|| at.mistyped(ValueKind::Array))?
         .iter()
-        .map(|scheme| scheme.as_str().ok_or_else(|| at.mistyped(ValueKind::Text)))
-        .collect::<Result<Vec<_>>>()?;
+        .map(|word| {
+            word.as_str()
+                .map(str::trim)
+                .ok_or_else(|| at.mistyped(ValueKind::Text))
+        })
+        .collect()
+}
+
+fn provider_order(at: At<'_>, value: &Item) -> Result<ServiceOrder> {
+    let schemes = words_ranked(at, value)?;
 
     Ok(ServiceOrder::led_by(schemes.into_iter().filter_map(
         |scheme| {
-            let named = ServiceKind::by_scheme(scheme.trim());
+            let named = ServiceKind::by_scheme(scheme);
 
             if named.is_none() {
                 tracing::warn!(
@@ -1083,6 +1093,23 @@ fn provider_order(at: At<'_>, value: &Item) -> Result<ServiceOrder> {
             named
         },
     )))
+}
+
+fn search_order(at: At<'_>, value: &Item) -> Result<SearchOrder> {
+    let keys = words_ranked(at, value)?;
+
+    Ok(SearchOrder::of(keys.into_iter().filter_map(|key| {
+        let named = SearchSource::by_key(key);
+
+        if named.is_none() {
+            tracing::warn!(
+                key,
+                path = %at.path.display(),
+                "ignoring a source this build does not know in the order a search is asked in"
+            );
+        }
+        named
+    })))
 }
 
 fn given(text: &str) -> Option<String> {

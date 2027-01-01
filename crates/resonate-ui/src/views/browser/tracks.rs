@@ -82,6 +82,7 @@ impl RootView {
         let rowed = !rows.is_empty();
         let release_tracks = self.library.read(cx).release_tracks();
         let found = self.library.read(cx).found();
+        let offered = Arc::clone(&self.library.read(cx).offered().songs);
         let media: Arc<[HeldMedium]> = self
             .library
             .read(cx)
@@ -232,6 +233,22 @@ impl RootView {
 
                                             drawn.push(
                                                 this.found_row(at, row, reach, cx)
+                                                    .into_any_element(),
+                                            );
+                                        }
+
+                                        Some(ListedRow::Offered(at)) => {
+                                            let Some(offer) = offered.get(at) else {
+                                                continue;
+                                            };
+                                            let reach = this.at_the_reach(
+                                                Shift::Listing(Listed::Tracks),
+                                                index,
+                                                cx,
+                                            );
+
+                                            drawn.push(
+                                                this.offered_row(at, offer, reach, cx)
                                                     .into_any_element(),
                                             );
                                         }

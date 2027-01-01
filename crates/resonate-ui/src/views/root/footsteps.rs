@@ -1,7 +1,7 @@
 use gpui::SharedString;
 
 use super::{LeftAt, Pane, in_front_of};
-use crate::Selection;
+use crate::{Selection, views::search::SearchShows};
 
 const WAYS_BACK: usize = 16;
 
@@ -9,6 +9,7 @@ const WAYS_BACK: usize = 16;
 pub(super) struct Wayback {
     pub(super) pane: Pane,
     pub(super) selection: Selection,
+    pub(super) shows: SearchShows,
     pub(super) at: LeftAt,
     pub(super) named: SharedString,
     pub(super) left_by: Leaving,

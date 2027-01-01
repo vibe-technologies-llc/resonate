@@ -671,6 +671,11 @@ subject.
   (`the_order_of_the_providers_leads_with_the_ones_named_and_passes_over_the_unknown`). Written by
   the pane's `Setting::ProviderOrder`, which takes the key out where the order is the built-in one
   (`the_order_the_pane_writes_reads_back_and_the_order_as_built_takes_the_key_out`).
+- `search-order` (`["musicbrainz"]` unless set): an array of who a search asks beyond the library,
+  first to last: `musicbrainz` and those schemes (`SearchOrder`, `library.md`). One left out is not
+  asked, an empty array asks nobody, and a name this build does not know is ignored with a warning.
+  Written by the pane's `Setting::SearchOrder`, which takes the key out where the order is the built-in
+  one.
 - `formats-learnt-for` (empty unless set): a table of a renderer's or receiver's node name
   (`upnp:` and the UDN, `cast:` and its id) to an array of the trials it played (`Trial::spelling`:
   `flac-192000`, `flac-176400`, `flac-384000`, `flac-352800`, `channels-6`, `channels-8`,

@@ -285,6 +285,7 @@ pub(crate) struct ServerModel {
     scale: Scale,
     shown: bool,
     owes_a_first_page: bool,
+    opened_from_beyond: bool,
     leaving: Leaving,
 }
 
@@ -310,6 +311,7 @@ impl ServerModel {
             scale: Scale::ONE,
             shown: false,
             owes_a_first_page: false,
+            opened_from_beyond: false,
             leaving: Leaving::default(),
         };
 
@@ -365,10 +367,11 @@ impl ServerModel {
 
         self.chosen = chosen;
         self.trail = vec![Place::Artists];
+        self.opened_from_beyond = false;
         self.read(cx);
     }
 
-    fn serving(&self, location: &MediaLocation) -> Option<Arc<dyn Serves>> {
+    pub(crate) fn serving(&self, location: &MediaLocation) -> Option<Arc<dyn Serves>> {
         self.services
             .iter()
             .find(|serves| serves.names(location))
@@ -455,6 +458,26 @@ impl ServerModel {
         self.trail.last().unwrap_or(&Place::Artists)
     }
 
+    pub(crate) const fn stands_where_it_was_opened_from_beyond(&self) -> bool {
+        self.opened_from_beyond && self.trail.len() == 2
+    }
+
+    pub(crate) fn open_from_beyond(&mut self, place: Place, cx: &mut Context<Self>) {
+        let named = place.location().and_then(|location| {
+            self.services
+                .iter()
+                .position(|serves| serves.names(location))
+        });
+        let Some(chosen) = named else {
+            return;
+        };
+
+        self.chosen = chosen;
+        self.trail = vec![Place::Artists, place];
+        self.opened_from_beyond = true;
+        self.read(cx);
+    }
+
     pub(crate) fn way_back_name(&self) -> Option<String> {
         let at = self.trail.len().checked_sub(2)?;
         self.trail.get(at).map(Place::title)
@@ -490,6 +513,7 @@ impl ServerModel {
         self.favoured.clear();
         self.explored.clear();
         self.trail = vec![Place::Artists];
+        self.opened_from_beyond = false;
         self.forget_the_covers(cx);
         self.read(cx);
     }
@@ -511,6 +535,7 @@ impl ServerModel {
         }
 
         self.trail.pop();
+        self.opened_from_beyond &= self.trail.len() >= 2;
         self.read(cx);
         true
     }

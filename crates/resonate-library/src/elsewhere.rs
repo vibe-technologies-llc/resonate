@@ -102,7 +102,7 @@ pub(crate) fn folded_words_asked(text: &str) -> Vec<String> {
         .collect()
 }
 
-fn name_words_asked(text: &str) -> Vec<String> {
+pub(crate) fn name_words_asked(text: &str) -> Vec<String> {
     words_asked(text)
         .iter()
         .flat_map(|word| words_of_a_name(word))
@@ -144,8 +144,15 @@ impl AlbumMatch {
     }
 }
 
+pub(crate) fn answered_by_names<'a>(
+    names: impl IntoIterator<Item = &'a str>,
+    words: &[String],
+) -> bool {
+    every_word_begins_one(words, &words_of_names(names))
+}
+
 fn answered_by_name(title: &str, artist: &str, words: &[String]) -> bool {
-    every_word_begins_one(words, &words_of_names([title, artist]))
+    answered_by_names([title, artist], words)
 }
 
 pub(crate) fn albums_kept_named_by(kept: Vec<AlbumFound>, text: &str) -> Vec<AlbumFound> {

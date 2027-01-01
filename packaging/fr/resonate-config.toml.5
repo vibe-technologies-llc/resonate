@@ -374,6 +374,9 @@ Table associant le schéma d’un service (\fBsubsonic\fR, \fBjellyfin\fR, \fBti
 .B provider-order
 Tableau des schémas des services, écrits comme dans \fBbackends\fR, dans l’ordre où ils sont interrogés : un morceau est téléchargé depuis le premier qui le possède, et ils sont listés et parcourus dans le même ordre. Un service omis suit ceux qui sont nommés, dans l’ordre d’origine ; un nom inconnu est ignoré. Le dossier \fBinbox\fR est interrogé avant tous, et \fBytmusic\fR n’est interrogé pour un téléchargement qu’une fois que tous les services qui le précèdent ont répondu non. Par défaut : resonate, subsonic, jellyfin, tidal, apple\-music, hifi\-api, monochrome, ytmusic.
 .TP
+.B search-order
+Tableau. Où une recherche trouve ce que la bibliothèque ne possède pas, dans l’ordre interrogé : \fBmusicbrainz\fR et les schémas des services, écrits comme dans \fBbackends\fR. La première source qui trouve quelque chose répond, et la suivante n’est interrogée que si la précédente n’a rien trouvé ou n’a pas pu être jointe. Une source omise n’est pas interrogée, et un tableau vide limite la recherche à la bibliothèque ; un service sans compte, ou désactivé dans \fBbackends\fR, est ignoré, tout comme un nom inconnu. Par défaut : musicbrainz.
+.TP
 .B online
 Booléen. False arrête toutes les requêtes réseau. Par défaut: true.
 .TP

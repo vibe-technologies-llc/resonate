@@ -1,3 +1,5 @@
+use std::sync::Arc;
+
 use gpui::{
     AnyElement, App, ClickEvent, Context, Div, ElementId, FontWeight, Pixels, SharedString,
     Stateful, div, prelude::*, px, rems, rgb, uniform_list,
@@ -198,9 +200,27 @@ impl RootView {
     }
 
     fn albums_found_beyond(&self, cx: &mut Context<Self>) -> Option<Div> {
-        let found = self.library.read(cx).albums_found();
-        (self.search_in_front(cx).is_some() && !found.is_empty())
-            .then(|| self.albums_found_grid(&found, cx))
+        self.search_in_front(cx)?;
+
+        let library = self.library.read(cx);
+        let found = library.albums_found();
+        let offered = Arc::clone(&library.offered().albums);
+        let side = self.grid_side();
+
+        let mut cells: Vec<AnyElement> = found
+            .iter()
+            .map(|album| {
+                self.album_found_cell(album, side, None, cx)
+                    .into_any_element()
+            })
+            .collect();
+
+        cells.extend(offered.iter().enumerate().map(|(at, album)| {
+            self.offered_album_cell(at, album, side, None, cx)
+                .into_any_element()
+        }));
+
+        (!cells.is_empty()).then(|| self.albums_beyond_grid(cells, cx))
     }
 
     fn album_cell(&self, album: &Album, at: usize, cx: &mut Context<Self>) -> Stateful<Div> {

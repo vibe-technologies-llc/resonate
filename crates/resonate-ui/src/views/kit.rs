@@ -186,7 +186,12 @@ const PLAY_ON_THE_ART: f32 = 36.0;
 
 const PLAY_MARK_ON_THE_ART: f32 = 0.45;
 
-pub(crate) fn play_on_the_art(id: impl Into<ElementId>, hint: &'static str) -> Stateful<Div> {
+pub(crate) fn play_on_the_art(
+    id: impl Into<ElementId>,
+    hint: impl Into<SharedString>,
+) -> Stateful<Div> {
+    let hint = hint.into();
+
     div()
         .id(id)
         .flex_in_reading_order()
@@ -196,7 +201,7 @@ pub(crate) fn play_on_the_art(id: impl Into<ElementId>, hint: &'static str) -> S
         .rounded_full()
         .bg(rgb(theme::accent()))
         .casting(Cast::Slight)
-        .said_as(Role::Button, hint)
+        .said_as(Role::Button, &hint)
         .names(hint)
         .child(icons::icon(
             Icon::Play,
@@ -2470,7 +2475,11 @@ pub(crate) fn pane() -> Div {
         .min_h(px(0.0))
 }
 
-pub(crate) fn empty(icon: Icon, message: &'static str, more: Option<&'static str>) -> AnyElement {
+pub(crate) fn empty<M: Into<SharedString>>(
+    icon: Icon,
+    message: impl Into<SharedString>,
+    more: Option<M>,
+) -> AnyElement {
     nothing_here(icon, message, more).into_any_element()
 }
 
@@ -2485,7 +2494,11 @@ pub(crate) fn empty_offering(
         .into_any_element()
 }
 
-pub(crate) fn trouble(icon: Icon, message: &'static str, more: Option<&'static str>) -> AnyElement {
+pub(crate) fn trouble(
+    icon: Icon,
+    message: impl Into<SharedString>,
+    more: Option<&'static str>,
+) -> AnyElement {
     stands_empty(icon, theme::failure(), message, more).into_any_element()
 }
 
@@ -2511,11 +2524,22 @@ pub(crate) fn empty_mark(icon: Icon, shade: u32) -> Div {
         .child(icons::icon(icon, theme::empty_icon(), shade))
 }
 
-fn nothing_here(icon: Icon, message: &'static str, more: Option<&'static str>) -> Div {
+fn nothing_here<M: Into<SharedString>>(
+    icon: Icon,
+    message: impl Into<SharedString>,
+    more: Option<M>,
+) -> Div {
     stands_empty(icon, theme::accent(), message, more)
 }
 
-fn stands_empty(icon: Icon, shade: u32, message: &'static str, more: Option<&'static str>) -> Div {
+fn stands_empty<M: Into<SharedString>>(
+    icon: Icon,
+    shade: u32,
+    message: impl Into<SharedString>,
+    more: Option<M>,
+) -> Div {
+    let message = message.into();
+
     div()
         .flex()
         .flex_1()
@@ -2528,8 +2552,8 @@ fn stands_empty(icon: Icon, shade: u32, message: &'static str, more: Option<&'st
         .child(empty_mark(icon, shade))
         .child(
             div()
-                .id(message)
-                .headed(2, message)
+                .id(message.clone())
+                .headed(2, &message)
                 .pt_3()
                 .max_w(px(EMPTY_WORDS_AT_MOST))
                 .text_size(px(theme::text_xl()))
@@ -2538,11 +2562,11 @@ fn stands_empty(icon: Icon, shade: u32, message: &'static str, more: Option<&'st
                 .text_center()
                 .child(paragraph(message)),
         )
-        .when_some(more, |empty, more| {
+        .when_some(more.map(Into::into), |empty, more: SharedString| {
             empty.child(
                 div()
-                    .id(more)
-                    .read_plainly(more)
+                    .id(more.clone())
+                    .read_plainly(&more)
                     .max_w(px(EMPTY_WORDS_AT_MOST))
                     .pb_3()
                     .text_size(px(theme::text_base()))

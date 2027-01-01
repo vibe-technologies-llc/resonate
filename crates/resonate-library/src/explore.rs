@@ -1602,7 +1602,10 @@ impl Library {
             .find_map(|(id, track)| song.is_the_song(&track).then_some(id)))
     }
 
-    pub fn offers_not_held(&self, offers: Arc<[ExploreOffer]>) -> Result<Arc<[ExploreOffer]>> {
+    pub(crate) fn songs_offered_not_held(
+        &self,
+        offers: Arc<[ExploreOffer]>,
+    ) -> Result<Arc<[ExploreOffer]>> {
         let credited: Vec<String> = offers
             .iter()
             .filter_map(|offer| offer.song.artists.as_ref())

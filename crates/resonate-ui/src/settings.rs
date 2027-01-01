@@ -28,7 +28,7 @@ use resonate_engine::{
 use resonate_eq::Binding;
 use resonate_library::{
     Ceiling, Cut, HistoryKept, HostedServices, MinimumLength, MusicExtensions, Reachable,
-    ServiceAccount, ServiceOrder, reachable,
+    SearchOrder, ServiceAccount, ServiceOrder, reachable,
 };
 use resonate_listen::Listening;
 use resonate_providers::{Providers, Roles};
@@ -303,6 +303,7 @@ pub enum Setting {
         roles: Roles,
     },
     ProviderOrder(ServiceOrder),
+    SearchOrder(SearchOrder),
     Discord(bool),
     DiscordApp(Option<AppId>),
     DiscordShows(Shown),
@@ -455,6 +456,7 @@ impl Setting {
             Self::YtDlp(_) => ConfigKey::YtDlp,
             Self::Roles { .. } => ConfigKey::Backends,
             Self::ProviderOrder(_) => ConfigKey::ProviderOrder,
+            Self::SearchOrder(_) => ConfigKey::SearchOrder,
             Self::Discord(_) => ConfigKey::Discord,
             Self::DiscordApp(_) => ConfigKey::DiscordApp,
             Self::DiscordShows(_) => ConfigKey::DiscordShows,
@@ -522,6 +524,7 @@ pub struct Online {
     pub youtube_music_keep_order: bool,
     pub backends: resonate_providers::Backends,
     pub provider_order: ServiceOrder,
+    pub search_order: SearchOrder,
 }
 
 impl Online {
@@ -678,6 +681,7 @@ impl fmt::Debug for Online {
             youtube_music_keep_order,
             backends,
             provider_order,
+            search_order,
         } = self;
 
         f.debug_struct(stringify!(Online))
@@ -729,6 +733,7 @@ impl fmt::Debug for Online {
             .field("youtube_music_keep_order", youtube_music_keep_order)
             .field("backends", backends)
             .field("provider_order", provider_order)
+            .field("search_order", search_order)
             .finish()
     }
 }

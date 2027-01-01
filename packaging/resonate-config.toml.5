@@ -320,6 +320,9 @@ Table. Maps a service's scheme (\fBsubsonic\fR, \fBjellyfin\fR, \fBtidal\fR, \fB
 .B provider-order
 Array. The schemes of the services, spelled as in \fBbackends\fR, in the order they are asked: a song is downloaded from the first that has it, and they are listed and searched in the same order. A service left out follows the ones named, in the order built in; a name this build does not know is ignored. The \fBinbox\fR folder is asked before all of them, and \fBytmusic\fR is asked for a download only once every service before it has said no. Default: resonate, subsonic, jellyfin, tidal, apple\-music, hifi\-api, monochrome, ytmusic.
 .TP
+.B search-order
+Array. Where a search looks for what the library does not hold, in the order asked: \fBmusicbrainz\fR and the schemes of the services, spelled as in \fBbackends\fR. The first that finds something answers, and the next is asked only where the one before found nothing or could not be reached. A source left out is not asked, and an empty array keeps a search to the library; a service with no account, or turned off in \fBbackends\fR, is passed over, and a name this build does not know is ignored. Default: musicbrainz.
+.TP
 .B online
 Boolean. False stops every network request. Default: true.
 .TP

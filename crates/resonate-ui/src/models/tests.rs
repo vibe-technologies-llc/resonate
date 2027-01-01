@@ -1092,6 +1092,7 @@ fn only_a_playlist_edit_is_told_as_one_when_it_fails() {
 const SEARCHED: Reaching = Reaching {
     held: 2,
     whole: true,
+    offered: 0,
     found: 2,
 };
 

@@ -171,6 +171,11 @@ impl RootView {
                     return;
                 }
 
+                if let Some(at) = self.library.read(cx).offered_at(row) {
+                    self.press_offered_song(at, cx);
+                    return;
+                }
+
                 let Some((played, start)) = self.library.read(cx).played_from(row) else {
                     return;
                 };

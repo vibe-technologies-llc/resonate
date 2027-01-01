@@ -2,6 +2,7 @@ mod enriching;
 mod fixtures;
 mod found;
 mod new_releases;
+mod offering;
 mod reading;
 mod searching;
 mod wanting;

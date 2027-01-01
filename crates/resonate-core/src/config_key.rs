@@ -219,6 +219,7 @@ keys! {
     YoutubeMusic = "youtube-music", off;
     Backends = "backends";
     ProviderOrder = "provider-order";
+    SearchOrder = "search-order";
     YoutubeMusicCookies = "youtube-music-cookies";
     YtDlp = "yt-dlp";
     YoutubeMusicKeepOrder = "youtube-music-keep-order", on;

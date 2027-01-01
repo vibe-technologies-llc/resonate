@@ -3483,7 +3483,8 @@ redraws on a timer while shown, reading in-memory state only (the party pane's, 
   words, a summary (*12 songs · 3 albums · 1 artist in your library · 18 songs not in it*), actions
   (*Search the words as typed*, *Try again*, *Sung in*, *Save this search*, sort, *Shuffle*, *Play*),
   *Reads* chips, tabs with count pills: *Top results*, *Songs*, *Albums*, *Artists*. **A tab counts the
-  library's and what was found beyond it together** (*…* while MusicBrainz (MB) is asked). *Songs*,
+  library's and what was found beyond it together** (*…* while the source whose turn it is, MusicBrainz
+  (MB) as built, is asked). *Songs*,
   *Albums*, *Artists* are the three panes themselves (they take `search_heading`); choosing one is
   `show_in_the_search`, keeping its reach, sort and scroll; a sidebar press on one while searching is
   that tab (`SearchShows::in_place_of`). Under *Artists*, `search_heading` keeps `artists_drawn_as`
@@ -3499,9 +3500,9 @@ redraws on a timer while shown, reading in-memory state only (the party pane's, 
     own.** *Songs*: `LibraryModel::rows` holds held rows, a `ListedRow::NotHeld` heading and a
     `ListedRow::Found` row per song once the whole held listing is loaded (`beyond_the_listing`); enter
     on a found row = `want_found` (`found_at`). *Albums* keeps its grid and follows it with a wrapping
-    grid (`albums_found_grid`) of `album_found_cell` (`AlbumFound`, with hover Download button and
+    grid (`albums_beyond_grid`) of `album_found_cell` (`AlbumFound`, with hover Download button and
     `unheld_album_menu`); *Artists* keeps its Grid or List mode and follows it with
-    `artists_found_beyond_section` (`artist_found_cell` in Grid, `artist_found_row` in List, both
+    `artists_beyond_section` (`artist_found_cell` in Grid, `artist_found_row` in List, both
     with `artist_found_menu`: *Show this artist* and *Copy ›*,
     `searching_artists_toggles_between_grid_and_list_with_unheld_artists_and_menus_in_both`).
     **Context menus are consistent across held and unheld results**: `album_menu_of` and
@@ -3516,7 +3517,7 @@ redraws on a timer while shown, reading in-memory state only (the party pane's, 
     (`the_albums_not_held_stand_right_under_the_albums_held_rather_than_at_the_foot_of_the_pane`,
     `the_artists_not_held_stand_right_under_the_artists_held_rather_than_at_the_foot_of_the_pane`);
     with nothing at all matched the pane says *Asking
-    MusicBrainz…* or *MusicBrainz could not be reached* (`nothing_beyond`). A found album's cell = an
+    MusicBrainz…* or *MusicBrainz could not be reached*, naming the source asked (`nothing_beyond`). A found album's cell = an
     artist page's release-not-held cell (`unheld_album_cell`), press `land_album_not_held`. **An artist
     the search names that the catalog does not hold is a cell of its own**: `artists_found` =
     `ArtistFound`s `show_answer` weighed beside the songs (`Library::unheld_artists_among`: the artists
@@ -3608,8 +3609,30 @@ redraws on a timer while shown, reading in-memory state only (the party pane's, 
     (`driven::player_over`), so the tests play a real arrival
     (`a_found_song_pressed_plays_from_what_has_arrived_and_its_row_becomes_the_kept_track_as_it_lands`,
     `a_download_failing_under_a_song_being_heard_takes_it_out_of_the_queue_and_says_so`).
+  - **What a service offers is a row of its own kind, never turned into one MB would name.** A service
+    ranked in `search-order` answers with `Offers` (`library.md`), less the songs held
+    (`Library::offers_not_held`): `views/offered.rs` draws them after what was found of their kind, a
+    song as `ListedRow::Offered` in *Songs*, cells in *Albums* and *Artists*, and strips of their own on
+    *Top results* (`TopEntry::Offered`, `ArtistOffered`, `AlbumOffered`), so the reach, `enter` and the
+    menus take them as the rest. A song's row is the one Explore's playlists draw (`offer_row`, told
+    apart by an `OfferDrawn`). **Pressed, it plays the songs offered from it where the service plays
+    here, else it is downloaded**, its hint saying which; its download button stands wherever the
+    service keeps songs. An album or artist opens in the services pane (`open_beyond_the_search`,
+    `ServerModel::open_from_beyond`), whose way back is the search, in the view it was left in (a
+    `Wayback` keeps the `SearchShows`); they are offered only where the service streams and its pane is
+    there (`is_browsed`). Where a source could not be reached and the next answered, the line over the
+    songs names both and *Try again* stands
+    (`a_service_ranked_first_answers_the_search_and_musicbrainz_is_not_asked`,
+    `a_song_of_a_service_that_only_downloads_is_kept_when_it_is_pressed`,
+    `an_album_a_service_offers_opens_its_page_and_the_way_back_is_the_search`,
+    `a_service_that_cannot_be_reached_hands_the_search_to_the_next_and_says_so`).
   - **A search reaches MB as seldom as it can and never leaves the listener looking at nothing.** MB
     answers one request a second, so turns go only to what is still being typed:
+    - *Who is asked is the listener's order* (`search-order`, `library.md`'s *A search is asked of a
+      ranked list of sources*): `LibraryModel::searchers` builds the `Searchers` off the settings in
+      force and drops the kept answers once the sources differ, `search_stepped` lands a `SearchStep` at
+      a time, and `search_sources_moved` asks the words typed again as the order changes. What follows
+      says MB, the order as built; a service is asked by the same path and answers in one part.
     - *Asked once per spelling*: `answers`, a `Recent` of `ANSWERS_HELD` (128) keyed by `songs_asked`
       (case, spacing and grammar the ask ignores share a key), holds the reference's matches, not the
       `Found`s (`Library::unheld_among` weighs those again each time)
@@ -3617,14 +3640,14 @@ redraws on a timer while shown, reading in-memory state only (the party pane's, 
     - *One ask in flight, the latest text winning*: `ask_elsewhere_after` waits `ASKED_ELSEWHERE_AFTER`
       (450 ms) behind the keystroke, only where Online is on, a reference is there, the search is not
       scoped to an album or artist (`a_search_inside_an_artist_asks_musicbrainz_nothing`) and
-      `songs_asked` names words worth it; then `reach_out`: songs (`songs_reached`), then albums
-      (`albums_reached`, `find_albums`), then artists by name (`artists_reached`, `find_artist`), each
-      drawn as it lands (`Shown::InPart`), so the artists' request, last, delays neither the songs nor
+      `songs_asked` names words worth it; then `reach_out`: songs (`find_songs`), then albums
+      (`find_albums`), then artists by name (`find_artist`), each
+      drawn as it lands (`SearchStanding::InPart`), so the artists' request, last, delays neither the songs nor
       the albums. While a chain is out (`reaching_out`) the text is `owed`; a chain whose text was typed
       past drops its later halves
       (`a_search_typed_past_does_not_ask_musicbrainz_for_its_albums_or_artists`). Only a whole answer is
       remembered (`found_in_part`); a refused albums or artists half ends the chain, leaves what was
-      found drawn and says so (`refused_in_part`, `Shown::Refused`: `unreached_for`, *Try again*), and
+      found drawn and says so (`SearchStanding::Refused`: `unreached_for`, *Try again*), and
       is asked again (`songs_found_stand_where_musicbrainz_refused_the_albums_which_are_asked_for_again`,
       `artists_musicbrainz_refused_say_so_beside_what_was_found_and_are_asked_for_again`). Enter
       (`ask_elsewhere_now`) skips the settle.

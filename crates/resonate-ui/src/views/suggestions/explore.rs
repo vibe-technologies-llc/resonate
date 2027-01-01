@@ -24,6 +24,7 @@ use crate::{
         kit::{self, Casts as _, EndsInAnEllipsis as _, Press, Reading as _, Tone},
         listing,
         mosaic::{self, Mosaic},
+        offered::EXPLORED,
         pointed::{self, LitUnderThePointer as _},
         root::{RootView, framed_cover, row},
         scrollbar::Scrollbars,
@@ -309,19 +310,7 @@ impl RootView {
     }
 
     pub(crate) fn explore_can_download(&self, offer: &ExploreOffer, cx: &Context<Self>) -> bool {
-        let app = cx.global::<ResonateApp>();
-        !app.online.explore_disabled
-            && app.online.enabled
-            && app
-                .sourcing
-                .providers(&app.online, crate::settings::Asking::EveryProvider)
-                .song_catalogs()
-                .iter()
-                .any(|catalog| {
-                    catalog.keeps()
-                        && catalog.namespace() == offer.catalog
-                        && catalog.service().scheme() == offer.location.source()
-                })
+        self.explore_enabled(cx) && self.can_download_offer(offer, cx)
     }
 
     pub(crate) fn download_explored(&mut self, offer: &ExploreOffer, cx: &mut Context<Self>) {
@@ -1050,85 +1039,15 @@ impl RootView {
         offer: &ExploreOffer,
         cx: &mut Context<Self>,
     ) -> Stateful<Div> {
-        let queued = self.library.read(cx).is_explored_queued(&offer.location);
-        let art = self.server.update(cx, |server, cx| {
-            server.cover_of_offer(offer, Drawn::InARow, cx)
-        });
-        let cover = framed_cover(art, theme::row_cover());
-        let title = SharedString::from(offer.song.title.clone());
-        let artist = SharedString::from(offer.song.artist_line().unwrap_or_default());
-        let album = SharedString::from(offer.song.album.clone().unwrap_or_default());
-        let source = SharedString::from(offer.service.clone());
-        let length = offer.song.length.map(format::spanned).unwrap_or_default();
         let offers = all_offers.to_vec();
-        let saving = offer.clone();
-        let downloads = offer.keeps;
-        let fitted = self.rooms.columns_fit.shown();
 
-        row(false)
-            .id(("explore-song", index))
-            .debug_selector(move || format!("explore-song-{index}"))
-            .listed_as(|| spoken::song(&title, Some(&artist)))
-            .cursor_pointer()
-            .hover(|entry| entry.bg(rgb(theme::hover())))
-            .child(listing::number_cell(SharedString::from(
-                (index + 1).to_string(),
-            )))
-            .child(cover)
-            .child(listing::title_cell(
-                title.clone(),
-                resonate_library::Lit::new(),
-                false,
-            ))
-            .child(listing::artist_cell(
-                div().truncate().ends_in_an_ellipsis().child(artist),
-            ))
-            .when(fitted.album, |entry| {
-                entry.child(listing::album_cell(album))
-            })
-            .when(fitted.format, |entry| {
-                entry.child(
-                    div()
-                        .w(px(theme::row_format()))
-                        .flex_none()
-                        .truncate()
-                        .ends_in_an_ellipsis()
-                        .child(kit::figure(source)),
-                )
-            })
-            .child(
-                browser::controls_place_of(listing::ControlsRoom::A_TRACKS.before_the_length).when(
-                    downloads || queued,
-                    |cell| {
-                        cell.child(if queued {
-                            kit::mark_when(
-                                Press::Greyed,
-                                ("explore-queued", index),
-                                Icon::Check,
-                                words::suggestions::explore_downloaded_song(title.as_str()),
-                                "explore-row",
-                            )
-                        } else {
-                            self.in_the_pane_ring(
-                                kit::icon_button(
-                                    ("explore-download", index),
-                                    Icon::Download,
-                                    words::suggestions::explore_download_song(title.as_str()),
-                                ),
-                                move |this, _, cx| {
-                                    cx.stop_propagation();
-                                    this.download_explored(&saving, cx);
-                                },
-                                cx,
-                            )
-                        })
-                    },
-                ),
-            )
-            .child(listing::length_cell(SharedString::from(length)))
-            .on_click(cx.listener(move |this, _, _, cx| {
-                this.play_explored_playlist(&offers, index, false, cx);
-            }))
+        self.offer_row(
+            &EXPLORED,
+            index,
+            offer,
+            move |this, cx| this.play_explored_playlist(&offers, index, false, cx),
+            cx,
+        )
     }
 
     fn explore_mosaic(

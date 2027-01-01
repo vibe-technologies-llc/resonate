@@ -139,6 +139,14 @@ impl RootView {
                 TopEntry::ArtistFound(0)
             }
 
+            Some(SearchShows::Albums) if !library.offered().albums.is_empty() => {
+                TopEntry::AlbumOffered(0)
+            }
+
+            Some(SearchShows::Artists) if !library.offered().artists.is_empty() => {
+                TopEntry::ArtistOffered(0)
+            }
+
             _ => return false,
         };
 

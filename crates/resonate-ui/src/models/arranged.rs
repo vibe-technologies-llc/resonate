@@ -83,7 +83,8 @@ pub(super) fn held_at(rows: &[ListedRow], row: usize) -> Option<usize> {
         ListedRow::Disc(_)
         | ListedRow::Missing(_)
         | ListedRow::NotHeld(_)
-        | ListedRow::Found(_) => None,
+        | ListedRow::Found(_)
+        | ListedRow::Offered(_) => None,
     }
 }
 
@@ -92,6 +93,7 @@ pub(super) struct Reaching {
     pub(super) held: usize,
     pub(super) whole: bool,
     pub(super) found: usize,
+    pub(super) offered: usize,
 }
 
 pub(super) fn kept_before_the_rest(kept: &[Found], rest: &[Found]) -> Vec<Found> {
@@ -157,16 +159,22 @@ pub(super) fn albums_kept_before_the_rest(
 }
 
 pub(super) fn beyond_the_listing(reaching: Reaching) -> Vec<ListedRow> {
-    let Reaching { held, whole, found } = reaching;
+    let Reaching {
+        held,
+        whole,
+        found,
+        offered,
+    } = reaching;
 
-    if !whole || found == 0 {
+    if !whole || found + offered == 0 {
         return Vec::new();
     }
 
     (0..held)
         .map(ListedRow::Held)
-        .chain([ListedRow::NotHeld(found)])
+        .chain([ListedRow::NotHeld(found + offered)])
         .chain((0..found).map(ListedRow::Found))
+        .chain((0..offered).map(ListedRow::Offered))
         .collect()
 }
 
@@ -231,7 +239,8 @@ pub(super) fn held_in(rows: &[ListedRow]) -> Vec<usize> {
             ListedRow::Disc(_)
             | ListedRow::Missing(_)
             | ListedRow::NotHeld(_)
-            | ListedRow::Found(_) => None,
+            | ListedRow::Found(_)
+            | ListedRow::Offered(_) => None,
         })
         .collect()
 }

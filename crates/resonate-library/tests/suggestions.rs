@@ -9,7 +9,8 @@ use parking_lot::Mutex;
 use resonate_core::{AlbumId, SourceId, SuggestionAlgorithm};
 use resonate_library::{
     AlbumQuery, CoverArt, ExploreSources, Favoured, ImageFormat, KeptSong, Library, Result,
-    SavedQuery, Search, SortOrder, Sources, TrackQuery,
+    SavedQuery, Search, SearchOrder, SearchSource, SearchStanding, SearchWalk, Searchers,
+    ServiceKind, SortOrder, Sources, TrackQuery, songs_asked,
 };
 use resonate_providers::{Error as ProvidedError, ProviderOp, Providers, Result as ProvidedResult};
 
@@ -477,6 +478,54 @@ fn explore_song(id: &str, title: &str, artist: &str) -> resonate_providers::Song
     song.length = Some(Duration::from_secs(1));
     song.suffix = Some("wav".to_owned());
     song
+}
+
+#[test]
+fn a_ranked_service_answers_a_search_with_only_what_the_library_does_not_hold() -> Result<()> {
+    let (tree, library) = a_music_folder()?;
+
+    held_as(&tree, "held.wav", "Held Song", RATE as usize);
+    scan(&library, &options(&tree))?;
+
+    let tidal = Arc::new(ExploreCatalog::with(
+        "tidal",
+        vec![
+            explore_song("held", "Held Song", "The Orbiters"),
+            explore_song("new", "A New Song", "The Orbiters"),
+        ],
+    ));
+    let catalogs = [tidal.named("tidal")];
+    let order = SearchOrder::of([
+        SearchSource::Service(ServiceKind::AppleMusic),
+        SearchSource::Service(ServiceKind::Tidal),
+        SearchSource::MusicBrainz,
+    ]);
+
+    let searchers = Searchers::ranked(&order, None, &catalogs);
+
+    assert_eq!(
+        searchers.sources().collect::<Vec<_>>(),
+        [SearchSource::Service(ServiceKind::Tidal)]
+    );
+
+    let asked = songs_asked("song the orbiters").expect("words worth asking");
+    let step = searchers
+        .begin(asked)
+        .and_then(SearchWalk::step)
+        .expect("a service to ask");
+    let offers = library.offers_not_held(step.answer.offers)?;
+
+    assert_eq!(step.standing, SearchStanding::Whole);
+    assert_eq!(
+        offers
+            .songs
+            .iter()
+            .map(|offer| offer.song.title.as_str())
+            .collect::<Vec<_>>(),
+        ["A New Song"]
+    );
+    assert_eq!(*tidal.searched.lock(), ["song the orbiters"]);
+    Ok(())
 }
 
 #[test]

@@ -1,5 +1,6 @@
 use resonate_library::{
-    Hosting, Reachable, ServiceKind, ServiceOrder, TidalLogin, YoutubeMusicLogin,
+    Hosting, Reachable, SearchOrder, SearchSource, ServiceKind, ServiceOrder, TidalLogin,
+    YoutubeMusicLogin,
 };
 use resonate_providers::{Backends, Roles};
 
@@ -114,6 +115,49 @@ fn an_order_of_the_providers_that_is_not_a_list_of_words_is_refused() {
             refused,
             Error::ConfigType {
                 key: ConfigKey::ProviderOrder,
+                ..
+            }
+        ));
+    }
+}
+
+#[test]
+fn a_search_asks_the_sources_named_in_their_order_and_passes_over_the_unknown() {
+    let config =
+        read("search-order = [\"apple-music\", \"gramophone\", \" ytmusic \", \"musicbrainz\"]")
+            .expect("a well formed document");
+
+    assert_eq!(
+        config.search_order.sources(),
+        [
+            SearchSource::Service(ServiceKind::AppleMusic),
+            SearchSource::Service(ServiceKind::YoutubeMusic),
+            SearchSource::MusicBrainz,
+        ]
+    );
+    assert_eq!(Config::default().search_order, SearchOrder::default());
+    assert_eq!(
+        SearchOrder::default().sources(),
+        [SearchSource::MusicBrainz]
+    );
+}
+
+#[test]
+fn a_search_order_naming_no_source_keeps_a_search_to_the_library() {
+    let config = read("search-order = []").expect("a well formed document");
+
+    assert!(config.search_order.sources().is_empty());
+}
+
+#[test]
+fn a_search_order_that_is_not_a_list_of_words_is_refused() {
+    for mistyped in ["search-order = \"musicbrainz\"", "search-order = [3]"] {
+        let refused = read(mistyped).expect_err("not a list of words");
+
+        assert!(matches!(
+            refused,
+            Error::ConfigType {
+                key: ConfigKey::SearchOrder,
                 ..
             }
         ));

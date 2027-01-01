@@ -18,6 +18,7 @@ mod tracks;
 pub(crate) use self::{
     artist_overview::DiscographyFilter,
     artists::portrait_frame,
+    grid::CELL_GROUP,
     heading::{ArtistShows, year_of},
     menus::{
         AlbumMenu, ArtistMenu, album_menu_of, artist_found_menu, artist_menu_of, copy_names,

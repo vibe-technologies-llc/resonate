@@ -56,15 +56,15 @@ use resonate_core::{
     AlbumId, ArtistId, Gate, MediaLocation, PlaylistId, ReleaseTrackId, TrackId, WantId,
 };
 use resonate_library::{
-    Album, AlbumFound, AlbumMatch, AlbumNotHeld, AlbumOrder, Artist, ArtistDetail, ArtistFound,
-    ArtistMatch, ArtistOrder, ArtistTopTrack, ArtistTotals, CatalogStamp, Day, DeliveryFolder,
-    Direction, EnrichProgress, EnrichSummary, Favoured, Fingerprinters, Found, GroupRelease,
-    Habits, HeldReleaseTrack, HiddenTracks, ImportProgress, ImportSummary, KeepStopped,
-    KeepSummary, KeptList, Layout, Learning, Library, Listen, Mbid, Meant, Measured, Missing,
-    MissingTrack, MostListened, NamedPlaylist, NewRelease, OrganiseProgress, OrganiseSummary,
-    Playlist, PlaylistEntry, PlaylistOrder, PollOptions, PollProgress, PollStats, RecordingMatch,
-    Reference, ReleaseDetail, RetagProgress, RetagSummary, SavedQuery, ScanProgress, Search,
-    SongsAsked, SortOrder, Sought, Statistics, Suggestion, Sung, Track, UnheldRelease, Window,
+    Album, AlbumFound, AlbumNotHeld, AlbumOrder, Artist, ArtistDetail, ArtistFound, ArtistOrder,
+    ArtistTopTrack, ArtistTotals, CatalogStamp, Day, DeliveryFolder, Direction, EnrichProgress,
+    EnrichSummary, Favoured, Fingerprinters, Found, GroupRelease, Habits, HeldReleaseTrack,
+    HiddenTracks, ImportProgress, ImportSummary, KeepStopped, KeepSummary, KeptList, Layout,
+    Learning, Library, Listen, Mbid, Meant, Measured, Missing, MissingTrack, MostListened,
+    NamedPlaylist, NewRelease, Offers, OrganiseProgress, OrganiseSummary, Playlist, PlaylistEntry,
+    PlaylistOrder, PollOptions, PollProgress, PollStats, Reference, ReleaseDetail, RetagProgress,
+    RetagSummary, SavedQuery, ScanProgress, Search, SearchAnswer, SearchSource, SongsAsked,
+    SortOrder, Sought, Statistics, Suggestion, Sung, Track, UnheldRelease, Window,
 };
 use resonate_providers::WhyAway;
 
@@ -363,17 +363,9 @@ impl WantsRead {
 }
 
 #[derive(Clone)]
-struct Answer {
-    songs: Arc<[RecordingMatch]>,
-    albums: Arc<[AlbumMatch]>,
-    artists: Arc<[ArtistMatch]>,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Shown {
-    InPart,
-    Whole,
-    Refused,
+struct Answered {
+    by: SearchSource,
+    answer: SearchAnswer,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -383,6 +375,7 @@ pub enum ListedRow {
     Missing(usize),
     NotHeld(usize),
     Found(usize),
+    Offered(usize),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -1019,7 +1012,10 @@ struct Enrichment {
 
 struct Outreach {
     asking: Option<String>,
-    answers: Recent<SongsAsked, Answer>,
+    answers: Recent<SongsAsked, Answered>,
+    sources: Vec<SearchSource>,
+    by: Option<SearchSource>,
+    unreached: Vec<SearchSource>,
     meant: Option<Meant>,
     as_typed: bool,
     reaching_out: Option<SongsAsked>,
@@ -1038,6 +1034,9 @@ struct Unheld {
     found_for: Option<String>,
     found_in_part: bool,
     narrowed: Arc<[Found]>,
+    offers: Offers,
+    offers_narrowed: Offers,
+    offered: Offers,
     kept_songs: Arc<[Found]>,
     kept_albums: Arc<[AlbumFound]>,
     kept_for: Option<String>,
@@ -1433,6 +1432,9 @@ impl LibraryModel {
             outreach: Outreach {
                 asking: None,
                 answers: Recent::new(ANSWERS_HELD),
+                sources: Vec::new(),
+                by: None,
+                unreached: Vec::new(),
                 meant: None,
                 as_typed: false,
                 reaching_out: None,
@@ -1450,6 +1452,9 @@ impl LibraryModel {
                 found_for: None,
                 found_in_part: false,
                 narrowed: Arc::default(),
+                offers: Offers::default(),
+                offers_narrowed: Offers::default(),
+                offered: Offers::default(),
                 kept_songs: Arc::default(),
                 kept_albums: Arc::default(),
                 kept_for: None,

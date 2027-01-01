@@ -27,6 +27,7 @@ pub(crate) mod menu;
 mod missing;
 mod mosaic;
 mod now_playing;
+pub(crate) mod offered;
 mod part;
 mod party;
 mod party_offer;

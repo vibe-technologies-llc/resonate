@@ -1,6 +1,8 @@
+use std::sync::Arc;
+
 use ahash::AHashSet;
 use resonate_core::ArtistId;
-use rusqlite::{OptionalExtension as _, params, types::Value};
+use rusqlite::{OptionalExtension as _, params, params_from_iter, types::Value};
 
 use super::{
     Library,
@@ -14,7 +16,8 @@ use super::{
 use crate::{
     ALBUMS_FOUND_ELSEWHERE_AT_MOST, ARTISTS_FOUND_ELSEWHERE_AT_MOST, AlbumFound, AlbumMatch,
     ArtistDetail, ArtistFound, ArtistMatch, ArtistRelease, Error, Found, Genre, MissingTrack,
-    RecordingMatch, Reference, Result, Search, StoreOp, Sung, TrackQuery, elsewhere, enrich, store,
+    Offers, RecordingMatch, Reference, Result, Search, StoreOp, Sung, TrackQuery, elsewhere,
+    enrich, store,
 };
 
 impl Library {
@@ -209,6 +212,60 @@ impl Library {
         }
 
         Ok(unheld)
+    }
+
+    pub fn offers_not_held(&self, offers: Offers) -> Result<Offers> {
+        let Offers {
+            songs,
+            albums,
+            artists,
+        } = offers;
+        let songs = self.songs_offered_not_held(songs)?;
+
+        self.inner.read(|connection| {
+            let held = |sql: &str, named: &[String]| -> Result<bool> {
+                connection
+                    .query_row(sql, params_from_iter(named), |row| row.get(0))
+                    .map_err(|source| Error::store(StoreOp::Query, source))
+            };
+            let mut unheld_albums = Vec::new();
+            let mut unheld_artists = Vec::new();
+
+            for offered in albums.iter() {
+                let title = store::words_of(&offered.album.name);
+                let artist =
+                    store::folded_letters(offered.album.artist.as_deref().unwrap_or_default());
+
+                if !held(
+                    "SELECT EXISTS (SELECT 1 FROM albums a
+                                     WHERE a.found_elsewhere IS NULL
+                                       AND words_of(a.title) = ?1
+                                       AND a.artist_id IN
+                                           (SELECT id FROM artists WHERE key = ?2))",
+                    &[title, artist],
+                )? {
+                    unheld_albums.push(offered.clone());
+                }
+            }
+
+            for offered in artists.iter() {
+                let named = store::folded_letters(&offered.artist.name);
+
+                if !held(
+                    "SELECT EXISTS (SELECT 1 FROM artists
+                                     WHERE found_elsewhere IS NULL AND key = ?1)",
+                    &[named],
+                )? {
+                    unheld_artists.push(offered.clone());
+                }
+            }
+
+            Ok(Offers {
+                songs: Arc::clone(&songs),
+                albums: unheld_albums.into(),
+                artists: unheld_artists.into(),
+            })
+        })
     }
 
     pub fn open_artist_found(

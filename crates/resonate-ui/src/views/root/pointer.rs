@@ -9,8 +9,9 @@ use resonate_library::ArtistFound;
 
 use super::{Pane, Pointer, RootView, UnderThePointer};
 use crate::{
-    Selection,
+    ResonateApp, Selection,
     serial::Serial,
+    serving::Place,
     theme,
     views::{
         browser::{ArtistShows, DiscographyFilter},
@@ -261,6 +262,23 @@ impl RootView {
             });
         })
         .detach();
+    }
+
+    pub(crate) fn open_beyond_the_search(&mut self, place: Place, cx: &mut Context<Self>) {
+        if !Pane::Server.is_there(
+            cx.global::<ResonateApp>().tabs,
+            self.server.read(cx).is_open(),
+        ) {
+            return;
+        }
+
+        let leaving = self.here_now(cx);
+
+        self.footsteps
+            .update(cx, |footsteps, _| footsteps.stepped_from(leaving));
+        self.server
+            .update(cx, |server, cx| server.open_from_beyond(place, cx));
+        self.set_pane(Pane::Server, cx);
     }
 
     pub(crate) fn opened(&mut self, selection: Selection, cx: &mut Context<Self>) {

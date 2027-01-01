@@ -1,20 +1,58 @@
 use std::{borrow::Cow, sync::Arc, time::Duration};
 
+use ahash::AHashSet;
 use gpui::{Context, Task};
 use resonate_library::{
-    AlbumFound, AlbumMatch, AlbumNotHeld, ArtistFound, ArtistMatch, Found, RecordingMatch,
-    SongsAsked, albums_still_answering, artists_still_answering, songs_asked, still_answering,
-    weighed_for,
+    AlbumFound, AlbumNotHeld, ArtistFound, Found, Library, Offers, SearchAnswer, SearchOrder,
+    SearchSource, SearchStanding, SearchStep, SearchWalk, Searchers, SongsAsked,
+    albums_still_answering, artists_still_answering, folded_letters, songs_asked, still_answering,
 };
+use resonate_providers::{Providers, Role};
 
 use super::{
-    Answer, Beyond, LibraryModel, ListedRow, Selection, Shown, Wanted,
+    ANSWERS_HELD, Answered, Beyond, LibraryModel, ListedRow, Selection, Wanted,
     arranged::{
         Reaching, album_rows, albums_kept_before_the_rest, beyond_the_listing, elsewhere_standing,
         kept_before_the_rest, songs_of_the_artist_shown,
     },
 };
-use crate::downloads::Download;
+use crate::{ResonateApp, downloads::Download, recent::Recent, settings::Asking, views::Pane};
+
+struct Weighed {
+    found: Arc<[Found]>,
+    artists: Arc<[ArtistFound]>,
+    albums: Arc<[AlbumFound]>,
+    offers: Offers,
+}
+
+impl Weighed {
+    fn against(library: &Library, answer: SearchAnswer, browsed: bool, text: &str) -> Self {
+        let SearchAnswer {
+            songs,
+            albums,
+            artists,
+            offers,
+        } = answer;
+        let offers = match browsed {
+            true => offers,
+            false => offers.songs_alone(),
+        };
+
+        Self {
+            artists: weighed(library.unheld_artists_among(&artists, &songs, text)).into(),
+            albums: weighed(library.unheld_albums_among(&albums, text)).into(),
+            found: weighed(library.unheld_among(songs.to_vec(), songs_asked(text).as_ref())).into(),
+            offers: weighed(library.offers_not_held(offers)),
+        }
+    }
+}
+
+fn weighed<T: Default>(read: resonate_library::Result<T>) -> T {
+    read.inspect_err(|error| {
+        tracing::warn!(%error, "what was found elsewhere could not be weighed against the catalog");
+    })
+    .unwrap_or_default()
+}
 
 impl LibraryModel {
     pub(super) fn restate_the_listing(&mut self) {
@@ -33,12 +71,14 @@ impl LibraryModel {
                 held: listing.len(),
                 whole: listing.len() as u64 >= u64::from(self.browse.scoped_measured.rows),
                 found: self.unheld.shown.len(),
+                offered: 0,
             })
             .into(),
             Selection::Everything => beyond_the_listing(Reaching {
                 held: listing.len(),
                 whole: listing.len() as u64 >= u64::from(self.browse.tracks_measured.rows),
                 found: self.searched_found(),
+                offered: self.offered().songs.len(),
             })
             .into(),
         };
@@ -57,13 +97,14 @@ impl LibraryModel {
         }
 
         elsewhere_standing(
-            self.unheld.shown.len(),
+            self.unheld.shown.len() + self.unheld.offered.songs.len(),
             self.is_asking_elsewhere(),
             self.is_unreached(),
         )
     }
 
     fn restate_what_was_found(&mut self) {
+        self.unheld.offered = self.offers_here();
         self.unheld.albums_shown =
             albums_kept_before_the_rest(&self.kept_albums_here(), &self.albums_found_here()).into();
         self.unheld.shown = match self.selection {
@@ -82,6 +123,52 @@ impl LibraryModel {
         };
     }
 
+    fn offers_here(&self) -> Offers {
+        if self.selection != Selection::Everything || self.query.is_empty() {
+            return Offers::default();
+        }
+
+        let offers = match self.unheld.found_for.as_deref() {
+            Some(asked) if asked == self.query => &self.unheld.offers,
+            Some(_) | None if self.is_asking_elsewhere() => &self.unheld.offers_narrowed,
+            Some(_) | None => return Offers::default(),
+        };
+        let held: AHashSet<(String, String)> = match offers.songs.is_empty() {
+            true => AHashSet::new(),
+
+            false => self
+                .browse
+                .tracks
+                .iter()
+                .filter_map(|track| {
+                    let artist = track.artist.as_deref()?;
+                    Some((folded_letters(&track.title), folded_letters(artist)))
+                })
+                .collect(),
+        };
+
+        let songs = offers.songs.iter().filter(|offer| {
+            let title = folded_letters(&offer.song.title);
+            let artists = offer.song.artists.as_ref();
+
+            !artists.is_some_and(|artists| {
+                [artists.joined(), artists.lead().to_owned()]
+                    .iter()
+                    .any(|artist| held.contains(&(title.clone(), folded_letters(artist))))
+            })
+        });
+
+        Offers {
+            songs: songs.cloned().collect(),
+            albums: Arc::clone(&offers.albums),
+            artists: Arc::clone(&offers.artists),
+        }
+    }
+
+    pub fn offered(&self) -> &Offers {
+        &self.unheld.offered
+    }
+
     fn is_listed_as_held(&self, found: &Found) -> bool {
         let Some(held) = self
             .delivered
@@ -96,9 +183,13 @@ impl LibraryModel {
         self.browse.tracks.iter().any(|track| track.id == held)
     }
 
+    fn is_kept_shown(&self) -> bool {
+        self.can_enrich() && !self.query.is_empty() && self.musicbrainz_answers()
+    }
+
     fn kept_here(&self) -> Cow<'_, [Found]> {
         match self.unheld.kept_for.as_deref() {
-            Some(_) if !self.can_enrich() || self.query.is_empty() => Cow::Borrowed(&[]),
+            Some(_) if !self.is_kept_shown() => Cow::Borrowed(&[]),
             Some(asked) if asked == self.query => Cow::Borrowed(&self.unheld.kept_songs),
             Some(_) => Cow::Owned(still_answering(&self.unheld.kept_songs, &self.query)),
             None => Cow::Borrowed(&[]),
@@ -107,7 +198,7 @@ impl LibraryModel {
 
     fn kept_albums_here(&self) -> Cow<'_, [AlbumFound]> {
         match self.unheld.kept_for.as_deref() {
-            Some(_) if !self.can_enrich() || self.query.is_empty() => Cow::Borrowed(&[]),
+            Some(_) if !self.is_kept_shown() => Cow::Borrowed(&[]),
             Some(asked) if asked == self.query => Cow::Borrowed(&self.unheld.kept_albums),
             Some(_) => Cow::Owned(albums_still_answering(
                 &self.unheld.kept_albums,
@@ -183,20 +274,101 @@ impl LibraryModel {
             ListedRow::Disc(_)
             | ListedRow::Held(_)
             | ListedRow::Missing(_)
-            | ListedRow::NotHeld(_) => None,
+            | ListedRow::NotHeld(_)
+            | ListedRow::Offered(_) => None,
         }
+    }
+
+    pub fn offered_at(&self, row: usize) -> Option<usize> {
+        match self.browse.rows.get(row)? {
+            ListedRow::Offered(at) => Some(*at),
+            ListedRow::Disc(_)
+            | ListedRow::Held(_)
+            | ListedRow::Missing(_)
+            | ListedRow::NotHeld(_)
+            | ListedRow::Found(_) => None,
+        }
+    }
+
+    pub fn searched_by(&self) -> SearchSource {
+        self.outreach
+            .by
+            .or_else(|| self.outreach.sources.first().copied())
+            .unwrap_or(SearchSource::MusicBrainz)
+    }
+
+    pub fn unreached(&self) -> &[SearchSource] {
+        match self.unheld.found_for.as_deref() == Some(self.query.as_str()) {
+            true => &self.outreach.unreached,
+            false => &[],
+        }
+    }
+
+    pub fn sources_unreached(&self) -> String {
+        match self.unreached() {
+            [] => self.searched_by().title().to_owned(),
+
+            unreached => unreached
+                .iter()
+                .map(|source| source.title())
+                .collect::<Vec<_>>()
+                .join(", "),
+        }
+    }
+
+    fn musicbrainz_answers(&self) -> bool {
+        self.outreach.by.or(self.outreach.sources.first().copied())
+            == Some(SearchSource::MusicBrainz)
+    }
+
+    fn searchers(&mut self, cx: &Context<Self>) -> Searchers {
+        let searchers = match cx.try_global::<ResonateApp>() {
+            _ if !self.choices.online => Searchers::default(),
+
+            Some(app) => {
+                let order = &app.online.search_order;
+                let asks_a_service = order
+                    .sources()
+                    .iter()
+                    .any(|source| *source != SearchSource::MusicBrainz);
+
+                let providers = asks_a_service
+                    .then(|| app.sourcing.providers(&app.online, Asking::EveryProvider));
+                let catalogs = providers.as_ref().map_or(&[][..], Providers::song_catalogs);
+
+                Searchers::ranked(order, self.reference.as_ref(), catalogs)
+            }
+
+            None => Searchers::ranked(&SearchOrder::default(), self.reference.as_ref(), &[]),
+        };
+        let sources: Vec<SearchSource> = searchers.sources().collect();
+
+        if self.outreach.sources != sources {
+            self.outreach.sources = sources;
+            self.outreach.by = None;
+            self.outreach.answers = Recent::new(ANSWERS_HELD);
+        }
+        searchers
+    }
+
+    pub fn search_sources_moved(&mut self, cx: &mut Context<Self>) {
+        self.outreach.answers = Recent::new(ANSWERS_HELD);
+        self.outreach.unreached_for = None;
+        self.outreach.by = None;
+        self.unheld.found_for = None;
+        self.unheld._reaching = Task::ready(());
+        self.outreach.reaching_out = None;
+        self.ask_elsewhere_after(Duration::ZERO, cx);
+        self.restate_the_listing();
+        cx.notify();
     }
 
     pub(super) fn ask_elsewhere_after(&mut self, settling: Duration, cx: &mut Context<Self>) {
         let text = self.query.clone();
+        let reachable = !text.is_empty() && !self.searchers(cx).is_empty();
+
         let words = match songs_asked(&text) {
-            Some(words)
-                if self.choices.online
-                    && self.reference.is_some()
-                    && self.selection == Selection::Everything =>
-            {
-                words
-            }
+            Some(words) if reachable && self.selection == Selection::Everything => words,
 
             Some(_) | None => {
                 self.stop_asking_elsewhere();
@@ -210,11 +382,13 @@ impl LibraryModel {
         }
 
         self.unheld.narrowed = still_answering(&self.unheld.found, &text).into();
+        self.unheld.offers_narrowed = self.unheld.offers.still_answering(&text);
         self.outreach.asking = Some(text);
 
         if let Some(answered) = self.outreach.answers.get(&words).cloned() {
             self.unheld._finding = Task::ready(());
-            self.show_answer(answered, Shown::Whole, cx);
+            self.outreach.unreached.clear();
+            self.show_answer(answered, SearchStanding::Whole, cx);
             return;
         }
 
@@ -231,6 +405,7 @@ impl LibraryModel {
         self.outreach.asking = None;
         self.outreach.owed = None;
         self.unheld.narrowed = Arc::default();
+        self.unheld.offers_narrowed = Offers::default();
         self.unheld._finding = Task::ready(());
         self.unheld._showing = Task::ready(());
     }
@@ -247,13 +422,15 @@ impl LibraryModel {
         let Some(words) = songs_asked(&text) else {
             return;
         };
+        let searchers = self.searchers(cx);
 
         if let Some(answered) = self.outreach.answers.get(&words).cloned() {
-            self.show_answer(answered, Shown::Whole, cx);
+            self.outreach.unreached.clear();
+            self.show_answer(answered, SearchStanding::Whole, cx);
             return;
         }
 
-        let Some(reference) = self.reference.clone().filter(|_| self.choices.online) else {
+        let Some(walk) = searchers.begin(words.clone()) else {
             self.stop_asking_elsewhere();
             return;
         };
@@ -264,41 +441,31 @@ impl LibraryModel {
         }
 
         self.outreach.reaching_out = Some(words.clone());
+        self.outreach.unreached.clear();
+
+        if self.outreach.by != walk.asking() {
+            self.outreach.by = walk.asking();
+            self.restate_the_listing();
+            cx.notify();
+        }
 
         self.unheld._reaching = cx.spawn(async move |this, cx| {
-            let asked = words.clone();
-            let asking = Arc::clone(&reference);
+            let mut walking = Some(walk);
 
-            let songs = cx
-                .background_executor()
-                .spawn(async move { asking.find_songs(&asked) })
-                .await;
-            let Ok(Some(songs)) = this.update(cx, |this, cx| this.songs_reached(&words, songs, cx))
-            else {
-                return;
-            };
-            let asked = words.words.clone();
-            let asking = Arc::clone(&reference);
+            while let Some(walk) = walking.take() {
+                let step = cx
+                    .background_executor()
+                    .spawn(async move { walk.step() })
+                    .await;
+                let Some(step) = step else {
+                    return;
+                };
 
-            let albums = cx
-                .background_executor()
-                .spawn(async move { asking.find_albums(&asked) })
-                .await;
-            let Ok(Some(reached)) = this.update(cx, |this, cx| {
-                this.albums_reached(&words, songs, albums, cx)
-            }) else {
-                return;
-            };
-            let asked = words.words.clone();
-
-            let artists = cx
-                .background_executor()
-                .spawn(async move { reference.find_artist(&asked) })
-                .await;
-
-            let _ = this.update(cx, |this, cx| {
-                this.artists_reached(words, reached, artists, cx)
-            });
+                walking = this
+                    .update(cx, |this, cx| this.search_stepped(&words, step, cx))
+                    .ok()
+                    .flatten();
+            }
         });
     }
 
@@ -311,142 +478,65 @@ impl LibraryModel {
             .is_some_and(|asked| asked == *words)
     }
 
-    fn songs_reached(
+    fn search_stepped(
         &mut self,
         words: &SongsAsked,
-        answered: resonate_library::Result<Vec<RecordingMatch>>,
+        step: SearchStep,
         cx: &mut Context<Self>,
-    ) -> Option<Arc<[RecordingMatch]>> {
+    ) -> Option<SearchWalk> {
+        let SearchStep {
+            by,
+            answer,
+            standing,
+            unreached,
+            failed,
+            onward,
+        } = step;
         let current = self.is_still_asked(words);
-        match answered {
-            Ok(songs) if current => {
-                let songs: Arc<[RecordingMatch]> = weighed_for(words, songs).into();
 
-                self.show_answer(
-                    Answer {
-                        songs: Arc::clone(&songs),
-                        albums: Arc::default(),
-                        artists: Arc::default(),
-                    },
-                    Shown::InPart,
-                    cx,
+        let answered = Answered { by, answer };
+
+        match failed {
+            Some(error) if current => {
+                tracing::warn!(%error, source = by.key(), "a search could not be asked elsewhere");
+            }
+
+            Some(error) => {
+                tracing::debug!(
+                    %error,
+                    source = by.key(),
+                    "a search typed past could not be asked elsewhere"
                 );
-                Some(songs)
             }
 
-            Ok(_) => {
-                self.reach_out_for_what_is_owed(cx);
-                None
-            }
-
-            Err(error) if current => {
-                tracing::warn!(%error, "a search could not be asked elsewhere");
-                self.outreach.reaching_out = None;
-                self.outreach.unreached_for = self.outreach.asking.take();
-                self.unheld.narrowed = Arc::default();
-                self.outreach.owed = None;
-                self.restate_the_listing();
-                cx.notify();
-                None
-            }
-
-            Err(error) => {
-                tracing::debug!(%error, "a search typed past could not be asked elsewhere");
-                self.reach_out_for_what_is_owed(cx);
-                None
-            }
+            None => {}
         }
-    }
 
-    fn albums_reached(
-        &mut self,
-        words: &SongsAsked,
-        songs: Arc<[RecordingMatch]>,
-        answered: resonate_library::Result<Vec<AlbumMatch>>,
-        cx: &mut Context<Self>,
-    ) -> Option<Answer> {
-        let current = self.is_still_asked(words);
-        match answered {
-            Ok(albums) if current => {
-                let reached = Answer {
-                    songs,
-                    albums: albums.into(),
-                    artists: Arc::default(),
-                };
-
-                self.show_answer(reached.clone(), Shown::InPart, cx);
-                Some(reached)
-            }
-
-            Ok(_) => {
-                self.reach_out_for_what_is_owed(cx);
-                None
-            }
-
-            Err(error) if current => {
-                tracing::warn!(%error, "albums could not be asked elsewhere");
-                self.refused_in_part(
-                    Answer {
-                        songs,
-                        albums: Arc::default(),
-                        artists: Arc::default(),
-                    },
-                    cx,
-                );
-                None
-            }
-
-            Err(error) => {
-                tracing::debug!(%error, "albums typed past could not be asked elsewhere");
-                self.reach_out_for_what_is_owed(cx);
-                None
-            }
+        if standing == SearchStanding::Whole && unreached.is_empty() {
+            self.outreach
+                .answers
+                .insert(words.clone(), answered.clone());
         }
-    }
 
-    fn artists_reached(
-        &mut self,
-        words: SongsAsked,
-        reached: Answer,
-        answered: resonate_library::Result<Vec<ArtistMatch>>,
-        cx: &mut Context<Self>,
-    ) {
-        let current = self.is_still_asked(&words);
-        match answered {
-            Ok(artists) => {
-                let whole = Answer {
-                    artists: artists.into(),
-                    ..reached
-                };
-
-                self.outreach.answers.insert(words, whole.clone());
-
-                if current {
-                    self.outreach.reaching_out = None;
-                    self.outreach.owed = None;
-                    self.show_answer(whole, Shown::Whole, cx);
-                    return;
-                }
-
-                self.reach_out_for_what_is_owed(cx);
-            }
-
-            Err(error) if current => {
-                tracing::warn!(%error, "artists could not be asked elsewhere");
-                self.refused_in_part(reached, cx);
-            }
-
-            Err(error) => {
-                tracing::debug!(%error, "artists typed past could not be asked elsewhere");
-                self.reach_out_for_what_is_owed(cx);
-            }
+        if !current {
+            self.reach_out_for_what_is_owed(cx);
+            return None;
         }
-    }
 
-    fn refused_in_part(&mut self, reached: Answer, cx: &mut Context<Self>) {
-        self.outreach.reaching_out = None;
-        self.outreach.owed = None;
-        self.show_answer(reached, Shown::Refused, cx);
+        self.outreach.unreached = unreached;
+
+        if onward.is_none() {
+            self.outreach.reaching_out = None;
+            self.outreach.owed = None;
+        }
+
+        self.show_answer(answered, standing, cx);
+
+        if let Some(asking) = onward.as_ref().and_then(SearchWalk::asking) {
+            self.outreach.by = Some(asking);
+        }
+
+        onward
     }
 
     fn reach_out_for_what_is_owed(&mut self, cx: &mut Context<Self>) {
@@ -459,71 +549,62 @@ impl LibraryModel {
         }
     }
 
-    fn show_answer(&mut self, answered: Answer, shown: Shown, cx: &mut Context<Self>) {
+    fn show_answer(
+        &mut self,
+        answered: Answered,
+        standing: SearchStanding,
+        cx: &mut Context<Self>,
+    ) {
         let Some(text) = self.outreach.asking.clone() else {
             return;
         };
         let library = Arc::clone(&self.library);
+        let Answered { by, answer } = answered;
+        let browsed = self.is_browsed(by, cx);
 
+        self.outreach.by = Some(by);
         self.unheld._showing = cx.spawn(async move |this, cx| {
             let asked = text.clone();
-            let (found, artists, albums) = cx
+            let weighed = cx
                 .background_executor()
-                .spawn(async move {
-                    let artists = library.unheld_artists_among(
-                        &answered.artists,
-                        &answered.songs,
-                        &asked,
-                    );
-                    let albums = library.unheld_albums_among(&answered.albums, &asked);
-                    (
-                        library.unheld_among(answered.songs.to_vec(), songs_asked(&asked).as_ref()),
-                        artists,
-                        albums,
-                    )
-                })
+                .spawn(async move { Weighed::against(&library, answer, browsed, &asked) })
                 .await;
             let _ = this.update(cx, |this, cx| {
                 if this.outreach.asking.as_deref() != Some(text.as_str()) {
                     return;
                 }
 
-                if shown != Shown::InPart {
+                if standing != SearchStanding::InPart {
                     this.outreach.asking = None;
                 }
 
-                this.unheld.found_in_part = shown != Shown::Whole;
+                this.unheld.found_in_part = standing != SearchStanding::Whole;
                 this.unheld.narrowed = Arc::default();
-                this.outreach.unreached_for = (shown == Shown::Refused).then(|| text.clone());
-                this.unheld.artists_found = match artists {
-                    Ok(artists) => artists.into(),
-
-                    Err(error) => {
-                        tracing::warn!(%error, "artists found elsewhere could not be weighed against the catalog");
-                        Arc::default()
-                    }
-                };
-                this.unheld.albums_found = match albums {
-                    Ok(albums) => albums.into(),
-
-                    Err(error) => {
-                        tracing::warn!(%error, "albums found elsewhere could not be weighed against the catalog");
-                        Arc::default()
-                    }
-                };
-                this.unheld.found = match found {
-                    Ok(found) => found.into(),
-
-                    Err(error) => {
-                        tracing::warn!(%error, "songs found elsewhere could not be weighed against the catalog");
-                        Arc::default()
-                    }
-                };
+                this.unheld.offers_narrowed = Offers::default();
+                this.outreach.unreached_for =
+                    (standing == SearchStanding::Refused).then(|| text.clone());
+                this.unheld.found = weighed.found;
+                this.unheld.artists_found = weighed.artists;
+                this.unheld.albums_found = weighed.albums;
+                this.unheld.offers = weighed.offers;
                 this.unheld.found_for = Some(text);
                 this.restate_the_listing();
                 cx.notify();
             });
         });
+    }
+
+    fn is_browsed(&self, source: SearchSource, cx: &Context<Self>) -> bool {
+        match source {
+            SearchSource::MusicBrainz => false,
+
+            SearchSource::Service(service) => {
+                let app = cx.global::<ResonateApp>();
+                let roles = app.online.backends.of(service.scheme(), service.offers());
+
+                Pane::Server.is_there(app.tabs, true) && roles.has(Role::Stream)
+            }
+        }
     }
 
     pub fn is_reading_the_search(&self) -> bool {

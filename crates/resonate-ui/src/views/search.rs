@@ -7,9 +7,9 @@ use gpui::{
 use resonate_core::{AlbumId, ArtistId, ArtistsDrawn};
 use resonate_engine::Placement;
 use resonate_library::{
-    Album, AlbumFound, Artist, ArtistFound, Column, Favoured, FilledFromTheLink, FollowedLink,
-    FollowedPlaylist, FollowedProfile, Found, Linked, PlaylistLink, ProfileLink, Track, Upkeep,
-    folded_letters,
+    Album, AlbumFound, Artist, ArtistFound, Column, ExploreOffer, Favoured, FilledFromTheLink,
+    FollowedLink, FollowedPlaylist, FollowedProfile, Found, Linked, OfferedAlbum, OfferedArtist,
+    PlaylistLink, ProfileLink, SearchSource, Track, Upkeep, folded_letters,
 };
 
 use crate::{
@@ -28,7 +28,7 @@ use crate::{
         playlists::Naming,
         pointed::{self, LitUnderThePointer},
         reorder::{self, Listed, Shift, Step},
-        root::{Pane, RootView},
+        root::{Pane, RootView, framed_cover},
         scrollbar::Scrollbars,
         sorting::Ordered,
         spoken::Spoken as _,
@@ -47,6 +47,10 @@ const ARTIST_AT_THE_TOP: f32 = 96.0;
 const TOP_RESULT_CARD_WIDTH: f32 = 340.0;
 
 const TOP_RESULT_ART: f32 = 88.0;
+
+const ARTISTS_OFFERED_STRIP: &str = "search-artists-offered-strip";
+
+const ALBUMS_OFFERED_STRIP: &str = "search-albums-offered-strip";
 
 const TOP_RESULT_GROUP: &str = "top-result-card";
 
@@ -114,6 +118,9 @@ enum BestMatch {
     ArtistFound(ArtistFound),
     AlbumFound(AlbumFound),
     SongFound(Found),
+    ArtistOffered(OfferedArtist),
+    AlbumOffered(OfferedAlbum),
+    SongOffered(ExploreOffer),
 }
 
 fn match_score(name: &str, query: &str) -> u8 {
@@ -146,6 +153,7 @@ fn best_match(library: &LibraryModel) -> Option<BestMatch> {
     let artists_found = library.artists_found();
     let albums_found = library.albums_found();
     let found = library.found();
+    let offered = library.offered();
 
     let mut best: Option<(u8, u8, BestMatch)> = None;
 
@@ -206,6 +214,30 @@ fn best_match(library: &LibraryModel) -> Option<BestMatch> {
         );
     }
 
+    if let Some(artist) = offered.artists.first() {
+        weigh(
+            match_score(&artist.artist.name, query) + 1,
+            3,
+            BestMatch::ArtistOffered(artist.clone()),
+        );
+    }
+
+    if let Some(album) = offered.albums.first() {
+        weigh(
+            match_score(&album.album.name, query) + 1,
+            2,
+            BestMatch::AlbumOffered(album.clone()),
+        );
+    }
+
+    if let Some(offer) = offered.songs.first() {
+        weigh(
+            match_score(&offer.song.title, query) + 1,
+            1,
+            BestMatch::SongOffered(offer.clone()),
+        );
+    }
+
     best.map(|(_, _, chosen)| chosen)
 }
 
@@ -213,10 +245,13 @@ fn best_match(library: &LibraryModel) -> Option<BestMatch> {
 pub(crate) enum TopEntry {
     Song(usize),
     Found(usize),
+    Offered(usize),
     Artist(usize),
     ArtistFound(usize),
+    ArtistOffered(usize),
     Album(usize),
     AlbumFound(usize),
+    AlbumOffered(usize),
 }
 
 type Entered = fn(usize) -> TopEntry;
@@ -225,32 +260,43 @@ type Entered = fn(usize) -> TopEntry;
 pub(crate) struct TopRun {
     songs: usize,
     found: usize,
+    offered: usize,
     artists: usize,
     artists_found: usize,
+    artists_offered: usize,
     albums: usize,
     albums_found: usize,
+    albums_offered: usize,
 }
 
 impl TopRun {
     pub(crate) fn of(library: &LibraryModel) -> Self {
+        let offered = library.offered();
+
         Self {
             songs: library.listing().len().min(SONGS_AT_THE_TOP),
             found: library.found().len().min(FOUND_AT_THE_TOP),
+            offered: offered.songs.len().min(FOUND_AT_THE_TOP),
             artists: library.artists().len().min(STRIP_AT_MOST),
             artists_found: library.artists_found().len(),
+            artists_offered: offered.artists.len(),
             albums: library.albums().len().min(STRIP_AT_MOST),
             albums_found: library.albums_found().len(),
+            albums_offered: offered.albums.len(),
         }
     }
 
-    const fn runs(self) -> [(usize, Entered); 6] {
+    const fn runs(self) -> [(usize, Entered); 9] {
         [
             (self.songs, TopEntry::Song),
             (self.found, TopEntry::Found),
+            (self.offered, TopEntry::Offered),
             (self.artists, TopEntry::Artist),
             (self.artists_found, TopEntry::ArtistFound),
+            (self.artists_offered, TopEntry::ArtistOffered),
             (self.albums, TopEntry::Album),
             (self.albums_found, TopEntry::AlbumFound),
+            (self.albums_offered, TopEntry::AlbumOffered),
         ]
     }
 
@@ -276,15 +322,19 @@ impl TopRun {
     }
 
     pub(crate) const fn row_of(self, wanted: TopEntry) -> usize {
-        let to_artists = self.songs + self.found;
-        let to_albums = to_artists + self.artists + self.artists_found;
+        let to_artists = self.songs + self.found + self.offered;
+        let to_albums = to_artists + self.artists + self.artists_found + self.artists_offered;
+
         match wanted {
             TopEntry::Song(at) => at,
             TopEntry::Found(at) => self.songs + at,
+            TopEntry::Offered(at) => self.songs + self.found + at,
             TopEntry::Artist(at) => to_artists + at,
             TopEntry::ArtistFound(at) => to_artists + self.artists + at,
+            TopEntry::ArtistOffered(at) => to_artists + self.artists + self.artists_found + at,
             TopEntry::Album(at) => to_albums + at,
             TopEntry::AlbumFound(at) => to_albums + self.albums + at,
+            TopEntry::AlbumOffered(at) => to_albums + self.albums + self.albums_found + at,
         }
     }
 
@@ -330,7 +380,7 @@ impl TopRun {
     }
 }
 
-const STRIP_RUNS: [bool; 6] = [false, false, true, true, true, true];
+const STRIP_RUNS: [bool; 9] = [false, false, false, true, true, true, true, true, true];
 
 enum Line {
     Row(usize),
@@ -468,29 +518,32 @@ impl SearchShows {
 enum Section {
     Songs,
     Found,
+    Offered,
     Albums,
     AlbumsFound,
+    AlbumsOffered,
     Artists,
     ArtistsFound,
+    ArtistsOffered,
 }
 
 impl Section {
     const fn shows(self) -> SearchShows {
         match self {
-            Self::Songs | Self::Found => SearchShows::Songs,
-            Self::Albums | Self::AlbumsFound => SearchShows::Albums,
-            Self::Artists | Self::ArtistsFound => SearchShows::Artists,
+            Self::Songs | Self::Found | Self::Offered => SearchShows::Songs,
+            Self::Albums | Self::AlbumsFound | Self::AlbumsOffered => SearchShows::Albums,
+            Self::Artists | Self::ArtistsFound | Self::ArtistsOffered => SearchShows::Artists,
         }
     }
 
     fn label(self) -> &'static str {
         match self {
             Self::Songs => words::search::songs(),
-            Self::Found => words::search::not_in_your_library(),
+            Self::Found | Self::Offered => words::search::not_in_your_library(),
             Self::Albums => words::search::albums(),
-            Self::AlbumsFound => words::search::albums_not_held(),
+            Self::AlbumsFound | Self::AlbumsOffered => words::search::albums_not_held(),
             Self::Artists => words::search::artists(),
-            Self::ArtistsFound => words::search::artists_not_held(),
+            Self::ArtistsFound | Self::ArtistsOffered => words::search::artists_not_held(),
         }
     }
 
@@ -498,35 +551,41 @@ impl Section {
         match self {
             Self::Songs => "search-songs",
             Self::Found => "search-found",
+            Self::Offered => "search-offered",
             Self::Albums => "search-albums",
             Self::AlbumsFound => "search-albums-found",
+            Self::AlbumsOffered => "search-albums-offered",
             Self::Artists => "search-artists",
             Self::ArtistsFound => "search-artists-found",
+            Self::ArtistsOffered => "search-artists-offered",
         }
     }
 
     const fn shown(self) -> usize {
         match self {
             Self::Songs => SONGS_AT_THE_TOP,
-            Self::Found => FOUND_AT_THE_TOP,
+            Self::Found | Self::Offered => FOUND_AT_THE_TOP,
             Self::Albums | Self::Artists => STRIP_AT_MOST,
-            Self::AlbumsFound | Self::ArtistsFound => 0,
+
+            Self::AlbumsFound | Self::AlbumsOffered | Self::ArtistsFound | Self::ArtistsOffered => {
+                0
+            }
         }
     }
 
     fn see_all(self) -> &'static str {
         match self {
             Self::Songs => words::search::see_every_song(),
-            Self::Found => words::search::see_every_song_beyond(),
+            Self::Found | Self::Offered => words::search::see_every_song_beyond(),
             Self::Albums => words::search::see_every_album(),
-            Self::AlbumsFound => words::search::see_every_album_beyond(),
+            Self::AlbumsFound | Self::AlbumsOffered => words::search::see_every_album_beyond(),
             Self::Artists => words::search::see_every_artist(),
-            Self::ArtistsFound => words::search::see_every_artist_beyond(),
+            Self::ArtistsFound | Self::ArtistsOffered => words::search::see_every_artist_beyond(),
         }
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 struct Matched {
     songs: usize,
     albums: usize,
@@ -534,27 +593,36 @@ struct Matched {
     albums_found: usize,
     artists_found: usize,
     elsewhere: Option<Beyond>,
+    from: SearchSource,
+    unreached: Option<String>,
 }
 
 impl Matched {
     fn read(root: &RootView, cx: &App) -> Self {
         let library = root.library.read(cx);
+        let offered = library.offered();
+        let elsewhere = library.elsewhere();
+        let missed = !library.unreached().is_empty();
+
+        let away = missed || matches!(elsewhere, Some(Beyond::Unreached(_)));
 
         Self {
             songs: library.tracks_counted() as usize,
             albums: library.albums_counted() as usize,
             artists: library.artists_counted() as usize,
-            albums_found: library.albums_found().len(),
-            artists_found: library.artists_found().len(),
-            elsewhere: library.elsewhere(),
+            albums_found: library.albums_found().len() + offered.albums.len(),
+            artists_found: library.artists_found().len() + offered.artists.len(),
+            elsewhere,
+            from: library.searched_by(),
+            unreached: away.then(|| library.sources_unreached()),
         }
     }
 
-    const fn held(self) -> usize {
+    const fn held(&self) -> usize {
         self.songs + self.albums + self.artists
     }
 
-    fn in_the_library(self) -> String {
+    fn in_the_library(&self) -> String {
         if self.held() == 0 {
             return words::search::nothing_in_your_library().to_owned();
         }
@@ -566,7 +634,7 @@ impl Matched {
         ]))
     }
 
-    fn songs_found(self) -> usize {
+    const fn songs_found(&self) -> usize {
         match self.elsewhere {
             Some(Beyond::Elsewhere(found) | Beyond::Refining(found) | Beyond::Unreached(found)) => {
                 found
@@ -576,41 +644,97 @@ impl Matched {
         }
     }
 
-    fn beyond(self) -> Option<String> {
+    fn is_asking(&self) -> bool {
+        matches!(self.elsewhere, Some(Beyond::Asking | Beyond::Refining(_)))
+    }
+
+    fn can_be_asked_again(&self) -> bool {
+        self.unreached.is_some() && !self.is_asking()
+    }
+
+    fn beyond(&self) -> Option<String> {
+        let source = self.from.title();
+
         let found = counts([
             (self.songs_found(), words::search::songs_counted),
             (self.albums_found, words::search::albums_counted),
             (self.artists_found, words::search::artists_counted),
         ]);
 
-        Some(match self.elsewhere? {
-            Beyond::Elsewhere(_) => words::search::not_in_it(found),
-            Beyond::Refining(_) => words::search::not_in_it_asking_for_the_rest(found),
-            Beyond::Asking if found.is_empty() => words::search::asking_for_more().to_owned(),
-            Beyond::Asking => words::search::not_in_it_asking_for_more(found),
-            Beyond::Unreached(_) if found.is_empty() => words::search::unreached().to_owned(),
-            Beyond::Unreached(_) => words::search::not_in_it_unreached(found),
+        Some(match (self.elsewhere, self.unreached.as_deref()) {
+            (None, _) if found.is_empty() => return None,
+
+            (Some(Beyond::Refining(_)), _) => {
+                words::search::NotInItAskingForTheRest { found, source }.said()
+            }
+
+            (Some(Beyond::Asking), _) if found.is_empty() => words::search::asking_for_more(source),
+
+            (Some(Beyond::Asking), _) => {
+                words::search::NotInItAskingForMore { found, source }.said()
+            }
+
+            (Some(Beyond::Unreached(_)), missed) => {
+                let source = missed.unwrap_or(source);
+
+                match found.is_empty() {
+                    true => words::search::unreached(source),
+                    false => words::search::NotInItUnreached { found, source }.said(),
+                }
+            }
+
+            (Some(Beyond::Elsewhere(_)) | None, Some(missed)) => words::search::NotInItInstead {
+                found,
+                missed,
+                source,
+            }
+            .said(),
+
+            (Some(Beyond::Elsewhere(_)) | None, None) => match self.from {
+                SearchSource::MusicBrainz => words::search::not_in_it(found),
+                SearchSource::Service(_) => words::search::NotInItFrom { found, source }.said(),
+            },
         })
     }
 
-    fn counted(self, shows: SearchShows) -> Option<SharedString> {
+    fn said_over_the_songs(&self, pressing: String) -> String {
+        match (self.elsewhere, self.unreached.as_deref()) {
+            (Some(Beyond::Refining(_) | Beyond::Asking), _) => {
+                words::search::asking(self.from.title())
+            }
+
+            (Some(Beyond::Unreached(_)), missed) => {
+                words::search::unreached(missed.unwrap_or(self.from.title()))
+            }
+
+            (Some(Beyond::Elsewhere(_)) | None, _) => pressing,
+        }
+    }
+
+    fn counted(&self, shows: SearchShows) -> Option<SharedString> {
         let (held, found) = match shows {
             SearchShows::Top => return None,
             SearchShows::Songs => (self.songs, self.songs_found()),
             SearchShows::Albums => (self.albums, self.albums_found),
             SearchShows::Artists => (self.artists, self.artists_found),
         };
-        let asking = matches!(self.elsewhere, Some(Beyond::Asking | Beyond::Refining(_)));
 
         let count = held + found;
 
         let reading = format::count(count);
 
-        Some(SharedString::from(if asking {
+        Some(SharedString::from(if self.is_asking() {
             format!("{reading}…")
         } else {
             reading
         }))
+    }
+}
+
+fn by_from(artist: Option<&str>, source: &str) -> String {
+    match artist {
+        Some(artist) => format!("{artist} · {source}"),
+        None => source.to_owned(),
     }
 }
 
@@ -975,8 +1099,7 @@ impl RootView {
             )
         });
         let sung = self.sung_offer(Tone::Ghost, cx);
-        let again =
-            matches!(matched.elsewhere, Some(Beyond::Unreached(_))).then(|| self.ask_again(cx));
+        let again = matched.can_be_asked_again().then(|| self.ask_again(cx));
         let saves = naming.is_none().then(|| {
             self.in_the_pane_ring(
                 kit::button(
@@ -999,7 +1122,7 @@ impl RootView {
             .map(|(named, ordered)| self.orders_a_listing(named, ordered, cx));
         let plays = (matched.songs > 0).then(|| (self.shuffle_all(cx), self.play_all(cx)));
         let named = naming.map(|naming| self.naming_row(naming, cx));
-        let tabs = self.search_tabs(shows, matched, cx);
+        let tabs = self.search_tabs(shows, &matched, cx);
 
         let actions = kit::actions()
             .children(as_typed)
@@ -1049,7 +1172,7 @@ impl RootView {
     fn search_tabs(
         &self,
         shows: SearchShows,
-        matched: Matched,
+        matched: &Matched,
         cx: &mut Context<Self>,
     ) -> Stateful<Div> {
         let mut tabs = div()
@@ -1135,6 +1258,7 @@ impl RootView {
         let card_id = ElementId::from("top-result-card");
         let pointed = pointed::is_pointed_at(&card_id);
         let can_ask = self.library.read(cx).can_enrich();
+        let from_the_source = self.library.read(cx).searched_by().title();
 
         let (art, title_el, kind_label, unheld, subtitle, card_action) = match best.clone() {
             BestMatch::Artist(artist) => {
@@ -1385,6 +1509,75 @@ impl RootView {
                     TopCardAction::SongFound(song),
                 )
             }
+
+            BestMatch::ArtistOffered(offered) => {
+                let art = self
+                    .offered_artist_art(&offered, TOP_RESULT_ART, Drawn::InAGrid, cx)
+                    .into_any_element();
+                let lit = self
+                    .library
+                    .read(cx)
+                    .search()
+                    .lit(&offered.artist.name, Column::Artist);
+                let title_el =
+                    listing::matched(SharedString::from(offered.artist.name.clone()), lit);
+
+                (
+                    art,
+                    title_el,
+                    words::search::artist_kind(),
+                    true,
+                    from_the_source.to_owned(),
+                    TopCardAction::ArtistOffered(offered),
+                )
+            }
+
+            BestMatch::AlbumOffered(offered) => {
+                let art = framed_cover(
+                    self.offered_album_art(&offered, Drawn::InAGrid, cx),
+                    TOP_RESULT_ART,
+                )
+                .into_any_element();
+                let lit = self
+                    .library
+                    .read(cx)
+                    .search()
+                    .lit(&offered.album.name, Column::Album);
+                let title_el =
+                    listing::matched(SharedString::from(offered.album.name.clone()), lit);
+                let sub = by_from(offered.album.artist.as_deref(), from_the_source);
+
+                (
+                    art,
+                    title_el,
+                    words::search::album_kind(),
+                    true,
+                    sub,
+                    TopCardAction::AlbumOffered(offered),
+                )
+            }
+
+            BestMatch::SongOffered(offer) => {
+                let art = self.server.update(cx, |server, cx| {
+                    server.cover_of_offer(&offer, Drawn::InAGrid, cx)
+                });
+                let lit = self
+                    .library
+                    .read(cx)
+                    .search()
+                    .lit(&offer.song.title, Column::Title);
+                let title_el = listing::matched(SharedString::from(offer.song.title.clone()), lit);
+                let sub = by_from(offer.song.artist_line().as_deref(), from_the_source);
+
+                (
+                    framed_cover(art, TOP_RESULT_ART).into_any_element(),
+                    title_el,
+                    words::search::song_kind(),
+                    true,
+                    sub,
+                    TopCardAction::SongOffered(offer),
+                )
+            }
         };
 
         let quick_play =
@@ -1448,7 +1641,37 @@ impl RootView {
                     )
                 }
 
-                TopCardAction::ArtistFound(_) | TopCardAction::AlbumFound(_) => None,
+                TopCardAction::SongOffered(offer) => {
+                    let hint = match self.plays_offer(offer, cx) {
+                        true => words::search::play_hint().to_owned(),
+                        false => words::search::download_offered_hint(offer.service.as_str()),
+                    };
+
+                    Some(
+                        kit::play_on_the_art("top-result-play", hint).on_click(cx.listener(
+                            |this, _: &ClickEvent, _, cx| {
+                                cx.stop_propagation();
+                                this.press_offered_song(0, cx);
+                            },
+                        )),
+                    )
+                }
+
+                TopCardAction::AlbumOffered(offered) => {
+                    let location = offered.location.clone();
+
+                    Some(
+                        kit::play_on_the_art("top-result-play", words::search::play_hint())
+                            .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
+                                cx.stop_propagation();
+                                this.play_what_the_server_holds(location.clone(), cx);
+                            })),
+                    )
+                }
+
+                TopCardAction::ArtistFound(_)
+                | TopCardAction::AlbumFound(_)
+                | TopCardAction::ArtistOffered(_) => None,
             };
 
         let clicked = card_action.clone();
@@ -1562,6 +1785,10 @@ impl RootView {
                         this.open_album_not_held(album.group.clone(), cx);
                     }
 
+                    TopCardAction::SongOffered(_) => this.press_offered_song(0, cx),
+                    TopCardAction::AlbumOffered(_) => this.press_offered_album(0, cx),
+                    TopCardAction::ArtistOffered(_) => this.press_offered_artist(0, cx),
+
                     TopCardAction::SongFound(song) => {
                         let zone = this.zone_acted_on(cx);
 
@@ -1615,6 +1842,24 @@ impl RootView {
                 menu::opens_a_menu(card, move |_, at, _| found_menu(at, &song, downloading), cx)
             }
 
+            TopCardAction::SongOffered(offer) => menu::opens_a_menu(
+                card,
+                move |this, at, cx| this.offered_song_menu(at, 0, &offer, cx),
+                cx,
+            ),
+
+            TopCardAction::AlbumOffered(offered) => menu::opens_a_menu(
+                card,
+                move |this, at, cx| this.offered_album_menu(at, &offered, cx),
+                cx,
+            ),
+
+            TopCardAction::ArtistOffered(offered) => menu::opens_a_menu(
+                card,
+                move |this, at, cx| this.offered_artist_menu(at, &offered, cx),
+                cx,
+            ),
+
             TopCardAction::Song(_) => {
                 let tracks = self.library.read(cx).tracks();
                 menu::opens_a_menu(
@@ -1661,6 +1906,7 @@ impl RootView {
         let found = library.found();
         let artists_found = library.artists_found();
         let albums_found = library.albums_found();
+        let offered = library.offered().clone();
         let run = TopRun::of(library);
         let best = best_match(library);
         let playing = self.playing_now(cx).track;
@@ -1672,14 +1918,11 @@ impl RootView {
             && found.is_empty()
             && artists_found.is_empty()
             && albums_found.is_empty()
+            && offered.is_empty()
         {
             let nothing = match matched.elsewhere {
-                Some(Beyond::Asking | Beyond::Refining(_)) => kit::empty(
-                    Icon::Search,
-                    words::search::asking(),
-                    Some(words::search::looking_beyond()),
-                ),
-                Some(Beyond::Unreached(_)) => Self::unreached(),
+                Some(Beyond::Asking | Beyond::Refining(_)) => self.asking_beyond(cx),
+                Some(Beyond::Unreached(_)) => self.unreached(cx),
                 Some(Beyond::Elsewhere(_)) | None => self.nothing_matched(
                     Icon::Search,
                     words::search::nothing_matches(),
@@ -1764,54 +2007,76 @@ impl RootView {
             (None, None) => {}
         }
 
-        if let Some(beyond) = matched.elsewhere {
-            if found.is_empty() {
-                if matches!(beyond, Beyond::Asking | Beyond::Refining(_)) {
-                    sections = sections.child(
+        if matched.is_asking() && found.is_empty() && offered.songs.is_empty() {
+            sections = sections.child(
+                div()
+                    .flex_in_reading_order()
+                    .items_center()
+                    .gap_2()
+                    .px_6()
+                    .pt_5()
+                    .pb_2()
+                    .child(motion::spinning(
+                        icons::icon(Icon::Spinner, 14.0, theme::accent()),
+                        "search-asking-spinner",
+                    ))
+                    .child(
                         div()
-                            .flex_in_reading_order()
-                            .items_center()
-                            .gap_2()
-                            .px_6()
-                            .pt_5()
-                            .pb_2()
-                            .child(motion::spinning(
-                                icons::icon(Icon::Spinner, 14.0, theme::accent()),
-                                "search-asking-spinner",
-                            ))
-                            .child(
-                                div()
-                                    .text_size(px(theme::text_xs()))
-                                    .text_color(rgb(theme::faint()))
-                                    .child(kit::paragraph(words::search::asking())),
-                            ),
-                    );
-                }
-            } else {
-                let said = match beyond {
-                    Beyond::Elsewhere(_) => words::search::press_to_download(),
-                    Beyond::Refining(_) | Beyond::Asking => words::search::asking(),
-                    Beyond::Unreached(_) => words::search::unreached(),
-                };
-                let mut rows = div().flex().flex_col();
+                            .text_size(px(theme::text_xs()))
+                            .text_color(rgb(theme::faint()))
+                            .child(kit::paragraph(SharedString::from(words::search::asking(
+                                matched.from.title(),
+                            )))),
+                    ),
+            );
+        }
 
-                for (index, song) in found.iter().enumerate().take(FOUND_AT_THE_TOP) {
-                    let row = run.row_of(TopEntry::Found(index));
-                    let shift = Shift::Listing(Listed::Top);
+        if !found.is_empty() {
+            let said = matched.said_over_the_songs(words::search::press_to_download().to_owned());
+            let mut rows = div().flex().flex_col();
 
-                    let reached = self.reaches(shift, row, cx);
-                    let reach = self.at_the_reach(shift, row, cx);
+            for (index, song) in found.iter().enumerate().take(FOUND_AT_THE_TOP) {
+                let row = run.row_of(TopEntry::Found(index));
+                let shift = Shift::Listing(Listed::Top);
 
-                    rows = rows.child(
-                        reorder::marked(self.found_row(index, song, reach, cx), reached)
-                            .when(reached, |row| row.child(self.brought_into_view(None, cx))),
-                    );
-                }
+                let reached = self.reaches(shift, row, cx);
+                let reach = self.at_the_reach(shift, row, cx);
 
-                sections = sections
-                    .child(self.section_heading(Section::Found, found.len(), Some(said), cx))
-                    .child(rows);
+                rows = rows.child(
+                    reorder::marked(self.found_row(index, song, reach, cx), reached)
+                        .when(reached, |row| row.child(self.brought_into_view(None, cx))),
+                );
             }
+
+            sections = sections
+                .child(self.section_heading(Section::Found, found.len(), Some(said), cx))
+                .child(rows);
+        }
+
+        if let Some(first) = offered.songs.first() {
+            let source = matched.from.title();
+            let said = matched.said_over_the_songs(match self.plays_offer(first, cx) {
+                true => words::search::press_to_play_from(source),
+                false => words::search::press_to_download_from(source),
+            });
+            let mut rows = div().flex().flex_col();
+
+            for (index, offer) in offered.songs.iter().enumerate().take(FOUND_AT_THE_TOP) {
+                let row = run.row_of(TopEntry::Offered(index));
+                let shift = Shift::Listing(Listed::Top);
+
+                let reached = self.reaches(shift, row, cx);
+                let reach = self.at_the_reach(shift, row, cx);
+
+                rows = rows.child(
+                    reorder::marked(self.offered_row(index, offer, reach, cx), reached)
+                        .when(reached, |row| row.child(self.brought_into_view(None, cx))),
+                );
+            }
+
+            sections = sections
+                .child(self.section_heading(Section::Offered, offered.songs.len(), Some(said), cx))
+                .child(rows);
         }
 
         if !artists.is_empty() {
@@ -1833,7 +2098,30 @@ impl RootView {
         }
 
         if !artists_found.is_empty() {
-            sections = sections.child(self.artists_found_strip(&artists_found, Some(run), cx));
+            sections = sections.child(self.artists_found_strip(&artists_found, run, cx));
+        }
+
+        if !offered.artists.is_empty() {
+            let cells = offered
+                .artists
+                .iter()
+                .enumerate()
+                .map(|(at, artist)| {
+                    let row = run.row_of(TopEntry::ArtistOffered(at));
+                    let reach = self.at_the_reach(Shift::Listing(Listed::Top), row, cx);
+                    let cell = self.offered_artist_cell(at, artist, ARTIST_AT_THE_TOP, reach, cx);
+                    self.at_the_top(cell, row, Some(ARTISTS_OFFERED_STRIP), cx)
+                })
+                .collect();
+
+            sections = sections
+                .child(self.section_heading(
+                    Section::ArtistsOffered,
+                    offered.artists.len(),
+                    None,
+                    cx,
+                ))
+                .child(self.strip(ARTISTS_OFFERED_STRIP, cells, cx));
         }
 
         if !albums.is_empty() {
@@ -1855,7 +2143,25 @@ impl RootView {
         }
 
         if !albums_found.is_empty() {
-            sections = sections.child(self.albums_found_strip(&albums_found, Some(run), cx));
+            sections = sections.child(self.albums_found_strip(&albums_found, run, cx));
+        }
+
+        if !offered.albums.is_empty() {
+            let cells = offered
+                .albums
+                .iter()
+                .enumerate()
+                .map(|(at, album)| {
+                    let row = run.row_of(TopEntry::AlbumOffered(at));
+                    let reach = self.at_the_reach(Shift::Listing(Listed::Top), row, cx);
+                    let cell = self.offered_album_cell(at, album, theme::shelf_cover(), reach, cx);
+                    self.at_the_top(cell, row, Some(ALBUMS_OFFERED_STRIP), cx)
+                })
+                .collect();
+
+            sections = sections
+                .child(self.section_heading(Section::AlbumsOffered, offered.albums.len(), None, cx))
+                .child(self.strip(ALBUMS_OFFERED_STRIP, cells, cx));
         }
 
         pane.child(Scrollbars::of(cx).around(
@@ -1870,7 +2176,7 @@ impl RootView {
         &self,
         section: Section,
         held: usize,
-        said: Option<&'static str>,
+        said: Option<String>,
         cx: &mut Context<Self>,
     ) -> Div {
         let more = (held > section.shown()).then(|| {
@@ -1915,10 +2221,10 @@ impl RootView {
             .children(more)
     }
 
-    pub(crate) fn artists_found_strip(
+    fn artists_found_strip(
         &self,
         found: &[ArtistFound],
-        in_the_top: Option<TopRun>,
+        run: TopRun,
         cx: &mut Context<Self>,
     ) -> Div {
         const STRIP: &str = "search-artists-found-strip";
@@ -1927,88 +2233,47 @@ impl RootView {
             .iter()
             .enumerate()
             .map(|(at, artist)| {
-                let reach = in_the_top.and_then(|run| {
-                    self.at_the_reach(
-                        Shift::Listing(Listed::Top),
-                        run.row_of(TopEntry::ArtistFound(at)),
-                        cx,
-                    )
-                });
+                let row = run.row_of(TopEntry::ArtistFound(at));
+                let reach = self.at_the_reach(Shift::Listing(Listed::Top), row, cx);
                 let cell = self.artist_found_cell(artist, ARTIST_AT_THE_TOP, reach, cx);
-                match in_the_top {
-                    Some(run) => self.at_the_top(
-                        cell,
-                        run.row_of(TopEntry::ArtistFound(at)),
-                        Some(STRIP),
-                        cx,
-                    ),
-                    None => cell.into_any_element(),
-                }
+
+                self.at_the_top(cell, row, Some(STRIP), cx)
             })
             .collect();
 
-        match in_the_top {
-            Some(_) => div()
-                .flex()
-                .flex_col()
-                .flex_none()
-                .child(self.section_heading(Section::ArtistsFound, found.len(), None, cx))
-                .child(self.strip(STRIP, cells, cx)),
-            None => self.found_strip(words::search::artists_not_held(), STRIP, cells, cx),
-        }
+        div()
+            .flex()
+            .flex_col()
+            .flex_none()
+            .child(self.section_heading(Section::ArtistsFound, found.len(), None, cx))
+            .child(self.strip(STRIP, cells, cx))
     }
 
-    pub(crate) fn albums_found_strip(
-        &self,
-        found: &[AlbumFound],
-        in_the_top: Option<TopRun>,
-        cx: &mut Context<Self>,
-    ) -> Div {
+    fn albums_found_strip(&self, found: &[AlbumFound], run: TopRun, cx: &mut Context<Self>) -> Div {
         const STRIP: &str = "search-albums-found-strip";
 
         let cells = found
             .iter()
             .enumerate()
             .map(|(at, album)| {
-                let reach = in_the_top.and_then(|run| {
-                    self.at_the_reach(
-                        Shift::Listing(Listed::Top),
-                        run.row_of(TopEntry::AlbumFound(at)),
-                        cx,
-                    )
-                });
+                let row = run.row_of(TopEntry::AlbumFound(at));
+                let reach = self.at_the_reach(Shift::Listing(Listed::Top), row, cx);
                 let cell = self.album_found_cell(album, theme::shelf_cover(), reach, cx);
-                match in_the_top {
-                    Some(run) => {
-                        self.at_the_top(cell, run.row_of(TopEntry::AlbumFound(at)), Some(STRIP), cx)
-                    }
 
-                    None => cell.into_any_element(),
-                }
+                self.at_the_top(cell, row, Some(STRIP), cx)
             })
             .collect();
 
-        match in_the_top {
-            Some(_) => div()
-                .flex()
-                .flex_col()
-                .flex_none()
-                .child(self.section_heading(Section::AlbumsFound, found.len(), None, cx))
-                .child(self.strip(STRIP, cells, cx)),
-            None => self.found_strip(words::search::albums_not_held(), STRIP, cells, cx),
-        }
+        div()
+            .flex()
+            .flex_col()
+            .flex_none()
+            .child(self.section_heading(Section::AlbumsFound, found.len(), None, cx))
+            .child(self.strip(STRIP, cells, cx))
     }
 
-    pub(crate) fn albums_found_grid(&self, found: &[AlbumFound], cx: &mut Context<Self>) -> Div {
-        let side = self.grid_side();
+    pub(crate) fn albums_beyond_grid(&self, cells: Vec<AnyElement>, cx: &mut Context<Self>) -> Div {
         let scroll = self.browsing.read(cx).shelf("search-albums-found-grid");
-        let cells: Vec<AnyElement> = found
-            .iter()
-            .map(|album| {
-                self.album_found_cell(album, side, None, cx)
-                    .into_any_element()
-            })
-            .collect();
 
         div()
             .flex()
@@ -2031,7 +2296,7 @@ impl RootView {
                             .text_color(rgb(theme::text()))
                             .child(kit::paragraph(words::search::albums_not_held())),
                     )
-                    .child(kit::figure(format::count(found.len()))),
+                    .child(kit::figure(format::count(cells.len()))),
             )
             .child(
                 Scrollbars::of(cx).around(
@@ -2059,43 +2324,25 @@ impl RootView {
             )
     }
 
-    pub(crate) fn artists_found_beyond_section(
+    pub(crate) fn artists_beyond_section(
         &self,
-        found: &[ArtistFound],
+        cells: Vec<AnyElement>,
         drawn: ArtistsDrawn,
         cx: &mut Context<Self>,
     ) -> Div {
         let scroll = self.browsing.read(cx).shelf("search-artists-found-section");
+        let counted = cells.len();
         let body = match drawn {
-            ArtistsDrawn::Grid => {
-                let side = self.grid_side();
-                let cells: Vec<AnyElement> = found
-                    .iter()
-                    .map(|artist| {
-                        self.artist_found_cell(artist, side, None, cx)
-                            .into_any_element()
-                    })
-                    .collect();
-
-                div()
-                    .flex_in_reading_order()
-                    .flex_wrap()
-                    .items_start()
-                    .gap(px(theme::grid_gap()))
-                    .px_6()
-                    .pt_1()
-                    .pb_6()
-                    .children(cells)
-            }
-
-            ArtistsDrawn::List => {
-                let rows: Vec<AnyElement> = found
-                    .iter()
-                    .map(|artist| self.artist_found_row(artist, cx).into_any_element())
-                    .collect();
-
-                div().flex().flex_col().pb_6().children(rows)
-            }
+            ArtistsDrawn::Grid => div()
+                .flex_in_reading_order()
+                .flex_wrap()
+                .items_start()
+                .gap(px(theme::grid_gap()))
+                .px_6()
+                .pt_1()
+                .pb_6()
+                .children(cells),
+            ArtistsDrawn::List => div().flex().flex_col().pb_6().children(cells),
         };
 
         div()
@@ -2119,7 +2366,7 @@ impl RootView {
                             .text_color(rgb(theme::text()))
                             .child(kit::paragraph(words::search::artists_not_held())),
                     )
-                    .child(kit::figure(format::count(found.len()))),
+                    .child(kit::figure(format::count(counted))),
             )
             .child(
                 Scrollbars::of(cx).around(
@@ -2165,31 +2412,6 @@ impl RootView {
         )
     }
 
-    fn found_strip(
-        &self,
-        named: &'static str,
-        id: &'static str,
-        cells: Vec<AnyElement>,
-        cx: &mut Context<Self>,
-    ) -> Div {
-        div()
-            .flex()
-            .flex_col()
-            .flex_none()
-            .child(
-                div()
-                    .flex_none()
-                    .px_6()
-                    .pt_5()
-                    .pb_2()
-                    .text_size(px(theme::text_base()))
-                    .font_weight(FontWeight::SEMIBOLD)
-                    .text_color(rgb(theme::text()))
-                    .child(named),
-            )
-            .child(self.strip(id, cells, cx))
-    }
-
     fn strip(&self, id: &'static str, cells: Vec<AnyElement>, cx: &mut Context<Self>) -> Div {
         let scroll = self.browsing.read(cx).shelf(id);
 
@@ -2202,7 +2424,7 @@ impl RootView {
                 "ask-elsewhere-again",
                 Some(Icon::Search),
                 words::search::try_again(),
-                words::search::ask_again_hint(),
+                words::search::ask_again_hint(self.library.read(cx).sources_unreached()),
                 Tone::Ghost,
             ),
             |this, _, cx| {
@@ -2216,20 +2438,28 @@ impl RootView {
     pub(crate) fn nothing_beyond(&self, cx: &App) -> Option<AnyElement> {
         self.search_in_front(cx)?;
         match self.library.read(cx).elsewhere()? {
-            Beyond::Asking | Beyond::Refining(_) => Some(kit::empty(
-                Icon::Search,
-                words::search::asking(),
-                Some(words::search::looking_beyond()),
-            )),
-            Beyond::Unreached(_) => Some(Self::unreached()),
+            Beyond::Asking | Beyond::Refining(_) => Some(self.asking_beyond(cx)),
+            Beyond::Unreached(_) => Some(self.unreached(cx)),
             Beyond::Elsewhere(_) => None,
         }
     }
 
-    pub(crate) fn unreached() -> AnyElement {
+    fn asking_beyond(&self, cx: &App) -> AnyElement {
+        let source = self.library.read(cx).searched_by().title();
+
+        kit::empty(
+            Icon::Search,
+            words::search::asking(source),
+            Some(words::search::looking_beyond(source)),
+        )
+    }
+
+    fn unreached(&self, cx: &App) -> AnyElement {
+        let sources = self.library.read(cx).sources_unreached();
+
         kit::trouble(
             Icon::Search,
-            words::search::unreached(),
+            words::search::unreached(sources),
             Some(words::search::unreached_more()),
         )
     }
@@ -2249,6 +2479,9 @@ enum TopCardAction {
     ArtistFound(ArtistFound),
     AlbumFound(AlbumFound),
     SongFound(Found),
+    ArtistOffered(OfferedArtist),
+    AlbumOffered(OfferedAlbum),
+    SongOffered(ExploreOffer),
 }
 
 #[cfg(test)]
@@ -2260,10 +2493,13 @@ mod tests {
         TopRun {
             songs: 2,
             found: 1,
+            offered: 0,
             artists: 3,
             artists_found: 0,
+            artists_offered: 0,
             albums: 4,
             albums_found: 2,
+            albums_offered: 0,
         }
     }
 
@@ -2278,6 +2514,29 @@ mod tests {
         assert_eq!(run.row_of(TopEntry::AlbumFound(1)), 11);
         assert_eq!(run.at(4), Some(TopEntry::Artist(1)));
         assert_eq!(run.len(), 12);
+    }
+
+    #[test]
+    fn what_a_service_offers_stands_after_what_was_found_of_its_kind() {
+        let run = TopRun {
+            offered: 2,
+            artists_offered: 1,
+            albums_offered: 3,
+            ..run()
+        };
+
+        assert_eq!(run.at(3), Some(TopEntry::Offered(0)));
+        assert_eq!(run.at(8), Some(TopEntry::ArtistOffered(0)));
+        assert_eq!(run.at(15), Some(TopEntry::AlbumOffered(0)));
+
+        for row in 0..run.len() {
+            let entry = run.at(row).expect("a row within the run");
+
+            assert_eq!(run.row_of(entry), row, "{entry:?}");
+        }
+
+        assert_eq!(run.along_the_strip(4, Step::Below), None);
+        assert_eq!(run.along_the_strip(15, Step::Below), Some(Some(16)));
     }
 
     #[test]

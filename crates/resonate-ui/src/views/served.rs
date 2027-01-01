@@ -82,7 +82,10 @@ impl RootView {
         let model = self.server.read(cx);
         let place = model.place().clone();
         let page = model.page().clone();
-        let way_back = model.way_back_name();
+        let way_back = self
+            .way_back_beyond_the_server(cx)
+            .map(|name| name.to_string())
+            .or_else(|| model.way_back_name());
         let network = model.lists_the_network();
 
         let heading = self.server_heading(&place, &page, way_back, cx);
@@ -289,10 +292,16 @@ impl RootView {
                 heading.child(self.in_the_pane_ring(
                     kit::way_back("server-back", name, words::served::back_hint()),
                     |this, _, cx| {
+                        this.clear_the_services_search(cx);
+
+                        if this.way_back_beyond_the_server(cx).is_some() {
+                            this.step_back(cx);
+                            return;
+                        }
+
                         this.server.update(cx, |server, cx| {
                             server.back(cx);
                         });
-                        this.clear_the_services_search(cx);
                     },
                     cx,
                 ))
@@ -852,6 +861,14 @@ impl RootView {
         cx.notify();
     }
 
+    fn way_back_beyond_the_server(&self, cx: &App) -> Option<SharedString> {
+        self.server
+            .read(cx)
+            .stands_where_it_was_opened_from_beyond()
+            .then(|| self.way_back_to(cx))
+            .flatten()
+    }
+
     pub(crate) fn play_what_the_server_holds(
         &mut self,
         named: MediaLocation,
@@ -881,7 +898,7 @@ impl RootView {
         then: impl FnOnce(&mut Self, Vec<MediaLocation>, &mut Context<Self>) + 'static,
     ) {
         let model = self.server.read(cx);
-        let Some(serves) = model.serves() else {
+        let Some(serves) = model.serving(&named).or_else(|| model.serves()) else {
             return;
         };
         let leaving = model.leaving();

@@ -9,7 +9,9 @@ use resonate_engine::{
     ReplayGainMode, SkipUnderRepeat,
 };
 use resonate_eq::Binding;
-use resonate_library::{HistoryKept, Library, ListeningService, ServiceOrder};
+use resonate_library::{
+    HistoryKept, Library, ListeningService, SearchOrder, SearchSource, ServiceOrder,
+};
 use resonate_ui::{ChordSpelling, KeyAction, Setting, SettingChange, Settings};
 use toml_edit::{Array, Value};
 
@@ -403,6 +405,17 @@ fn stored(editing: &mut Editing<'_>, setting: &Setting) -> resonate_ui::Result<(
                     .kinds()
                     .iter()
                     .map(|service| service.scheme())
+                    .collect::<Array>(),
+            )
+        }),
+
+        Setting::SearchOrder(order) => (*order != SearchOrder::default()).then(|| {
+            Value::Array(
+                order
+                    .sources()
+                    .iter()
+                    .copied()
+                    .map(SearchSource::key)
                     .collect::<Array>(),
             )
         }),
@@ -867,6 +880,39 @@ mod tests {
 
         assert_eq!(written.provider_order, raised);
         assert!(!text.contains("provider-order"), "{text}");
+    }
+
+    #[test]
+    fn the_search_order_the_pane_writes_reads_back_and_the_order_as_built_takes_the_key_out() {
+        let folder = env::temp_dir().join(format!("resonate-settings-search-{}", process::id()));
+        let path = folder.join("config.toml");
+        let file = File::at(path.clone(), Config::default());
+
+        let apple = SearchSource::Service(resonate_library::ServiceKind::AppleMusic);
+        let orders = [
+            SearchOrder::default().moved(apple, 0),
+            SearchOrder::of([apple]),
+            SearchOrder::of([]),
+        ];
+
+        for order in orders {
+            file.apply(&[SettingChange::Store(Setting::SearchOrder(order.clone()))])
+                .expect("a writable temporary directory");
+
+            let written = config::load(Some(&path)).expect("the file reads back");
+
+            assert_eq!(written.search_order, order);
+        }
+
+        file.apply(&[SettingChange::Store(Setting::SearchOrder(
+            SearchOrder::default(),
+        ))])
+        .expect("a writable temporary directory");
+
+        let text = fs::read_to_string(&path).expect("the file is there");
+        let _ = fs::remove_dir_all(folder);
+
+        assert!(!text.contains("search-order"), "{text}");
     }
 
     #[test]

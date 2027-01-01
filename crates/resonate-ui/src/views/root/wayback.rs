@@ -39,6 +39,7 @@ impl RootView {
         Wayback {
             pane: self.pane,
             selection: self.library.read(cx).selection(),
+            shows: self.shows.search,
             at: self.top_row(cx),
             named: self.here(cx),
             left_by: Leaving::ByALink,
@@ -49,6 +50,7 @@ impl RootView {
         let Wayback {
             pane,
             selection,
+            shows,
             at,
             named: _,
             left_by: _,
@@ -57,6 +59,7 @@ impl RootView {
         self.library
             .update(cx, |library, cx| library.select(selection, cx));
         self.set_pane(pane, cx);
+        self.shows.search = shows;
         self.landing_on = pane.lands_where_it_was_left().then_some(at);
     }
 

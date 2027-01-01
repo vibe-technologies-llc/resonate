@@ -27,6 +27,10 @@ impl RootView {
         let library = self.library.read(cx);
 
         match entry {
+            TopEntry::Offered(at) => self.press_offered_song(at, cx),
+            TopEntry::ArtistOffered(at) => self.press_offered_artist(at, cx),
+            TopEntry::AlbumOffered(at) => self.press_offered_album(at, cx),
+
             TopEntry::Artist(at) => {
                 if let Some(artist) = library.artists().get(at).map(|held| held.id) {
                     self.opened(Selection::Artist(artist), cx);

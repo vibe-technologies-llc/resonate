@@ -46,9 +46,33 @@ use crate::{
 
 impl RootView {
     fn artists_found_beyond(&self, drawn: ArtistsDrawn, cx: &mut Context<Self>) -> Option<Div> {
-        let found = self.library.read(cx).artists_found();
-        (self.search_in_front(cx).is_some() && !found.is_empty())
-            .then(|| self.artists_found_beyond_section(&found, drawn, cx))
+        self.search_in_front(cx)?;
+
+        let library = self.library.read(cx);
+        let found = library.artists_found();
+        let offered = Arc::clone(&library.offered().artists);
+        let side = self.grid_side();
+
+        let mut cells: Vec<AnyElement> = found
+            .iter()
+            .map(|artist| match drawn {
+                ArtistsDrawn::Grid => self
+                    .artist_found_cell(artist, side, None, cx)
+                    .into_any_element(),
+                ArtistsDrawn::List => self.artist_found_row(artist, cx).into_any_element(),
+            })
+            .collect();
+
+        cells.extend(offered.iter().enumerate().map(|(at, artist)| {
+            match drawn {
+                ArtistsDrawn::Grid => self
+                    .offered_artist_cell(at, artist, side, None, cx)
+                    .into_any_element(),
+                ArtistsDrawn::List => self.offered_artist_row(at, artist, cx).into_any_element(),
+            }
+        }));
+
+        (!cells.is_empty()).then(|| self.artists_beyond_section(cells, drawn, cx))
     }
 
     pub(crate) fn artists(&mut self, cx: &mut Context<Self>) -> AnyElement {
