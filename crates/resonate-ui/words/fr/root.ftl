@@ -138,3 +138,4 @@ goes-from-every-device = Ceux de vos autres appareils qui autorisent la suppress
 told-when-sync-next-runs = La synchronisation est désactivée : vos autres appareils seront prévenus à sa prochaine exécution, et ceux qui autorisent la suppression à distance mettront alors leur copie à la corbeille.
 compact-sidebar-hint = Réduire la barre latérale à ses icônes
 whole-sidebar-hint = Afficher toute la barre latérale
+about-radio = Chaînes en direct, stations et émissions enregistrées

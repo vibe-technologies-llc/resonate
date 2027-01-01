@@ -134,3 +134,4 @@ goes-from-every-device = Your other devices that let other devices delete songs 
 told-when-sync-next-runs = Sync is off, so your other devices are told the next time it runs; those that let other devices delete songs then move their copy to the trash too.
 compact-sidebar-hint = Show the sidebar as icons alone
 whole-sidebar-hint = Show the sidebar whole
+about-radio = Live channels, stations and recorded shows

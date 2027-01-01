@@ -18,6 +18,7 @@ use crate::{
     key_source::KeySource,
     manifest::Segment,
     quality::{AudioFormat, SourceQuality},
+    tagged::{self, Tagged},
 };
 
 struct SegmentCache {
@@ -103,7 +104,7 @@ pub struct StreamPlan {
 }
 
 impl StreamPlan {
-    fn from_resolved(
+    pub(crate) fn from_resolved(
         http: crate::shim::Client,
         resolved: ResolvedPlaylist,
         cache_segments: bool,
@@ -343,14 +344,18 @@ pub fn resolve_playlist(
     format: AudioFormat,
 ) -> Result<ResolvedPlaylist> {
     let http = client.http_client();
-    let master_url = client
-        .song(song_id)?
+    let song = client.song(song_id)?;
+    let master_url = song
         .attributes
         .extended_asset_urls
-        .and_then(|urls| urls.enhanced_hls)
+        .as_ref()
+        .and_then(|urls| urls.enhanced_hls.as_deref())
         .ok_or_else(|| Error::NoRendition(song_id.to_string()))?;
 
-    let prepared = fetch::prepare_playlist(&http, &master_url, preferred, format)?;
+    let mut prepared = fetch::prepare_playlist(&http, master_url, preferred, format)?;
+
+    prepared.init = tagged::with_tags(&prepared.init, &Tagged::of_a_song(&song))?;
+
     let keys = prime_keys(keys, song_id, &prepared.media.keys)?;
     Ok(ResolvedPlaylist {
         prepared,

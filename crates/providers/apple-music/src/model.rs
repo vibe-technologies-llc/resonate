@@ -1,4 +1,4 @@
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Deserializer, Serialize};
 
 #[derive(Clone, Debug, Default, Deserialize, Serialize)]
 #[serde(default)]
@@ -237,10 +237,19 @@ impl Description {
 pub struct ResourceList<T> {
     #[serde(default)]
     pub data: Vec<T>,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "a_path_or_nothing")]
     pub next: Option<String>,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "a_path_or_nothing")]
     pub href: Option<String>,
+}
+
+fn a_path_or_nothing<'de, D: Deserializer<'de>>(
+    reader: D,
+) -> std::result::Result<Option<String>, D::Error> {
+    Ok(match serde_json::Value::deserialize(reader)? {
+        serde_json::Value::String(path) => Some(path),
+        _ => None,
+    })
 }
 
 impl<T> Default for ResourceList<T> {
@@ -296,6 +305,67 @@ pub struct SearchResponseBody {
     pub albums: Option<ResourceList<AlbumResource>>,
     pub artists: Option<ResourceList<ArtistResource>>,
     pub playlists: Option<ResourceList<PlaylistResource>>,
+    pub stations: Option<ResourceList<StationResource>>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum StationFormat {
+    Tracks,
+    Stream,
+    #[serde(other)]
+    Unknown,
+}
+
+#[derive(Clone, Debug, Default, Deserialize, Serialize)]
+pub struct StationResource {
+    pub id: String,
+    #[serde(default)]
+    pub attributes: StationAttributes,
+}
+
+#[derive(Clone, Debug, Default, Deserialize, Serialize)]
+#[serde(default)]
+pub struct StationAttributes {
+    pub name: String,
+    #[serde(rename = "isLive")]
+    pub is_live: bool,
+    pub artwork: Option<ArtworkUrl>,
+    #[serde(rename = "editorialNotes")]
+    pub editorial_notes: StationNotes,
+    #[serde(rename = "durationInMillis")]
+    pub duration_in_millis: Option<u64>,
+    #[serde(rename = "playParams")]
+    pub play_params: serde_json::Map<String, serde_json::Value>,
+}
+
+#[derive(Clone, Debug, Default, Deserialize, Serialize)]
+#[serde(default)]
+pub struct StationNotes {
+    pub tagline: Option<String>,
+    pub short: Option<String>,
+}
+
+impl StationResource {
+    pub fn format(&self) -> StationFormat {
+        self.attributes
+            .play_params
+            .get("format")
+            .and_then(|format| StationFormat::deserialize(format).ok())
+            .unwrap_or(StationFormat::Unknown)
+    }
+
+    pub fn is_sent_by_apple(&self) -> bool {
+        self.attributes.play_params.get("hasDrm") == Some(&serde_json::Value::Bool(true))
+    }
+
+    pub fn is_playable(&self) -> bool {
+        match self.format() {
+            StationFormat::Tracks => true,
+            StationFormat::Stream => self.is_sent_by_apple(),
+            StationFormat::Unknown => false,
+        }
+    }
 }
 
 impl AlbumResource {

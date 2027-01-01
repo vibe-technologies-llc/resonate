@@ -81,4 +81,8 @@ impl MediaStream for Streaming {
     fn byte_len(&self) -> Option<u64> {
         self.0.length()
     }
+
+    fn is_live(&self) -> bool {
+        self.0.is_live()
+    }
 }

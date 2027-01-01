@@ -3219,6 +3219,19 @@ redraws on a timer while shown, reading in-memory state only (the party pane's, 
   held rows with `ListedRow::NotHeld` (*Not in your library · N songs*) and
   a `found_row` per song (press = `want_found`) via `restate_the_listing`/`beyond_the_listing`, which
   answers nothing until the listing is whole; a page query narrows them via `still_answering`.
+- **Radio has a row of its own in the sidebar**, under Home, where a service `Serves::has_a_radio`
+  (`RootView::radio_row`, `tab-radio`; the palette's *Radio* too), since the Services pane has none and
+  nobody found the stations in it. It is the same pane at `Place::Radio` (`ServerModel::tune_in`,
+  kept while another pane is shown; the Services pane chosen leaves it, `leave_the_radio`):
+  *Stations · Lossless*, *Live · AAC*, *Shows · AAC* (`ServedRadio`), the lossless ones first and each
+  heading saying what it plays as, since a live channel was taken for a lossless station. A live channel or a show is a `Row::Broadcast` and plays at a
+  press; a station opens its songs
+  (`radio_has_a_row_in_the_sidebar_where_a_service_has_one_and_a_live_channel_plays_at_a_press`).
+- **A live channel says LIVE and is stopped, not paused.** Where the digest `is_live`
+  (`RootView::is_on_the_air`) the bar and the listening view draw a dot and *LIVE* (`on_the_air`, the word centred under the play key) in
+  place of the seek bar and its times, and the play key is a square (`PlayKey::Stop`), since the
+  engine stops a broadcast at a pause (`audio.md`); Home's resume button wears the same square
+  (`a_live_channel_shows_it_is_live_in_place_of_the_seek_bar_and_its_button_stops_it`).
 - **The server pane browses whichever services play in place and is there only while one is set.**
   `Pane::Server` (`Icon::Server`, key `server`, labelled *Services* since YouTube Music is no server)
   has no row in the sidebar and is not in `Pane::BROWSE`, so the pane keys pass it by: the palette's
@@ -3252,7 +3265,14 @@ redraws on a timer while shown, reading in-memory state only (the party pane's, 
   (`a_service_with_favourites_opens_on_them_and_a_favourite_song_plays_from_the_first_page`); a
   service's favourite mixes are a *MIXES* section of `ServedFound::mixes` (`Row::Mix`, `Place::Mix`:
   *MIX ON THE SERVER*, opened to its songs as an album is, counted in the first page's line,
-  `a_mix_on_the_first_page_opens_to_its_songs_and_a_song_of_it_plays`). **The star is the service's
+  `a_mix_on_the_first_page_opens_to_its_songs_and_a_song_of_it_plays`). **A station is a section of
+  its own** (`ServedFound::stations`, `Row::Station`, `Place::Station`; a first page with one is titled
+  by its service): *Play* plays the songs its page lists, and `ServicesPane::station` (`root/stations.rs`,
+  `Tuned`) asks it for more once fewer than `SONGS_LEFT_BEFORE_MORE` are left, until something else is
+  loaded; it is not kept over a restart. *Start a station* on a song's or an artist's menu, here and
+  in the queue, plays one begun from it, the song itself first
+  (`a_station_is_listed_apart_plays_what_its_page_lists_and_is_given_more_until_another_load`).
+  **The star is the service's
   own mark** (`Serves::keeps_favourites`, `Serves::favour`; `kit::favourite_mark` beside a favourite's title, the song row's right-click menu, `served_row_menu`, the one place it is changed):
   a song is a favourite where the model's `favoured` note, kept for the run and emptied when the
   services move, says so, else where the service said `ServedSong::favourite`, else not. A press
@@ -4082,7 +4102,8 @@ redraws on a timer while shown, reading in-memory state only (the party pane's, 
   `framed_field`, `action_row`, `segmented`, `switch`, `preview`, `dot_swatch`, `choice_row` with its
   `radio`; the pane draws none itself. **`kit::segmented` answers with the trough
   itself; the caller hugs it** (a wrapper round the trough put every segment beside it): watch for
-  builders returning a parent their children will not reach.
+  builders returning a parent their children will not reach. The trough is never wider than what holds
+  it, so its segments wrap (`every_choice_on_the_look_step_stands_within_the_column`).
 - **A device reads as what it is and what it takes; its node name is behind the pointer.** Each choice,
   *Follow the system default* included, is a `kit::choice_row`: `kit::radio` held
   `kit::level_with_the_choice` beside a column whose first line is a `kit::choice_name` (`flex_1`, ends

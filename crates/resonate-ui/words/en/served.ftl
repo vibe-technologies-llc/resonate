@@ -68,3 +68,7 @@ added-to-the-queue = { $count ->
     [one] { $count } song added to the queue
    *[other] { $count } songs added to the queue
 }
+stations = { $count ->
+    [one] { $count } station
+   *[other] { $count } stations
+}

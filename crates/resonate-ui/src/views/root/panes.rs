@@ -53,6 +53,15 @@ impl RootView {
     }
 
     pub(crate) fn choose_pane(&mut self, pane: Pane, cx: &mut Context<Self>) {
+        if pane == Pane::Server {
+            self.server
+                .update(cx, |server, cx| server.leave_the_radio(cx));
+        }
+
+        self.step_to_the_pane(pane, cx);
+    }
+
+    pub(super) fn step_to_the_pane(&mut self, pane: Pane, cx: &mut Context<Self>) {
         let leaving = self.here_now(cx);
         let library = self.library.read(cx);
         let landing = landing(

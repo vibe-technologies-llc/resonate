@@ -281,6 +281,7 @@ impl RootView {
         let enriching = library.shows_the_lookup();
         let downloads = !library.downloads().is_empty() || library.keeps_left().is_some();
         let compact = theme::sidebar().compact;
+        let has_a_radio = self.server.read(cx).has_a_radio();
         let mut browse = div().flex().flex_col().gap_4();
 
         for section in Section::ALL {
@@ -315,6 +316,10 @@ impl RootView {
                 };
 
                 listed = listed.child(self.pane_row(pane, count.filter(|_| tabs.counts), cx));
+
+                if pane == Pane::Home && has_a_radio {
+                    listed = listed.child(self.radio_row(cx));
+                }
 
                 if pane == Pane::Playlists && !compact {
                     listed = listed.children(self.pinned_rows(cx));

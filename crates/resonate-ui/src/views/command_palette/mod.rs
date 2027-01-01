@@ -512,6 +512,7 @@ impl RootView {
             PaletteAction::FocusSearch => self.enter_search(window, cx),
             PaletteAction::GoBack => self.go_back(cx),
             PaletteAction::GoForward => self.go_forward(cx),
+            PaletteAction::TuneIn => self.tune_in(cx),
             PaletteAction::GoToPane(Pane::Queue) => self.toggle_queue(cx),
             PaletteAction::GoToPane(pane) => self.choose_pane(pane, cx),
             PaletteAction::SelectSink(sink) => self.route_to(sink, cx),

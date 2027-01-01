@@ -73,3 +73,7 @@ added-to-the-queue =
         [one] { $count } morceau ajouté à la file d’attente
        *[other] { $count } morceaux ajoutés à la file d’attente
     }
+stations = { $count ->
+    [one] { $count } station
+   *[other] { $count } stations
+}

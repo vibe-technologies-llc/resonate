@@ -63,3 +63,5 @@ pitch-kept = שמירה על גובה הצליל
 pitch-tape = גובה הצליל עוקב אחרי המהירות
 speed = מהירות
 common-speeds = מהירויות נפוצות
+live = שידור חי
+stop-hint = עצירה — { $keys }

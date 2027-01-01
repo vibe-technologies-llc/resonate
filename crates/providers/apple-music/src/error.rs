@@ -67,8 +67,10 @@ pub enum Error {
     IncompleteList,
     #[error("manifest: {0}")]
     Manifest(String),
-    #[error("station: {0}")]
-    Station(String),
+    #[error("the station {station} sent nothing more")]
+    OffTheAir { station: Box<str> },
+    #[error("the licence server refused a key (status {status})")]
+    LicenceRefused { status: i64 },
     #[error("byte range {start}+{len} is invalid for a {total} byte file")]
     BadRange { start: u64, len: u64, total: u64 },
     #[error("FairPlay: {0}")]
