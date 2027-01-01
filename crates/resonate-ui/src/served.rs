@@ -51,7 +51,15 @@ pub struct ServedFound {
     pub artists: Vec<ServedArtist>,
     pub albums: Vec<ServedAlbum>,
     pub songs: Vec<ServedSong>,
+    pub stations: Vec<ServedAlbum>,
     pub mixes: Vec<ServedAlbum>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct ServedRadio {
+    pub live: Vec<ServedAlbum>,
+    pub stations: Vec<ServedAlbum>,
+    pub shows: Vec<ServedAlbum>,
 }
 
 pub trait Serves: Send + Sync {
@@ -100,6 +108,30 @@ pub trait Serves: Send + Sync {
 
     fn keeps_songs(&self) -> bool {
         false
+    }
+
+    fn keeps(&self, _named: &MediaLocation) -> bool {
+        self.keeps_songs()
+    }
+
+    fn goes_on(&self, _named: &MediaLocation) -> bool {
+        false
+    }
+
+    fn has_a_radio(&self) -> bool {
+        false
+    }
+
+    fn radio(&self) -> Result<ServedRadio> {
+        Ok(ServedRadio::default())
+    }
+
+    fn starts_a_station_from(&self, _named: &MediaLocation) -> bool {
+        false
+    }
+
+    fn station_from(&self, _named: &MediaLocation) -> Result<ServedAlbum> {
+        Err(not_offered(self.scheme(), ProviderOp::Browse))
     }
 
     fn lists_the_network(&self) -> bool {

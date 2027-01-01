@@ -56,6 +56,8 @@ const PLAYBACK_OPTIONS: &str = "playback-options";
 
 const VOLUME_ICON_GROUP: &str = "volume-icon";
 
+const ON_AIR_MARK: f32 = 8.0;
+
 const TITLE_GAP: f32 = 4.0;
 
 const SIDE_AT_LEAST: f32 = 180.0;
@@ -196,13 +198,31 @@ struct VolumeKept {
     reading: bool,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum PlayKey {
+    Play,
+    Pause,
+    Stop,
+}
+
 #[derive(Clone, Copy)]
 struct Stands {
+    live: bool,
     position: Frames,
     duration: Option<Frames>,
     rate: SampleRate,
     looped: Option<LoopDrawn>,
     playing: bool,
+}
+
+impl Stands {
+    const fn play_key(&self) -> PlayKey {
+        match (self.playing, self.live) {
+            (true, true) => PlayKey::Stop,
+            (true, false) => PlayKey::Pause,
+            (false, _) => PlayKey::Play,
+        }
+    }
 }
 
 pub(crate) fn handed_over<E: IntoElement + Styled + 'static>(
@@ -389,7 +409,7 @@ impl RootView {
                             .items_center()
                             .gap_1()
                             .pt(px(RAIL_ROOM_UNDER_THE_TRACK))
-                            .child(self.controls(stands.playing, Within::TheBar, inks, cx))
+                            .child(self.controls(&stands, Within::TheBar, inks, cx))
                             .child(self.seek_bar(stands, Within::TheBar, inks, cx)),
                     )
                     .child(self.status(&state, inks, cx)),
@@ -426,7 +446,7 @@ impl RootView {
             .items_center()
             .gap_5()
             .child(self.shuffle_button(state.shuffle, state.smart_shuffle, within, inks, cx))
-            .child(self.controls(stands.playing, within, inks, cx))
+            .child(self.controls(&stands, within, inks, cx))
             .child(self.repeat_button(state.repeat, within, inks, cx));
         let volume = self.volume_bar(
             state.volume.get(),
@@ -498,6 +518,7 @@ impl RootView {
         };
 
         Stands {
+            live: self.is_on_the_air(cx),
             position,
             duration,
             rate,
@@ -506,7 +527,7 @@ impl RootView {
         }
     }
 
-    fn controls(&self, playing: bool, within: Within, inks: Inks, cx: &mut Context<Self>) -> Div {
+    fn controls(&self, stands: &Stands, within: Within, inks: Inks, cx: &mut Context<Self>) -> Div {
         div()
             .flex()
             .flex_none()
@@ -520,7 +541,7 @@ impl RootView {
                 Worn { within, inks },
                 cx,
             ))
-            .child(self.play_button(playing, within, inks, cx))
+            .child(self.play_button(stands.play_key(), within, inks, cx))
             .child(self.step(
                 "next",
                 Icon::Next,
@@ -1545,7 +1566,19 @@ impl RootView {
         })
     }
 
+    pub(crate) fn is_on_the_air(&self, cx: &App) -> bool {
+        let model = self.player.read(cx);
+        let current = model.state().current.map(|track| track.id);
+        model
+            .digest()
+            .is_some_and(|digest| Some(digest.track) == current && digest.info.is_live)
+    }
+
     fn seek_bar(&self, stands: Stands, within: Within, inks: Inks, cx: &mut Context<Self>) -> Div {
+        if stands.live {
+            return on_the_air(within, inks);
+        }
+
         let Stands {
             position,
             duration,
@@ -1653,17 +1686,18 @@ impl RootView {
 
     fn play_button(
         &self,
-        playing: bool,
+        key: PlayKey,
         within: Within,
         inks: Inks,
         cx: &mut Context<Self>,
     ) -> Stateful<Div> {
         let (hit, mark) = within.play();
-        let glyph = if playing { Icon::Pause } else { Icon::Play };
-        let saying = if playing {
-            words::transport::pause_hint(keymap::hinted(KeyAction::PlayPause))
-        } else {
-            words::transport::play_hint(keymap::hinted(KeyAction::PlayPause))
+        let keys = keymap::hinted(KeyAction::PlayPause);
+
+        let (glyph, saying) = match key {
+            PlayKey::Stop => (Icon::Stop, words::transport::stop_hint(keys)),
+            PlayKey::Pause => (Icon::Pause, words::transport::pause_hint(keys)),
+            PlayKey::Play => (Icon::Play, words::transport::play_hint(keys)),
         };
 
         let button = div()
@@ -1681,7 +1715,7 @@ impl RootView {
             .child(motion::popped(
                 icons::icon(glyph, mark, theme::background()),
                 "glyph",
-                playing,
+                key != PlayKey::Play,
             ))
             .said_as(Role::Button, &saying)
             .names(saying);
@@ -2056,6 +2090,35 @@ fn format_read(codec: Option<Codec>, source: Option<StreamSpec>, inks: Inks) -> 
         }))
 }
 
+fn as_wide_as_the_mark() -> Div {
+    div().flex_none().w(px(ON_AIR_MARK))
+}
+
+fn on_the_air(within: Within, inks: Inks) -> Div {
+    div()
+        .debug_selector(|| "on-the-air".to_owned())
+        .flex_in_reading_order()
+        .w_full()
+        .h(px(theme::RAIL_THUMB))
+        .items_center()
+        .justify_center()
+        .gap_2()
+        .child(
+            div()
+                .flex_none()
+                .size(px(ON_AIR_MARK))
+                .rounded_full()
+                .bg(rgb(theme::accent())),
+        )
+        .child(
+            kit::figure(words::transport::live())
+                .debug_selector(|| "live-word".to_owned())
+                .text_size(px(within.figures()))
+                .text_color(rgb(inks.quiet)),
+        )
+        .child(as_wide_as_the_mark())
+}
+
 fn clock(reading: String, within: Within, inks: Inks) -> Div {
     kit::figure(reading)
         .text_size(px(within.figures()))
@@ -2267,13 +2330,16 @@ mod tests {
     use std::{path::PathBuf, thread};
 
     use gpui::TestAppContext;
-    use resonate_core::{ChannelLayout, SampleFormat, StreamSpec, ZoneId};
-    use resonate_engine::TrackState;
-    use resonate_library::{Library, Raster};
+    use resonate_core::{ChannelLayout, MediaLocation, SampleFormat, SourceId, StreamSpec, ZoneId};
+    use resonate_engine::{QueueItem, Sources, TrackState};
+    use resonate_library::{Library, PlayedInPlace, Raster};
+    use resonate_providers::{
+        Error as ProviderError, Id, Named, PlaysInPlace, ProviderOp, Result as Listed, Streamed,
+    };
 
     use super::*;
     use crate::{
-        driven::{Driven, Folder},
+        driven::{Driven, Folder, sink_named},
         models::picture_of,
         views::{now_playing::COVER_HELD_FOR, spoken::node_of},
     };
@@ -2320,8 +2386,24 @@ mod tests {
                         },
                         cx,
                     )),
-                    node_of(&root.play_button(false, Within::TheBar, Inks::of_the_theme(), cx)),
-                    node_of(&root.play_button(true, Within::TheBar, Inks::of_the_theme(), cx)),
+                    node_of(&root.play_button(
+                        PlayKey::Play,
+                        Within::TheBar,
+                        Inks::of_the_theme(),
+                        cx,
+                    )),
+                    node_of(&root.play_button(
+                        PlayKey::Pause,
+                        Within::TheBar,
+                        Inks::of_the_theme(),
+                        cx,
+                    )),
+                    node_of(&root.play_button(
+                        PlayKey::Stop,
+                        Within::TheBar,
+                        Inks::of_the_theme(),
+                        cx,
+                    )),
                     node_of(&root.step(
                         "next",
                         Icon::Next,
@@ -2365,6 +2447,7 @@ mod tests {
                 "Previous track",
                 "Play",
                 "Pause",
+                "Stop",
                 "Next track",
                 "Shuffle",
                 "Queue",
@@ -2373,11 +2456,11 @@ mod tests {
             .map(|label| Some(label.to_owned()))
         );
         assert_eq!(
-            spoken[4].as_ref().and_then(|shuffle| shuffle.toggled()),
+            spoken[5].as_ref().and_then(|shuffle| shuffle.toggled()),
             Some(gpui::Toggled::True)
         );
         assert_eq!(
-            spoken[5].as_ref().and_then(|queue| queue.toggled()),
+            spoken[6].as_ref().and_then(|queue| queue.toggled()),
             Some(gpui::Toggled::False)
         );
     }
@@ -2512,6 +2595,126 @@ mod tests {
 
             root.playing(&state, digest.as_deref(), cx)
         })
+    }
+
+    struct Broadcast {
+        source: SourceId,
+        file: PathBuf,
+    }
+
+    impl Broadcast {
+        fn sends_no(&self, op: ProviderOp) -> ProviderError {
+            ProviderError::NotOffered {
+                provider: self.source.clone(),
+                op,
+            }
+        }
+    }
+
+    impl PlaysInPlace for Broadcast {
+        fn scheme(&self) -> &SourceId {
+            &self.source
+        }
+
+        fn title(&self) -> &'static str {
+            "Apple Music"
+        }
+
+        fn artists(&self) -> Listed<Vec<resonate_providers::Artist>> {
+            Ok(Vec::new())
+        }
+
+        fn artist(&self, _: &Id) -> Listed<resonate_providers::ArtistAlbums> {
+            Err(self.sends_no(ProviderOp::Browse))
+        }
+
+        fn album(&self, _: &Id) -> Listed<resonate_providers::AlbumSongs> {
+            Err(self.sends_no(ProviderOp::Browse))
+        }
+
+        fn search(&self, _: &str) -> Listed<resonate_providers::Found> {
+            Err(self.sends_no(ProviderOp::Search))
+        }
+
+        fn streamed(&self, _: &Id) -> Listed<Streamed> {
+            let file = std::fs::File::open(&self.file).expect("the tone");
+            Ok(Streamed::live(Box::new(file), None))
+        }
+
+        fn cover(&self, _: &Id, _: u32) -> Listed<Vec<u8>> {
+            Err(self.sends_no(ProviderOp::Cover))
+        }
+
+        fn cover_of(&self, _: &Named) -> Listed<Id> {
+            Err(self.sends_no(ProviderOp::Cover))
+        }
+    }
+
+    #[gpui::test]
+    fn a_live_channel_shows_it_is_live_in_place_of_the_seek_bar_and_its_button_stops_it(
+        cx: &mut TestAppContext,
+    ) {
+        let folder = Folder::new();
+        let file = folder.tone("channel.wav", 2);
+        let source = SourceId::new("broadcast").expect("a source");
+
+        let channel: Arc<dyn PlaysInPlace> = Arc::new(Broadcast {
+            source: source.clone(),
+            file: file.clone(),
+        });
+        let sources = Sources::local()
+            .and(Arc::new(PlayedInPlace::new(source.clone(), move |_| {
+                Some(Arc::clone(&channel))
+            })));
+        let mut driven = Driven::sounding(
+            cx,
+            Arc::new(sources),
+            vec![sink_named(1, "alsa_output.desk", "Desk speakers", true)],
+        );
+
+        let plays = |driven: &mut Driven, location: MediaLocation| {
+            let player = driven
+                .cx
+                .update(|_, cx| cx.global::<ResonateApp>().zones.first().player);
+
+            player
+                .send(Command::Load {
+                    items: vec![QueueItem::whole(TrackId::new(1).expect("an id"), location)],
+                    start_at: 0,
+                    autoplay: true,
+                })
+                .expect("the engine takes a load");
+        };
+
+        plays(&mut driven, MediaLocation::local(&file));
+        driven.until(|root, cx| {
+            root.player.read(cx).state().playback == PlaybackState::Playing
+                && root.player.read(cx).digest().is_some()
+        });
+        driven.settle();
+
+        assert!(driven.cx.debug_bounds("on-the-air").is_none());
+
+        plays(&mut driven, MediaLocation::new(source, "track/channel"));
+        driven.until(|root, cx| root.is_on_the_air(cx));
+        driven.settle();
+
+        assert!(driven.cx.debug_bounds("on-the-air").is_some());
+
+        let word = driven.bounds_of("live-word").center().x;
+        let key = driven.bounds_of("play").center().x;
+
+        assert!((word - key).abs() <= px(1.0), "{word:?} under {key:?}");
+
+        driven.click("play");
+        driven.until(|root, cx| root.player.read(cx).state().playback == PlaybackState::Stopped);
+        driven.settle();
+
+        assert!(driven.cx.debug_bounds("on-the-air").is_none());
+        assert_eq!(
+            driven.read(|root, cx| root.player.read(cx).queue().len()),
+            1
+        );
     }
 
     #[gpui::test]

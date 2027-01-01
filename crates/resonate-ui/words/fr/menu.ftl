@@ -58,3 +58,4 @@ the-songs-own-version = { $kind }, la copie propre du morceau
 the-version-in = { $kind } dans { $place }
 the-version = { $kind }
 recompress = Recompresser le fichier
+start-a-station = Lancer une station

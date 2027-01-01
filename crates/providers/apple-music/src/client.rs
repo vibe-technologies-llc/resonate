@@ -15,7 +15,7 @@ use crate::{
     },
     shim::{
         Client as HttpClient, Method,
-        header::{ACCEPT, AUTHORIZATION, CONTENT_TYPE, COOKIE, ORIGIN, USER_AGENT},
+        header::{ACCEPT, AUTHORIZATION, COOKIE, ORIGIN, USER_AGENT},
     },
     web_token::{self, Credentials},
 };
@@ -269,7 +269,7 @@ impl AppleClient {
             }
 
             if let Some(body) = &body {
-                request = request.header(CONTENT_TYPE, "application/json").json(body);
+                request = request.json(body);
             }
 
             let response = match request.send() {

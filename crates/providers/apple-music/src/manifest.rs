@@ -173,7 +173,12 @@ pub fn parse_master(text: &str) -> MasterPlaylist {
 
 pub fn attribute(list: &str, key: &str) -> Option<String> {
     let needle = format!("{key}=");
-    let start = list.find(&needle)? + needle.len();
+    let (named_at, _) = list.match_indices(&needle).find(|(at, _)| {
+        let before = list[..*at].trim_end();
+        before.is_empty() || before.ends_with([',', ':'])
+    })?;
+
+    let start = named_at + needle.len();
     let rest = &list[start..];
 
     if let Some(stripped) = rest.strip_prefix('"') {

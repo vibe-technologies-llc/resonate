@@ -226,6 +226,13 @@ fn albums_alike(one: &Album, other: &Album) -> bool {
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Radio {
+    pub live: Vec<Mix>,
+    pub stations: Vec<Mix>,
+    pub shows: Vec<Mix>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Found {
     pub artists: Vec<Artist>,
     pub albums: Vec<Album>,
@@ -255,6 +262,7 @@ enum Bytes {
 pub struct Streamed {
     bytes: Bytes,
     length: Option<u64>,
+    live: bool,
     pub media_type: Option<String>,
 }
 
@@ -267,6 +275,7 @@ impl Streamed {
         Self {
             bytes: Bytes::Seeking(Mutex::new(Box::new(reader))),
             length,
+            live: false,
             media_type,
         }
     }
@@ -275,8 +284,20 @@ impl Streamed {
         Self {
             bytes: Bytes::Onward(Mutex::new(Box::new(reader))),
             length: None,
+            live: false,
             media_type,
         }
+    }
+
+    pub fn live(reader: impl Read + Send + 'static, media_type: Option<String>) -> Self {
+        Self {
+            live: true,
+            ..Self::onward(reader, media_type)
+        }
+    }
+
+    pub const fn is_live(&self) -> bool {
+        self.live
     }
 
     pub const fn length(&self) -> Option<u64> {
@@ -327,6 +348,26 @@ pub trait PlaysInPlace: Send + Sync {
         Err(not_offered(self.scheme(), ProviderOp::Browse))
     }
 
+    fn goes_on(&self, _named: &Named) -> bool {
+        false
+    }
+
+    fn has_a_radio(&self) -> bool {
+        false
+    }
+
+    fn radio(&self) -> Result<Radio> {
+        Err(not_offered(self.scheme(), ProviderOp::Browse))
+    }
+
+    fn starts_a_station_from(&self, _named: &Named) -> bool {
+        false
+    }
+
+    fn station_from(&self, _named: &Named) -> Result<Mix> {
+        Err(not_offered(self.scheme(), ProviderOp::Browse))
+    }
+
     fn picks_as(&self) -> Option<SuggestionAlgorithm> {
         None
     }
@@ -359,6 +400,10 @@ pub trait PlaysInPlace: Send + Sync {
 
     fn keeps_songs(&self) -> bool {
         false
+    }
+
+    fn keeps(&self, _named: &Named) -> bool {
+        self.keeps_songs()
     }
 
     fn lists_the_network(&self) -> bool {

@@ -11,7 +11,7 @@ use resonate_apple_music::{
     AppleClient, AppleMusic, AudioFormat, ClientConfig, Codec, ContentKey, KeySource, Result,
     SampleKind, Session, SessionStore,
 };
-use resonate_providers::{Id, PlaysInPlace, Rating};
+use resonate_providers::{Id, Named, PlaysInPlace, Rating};
 
 fn serving<F: Fn(&str, &str) -> String + Send + 'static>(
     count: usize,
@@ -199,6 +199,74 @@ fn a_search_lists_the_explicit_take_and_a_playlist_as_a_mix() {
     assert_eq!(found.songs[0].rating, Rating::Explicit);
     assert_eq!(found.mixes.len(), 1);
     assert_eq!(found.mixes[0].name, "Road Trip");
+
+    let _ = handle;
+}
+
+fn a_listener_at(base: String, folder: &tempfile::TempDir) -> AppleMusic {
+    let store = SessionStore::new(folder.path().join("session.json"));
+    let mut session = Session::new("media-token", jwt(future_expiry()));
+
+    session.storefront = Some("us".to_owned());
+    store.save(&session).expect("saved");
+
+    let client = AppleClient::new(ClientConfig {
+        host: base,
+        ..ClientConfig::default()
+    })
+    .expect("client");
+
+    AppleMusic::with_parts(client, store, Arc::new(NoKeys), AudioFormat::HiRes)
+}
+
+#[test]
+fn a_station_started_from_a_song_gives_its_next_songs_and_goes_on() {
+    let (base, handle) = serving(3, |path, _| {
+        if path.starts_with("/v1/me/stations/continuous") {
+            r#"{"results":{"station":{"id":"ra.cp-1","type":"stations","attributes":{"name":"One Station","playParams":{"format":"tracks"}}}}}"#
+        } else if path.starts_with("/v1/me/stations/next-tracks/ra.cp-1") {
+            r#"{"data":[{"id":"2","attributes":{"name":"Two","artistName":"Ada","albumName":"Album","durationInMillis":200000}}],"next":{"href":"/v1/me/stations/next-tracks/ra.cp-1"}}"#
+        } else {
+            r#"{"data":[{"id":"ra.cp-1","type":"stations","attributes":{"name":"One Station","playParams":{"format":"tracks"}}}]}"#
+        }
+        .to_owned()
+    });
+    let folder = tempfile::tempdir().expect("a folder");
+
+    let music = a_listener_at(base, &folder);
+
+    let song = Named::Song(Id::new("1").expect("id"));
+    let station = music.station_from(&song).expect("a station");
+    let named = Named::Mix(station.id.clone());
+    let given = music.mix(&station.id).expect("its songs");
+
+    assert!(music.starts_a_station_from(&song));
+    assert_eq!(station.name, "One Station");
+    assert!(music.goes_on(&named));
+    assert!(!music.keeps(&named));
+    assert_eq!(given.songs.len(), 1);
+    assert_eq!(given.songs[0].title, "Two");
+
+    let _ = handle;
+}
+
+#[test]
+fn a_live_channel_is_one_song_that_is_never_kept() {
+    let (base, handle) = serving(1, |_, _| {
+        r#"{"data":[{"id":"ra.9","type":"stations","attributes":{"name":"Apple Music 1","isLive":true,"playParams":{"format":"stream","hasDrm":true}}}]}"#
+            .to_owned()
+    });
+    let folder = tempfile::tempdir().expect("a folder");
+
+    let music = a_listener_at(base, &folder);
+
+    let channel = music.mix(&Id::new("ra.9").expect("id")).expect("a channel");
+
+    assert_eq!(channel.songs.len(), 1);
+    assert_eq!(channel.songs[0].title, "Apple Music 1");
+    assert_eq!(channel.songs[0].id, Id::new("ra.9").expect("id"));
+    assert_eq!(channel.songs[0].length, None);
+    assert!(!music.keeps(&Named::Song(channel.songs[0].id.clone())));
 
     let _ = handle;
 }

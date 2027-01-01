@@ -62,3 +62,5 @@ pitch-kept = Garder la hauteur
 pitch-tape = La hauteur suit la vitesse
 speed = Vitesse
 common-speeds = Vitesses courantes
+live = EN DIRECT
+stop-hint = Arrêter — { $keys }

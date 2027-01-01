@@ -280,6 +280,16 @@ ring an `Output` holds), `arms.rs` and `splicing.rs`. A method another file call
   Monkey's Audio are read by seeking, so one too long for memory is spooled whole on disc with the
   open waiting (`spooled_whole_on_disc`); only where that cannot be done is it
   `Error::ReadBySeeking`.
+- **A live stream is never spooled.** `MediaStream::is_live` (`Streamed::live`, through
+  `PlayedInPlace`) says what is read has no end and arrives no faster than it is heard:
+  `open_spooling_within` keeps `LIVE_HEAD_HELD` (64 KiB) for the prescan and reads the rest as it
+  plays, since a spool that read ahead outran the broadcast, was taken for a stalled read and ended
+  the song once what it held was heard
+  (`a_live_source_is_read_only_as_it_is_heard_and_never_spooled_ahead`). `MediaInfo::is_live`
+  carries it to the engine and the digest. There it is played at its own speed whatever speed is
+  chosen (`Decoded::live`, told as a speed held), a pause is a stop, and a play opens it again at
+  what is being sent then, from a media key or the bus as from the window
+  (`a_pause_on_the_air_stops_and_a_play_opens_the_broadcast_again`).
 - **A spool may be fed from outside the open, and then it is the stream.** `Arriving` (codec) is a
   spool with no copy thread: its owner `take`s bytes as they come, ends it `ended` (whole) or
   `stopped` (an `io::ErrorKind` every reader meets once it has read what arrived, never an end of

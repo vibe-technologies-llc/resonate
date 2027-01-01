@@ -58,3 +58,4 @@ the-songs-own-version = { $kind }, העותק של השיר עצמו
 the-version-in = { $kind } מתוך { $place }
 the-version = { $kind }
 recompress = דחיסה מחדש של הקובץ
+start-a-station = הפעלת תחנה

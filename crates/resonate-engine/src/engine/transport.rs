@@ -41,6 +41,10 @@ impl Engine {
             return Err(Error::QueueEmpty);
         }
 
+        if self.transport == TransportState::Paused && self.is_on_the_air() {
+            self.stop();
+        }
+
         self.playing = true;
 
         if self.opening.is_some() {
@@ -86,9 +90,18 @@ impl Engine {
         self.set_active(true)
     }
 
+    fn is_on_the_air(&self) -> bool {
+        self.track.as_ref().is_some_and(|track| track.info.is_live)
+    }
+
     pub(super) fn pause(&mut self) -> Result<()> {
         if self.opening.is_some() {
             self.playing = false;
+            return Ok(());
+        }
+
+        if self.is_on_the_air() {
+            self.stop();
             return Ok(());
         }
 

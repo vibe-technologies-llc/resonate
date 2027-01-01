@@ -158,6 +158,7 @@ pub(crate) enum CommandKey {
     FocusSearch,
     GoBack,
     GoForward,
+    TuneIn,
     GoToPane(Pane),
     OpenOutputs,
     OpenZones,
@@ -214,6 +215,7 @@ pub(crate) enum PaletteAction {
     FocusSearch,
     GoBack,
     GoForward,
+    TuneIn,
     GoToPane(Pane),
     EnterMode(Mode),
     SelectSink(Option<NodeName>),
@@ -833,6 +835,21 @@ fn add_navigation_candidates(list: &mut Vec<Candidate>, root: &RootView, cx: &Co
             action: PaletteAction::GoForward,
             mru_key: Some(CommandKey::GoForward),
             show_when_empty: false,
+        });
+    }
+
+    if root.server.read(cx).has_a_radio() {
+        list.push(Candidate {
+            section: SectionKind::Navigation,
+            leading: Leading::Icon(Icon::Radio),
+            title: SharedString::new_static(words::serving::radio()),
+            subtitle: Some(SharedString::new_static(words::root::about_radio())),
+            keywords: String::new(),
+            status: None,
+            shortcut: None,
+            action: PaletteAction::TuneIn,
+            mru_key: Some(CommandKey::TuneIn),
+            show_when_empty: true,
         });
     }
 

@@ -934,6 +934,7 @@ struct Trickling {
     held_back_from: usize,
     arrived: Arc<AtomicBool>,
     served: Arc<AtomicU64>,
+    live: bool,
 }
 
 struct Trickle {
@@ -941,6 +942,7 @@ struct Trickle {
     held_back_from: usize,
     at: usize,
     arrived: Arc<AtomicBool>,
+    live: bool,
 }
 
 impl std::io::Read for Trickle {
@@ -978,6 +980,10 @@ impl MediaStream for Trickle {
     fn byte_len(&self) -> Option<u64> {
         None
     }
+
+    fn is_live(&self) -> bool {
+        self.live
+    }
 }
 
 struct ArrivesOnDrop(Arc<AtomicBool>);
@@ -1001,6 +1007,7 @@ impl MediaProvider for Trickling {
                 held_back_from: self.held_back_from,
                 at: 0,
                 arrived: Arc::clone(&self.arrived),
+                live: self.live,
             }),
             hint: None,
         })
@@ -5740,6 +5747,7 @@ fn a_stream_that_cannot_seek_refuses_a_seek_and_keeps_its_stream_until_it_can() 
         held_back_from: source.file.len() - 4 * BLOCK_FRAMES,
         arrived: Arc::clone(&arrived),
         served: Arc::default(),
+        live: false,
     }));
     let (player, graph) = player_over(
         vec![sink(&[SampleRate::HZ_48000], &[SampleFormat::S32])],
@@ -5973,6 +5981,7 @@ fn a_pipe_that_stops_producing_leaves_the_engine_answering_while_it_waits() -> R
         held_back_from: header + arriving,
         arrived: Arc::clone(&arrived),
         served: Arc::default(),
+        live: false,
     }));
     let (player, graph) = player_over(
         vec![sink(&[SampleRate::HZ_44100], &[SampleFormat::S16])],
@@ -6090,6 +6099,79 @@ fn a_pause_is_answered_while_a_deep_ring_is_still_priming() -> Result<()> {
 }
 
 #[test]
+fn a_pause_on_the_air_stops_and_a_play_opens_the_broadcast_again() -> Result<()> {
+    let source = pcm(16, FRAMES);
+    let named = SourceId::new("trickling").expect("a lowercase name");
+    let served = Arc::new(AtomicU64::new(0));
+
+    let sources = Sources::local().and(Arc::new(Trickling {
+        source: named.clone(),
+        bytes: source.file.clone(),
+        held_back_from: source.file.len() - 4 * BLOCK_FRAMES,
+        arrived: Arc::new(AtomicBool::new(false)),
+        served: Arc::clone(&served),
+        live: true,
+    }));
+    let (player, graph) = player_over(
+        vec![sink(&[SampleRate::HZ_44100], &[SampleFormat::S16])],
+        Arc::new(sources),
+    )?;
+    let is_heard = |player: &Player, _: &Graph| {
+        player
+            .state()
+            .current
+            .is_some_and(|track| track.position > Frames::ZERO)
+    };
+    let block = BLOCK_FRAMES * frame_bytes(SampleFormat::S16);
+
+    answered(
+        &player,
+        Command::SetSpeed(Speed::from_hundredths(150).expect("a speed in range")),
+    )?;
+    player.send(Command::Load {
+        items: vec![QueueItem {
+            id: TrackId::new(1).expect("a non-zero track id"),
+            location: MediaLocation::new(named, "live.wav"),
+            span: None,
+        }],
+        start_at: 0,
+        autoplay: true,
+    })?;
+    play_until(
+        &player,
+        &graph,
+        block,
+        is_heard,
+        "the broadcast to be heard",
+    );
+
+    assert_eq!(player.state().speed.heard, Speed::NORMAL);
+
+    let before = served.load(Ordering::Acquire);
+
+    player.request(Command::Pause)?.wait_for(PATIENCE)?;
+    wait_for(
+        &player,
+        |player| player.state().playback == PlaybackState::Stopped,
+        "the pause to stop the broadcast",
+    );
+
+    assert_eq!(player.queue().len(), 1);
+
+    player.request(Command::Play)?.wait_for(PATIENCE)?;
+    play_until(
+        &player,
+        &graph,
+        block,
+        is_heard,
+        "the broadcast to be heard again",
+    );
+
+    assert!(served.load(Ordering::Acquire) > before);
+    Ok(())
+}
+
+#[test]
 fn a_stream_that_cannot_seek_is_opened_again_to_go_back_to_its_start() -> Result<()> {
     let source = pcm(16, FRAMES);
     let named = SourceId::new("trickling").expect("a lowercase name");
@@ -6101,6 +6183,7 @@ fn a_stream_that_cannot_seek_is_opened_again_to_go_back_to_its_start() -> Result
         held_back_from: source.file.len() - 4 * BLOCK_FRAMES,
         arrived: Arc::new(AtomicBool::new(false)),
         served: Arc::clone(&served),
+        live: false,
     }));
     let (player, graph) = player_over(
         vec![sink(&[SampleRate::HZ_44100], &[SampleFormat::S16])],

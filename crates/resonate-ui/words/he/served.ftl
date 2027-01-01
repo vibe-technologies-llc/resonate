@@ -77,3 +77,8 @@ added-to-the-queue = { $count ->
     [two] שני שירים נוספו לתור
    *[other] { $count } שירים נוספו לתור
 }
+stations = { $count ->
+    [one] תחנה אחת
+    [two] שתי תחנות
+   *[other] { $count } תחנות
+}

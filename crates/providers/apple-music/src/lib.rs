@@ -20,9 +20,13 @@ pub mod manifest;
 pub mod model;
 mod provider;
 mod quality;
+mod radio;
 mod shim;
+mod stations;
 mod stored;
 mod stream;
+mod tagged;
+mod web_keys;
 mod web_token;
 
 pub use auth::{
@@ -38,7 +42,7 @@ pub use login::{
 };
 pub use model::{
     AlbumResource, ArtistResource, ArtworkUrl, LyricsBody, PlaylistResource, ResourceList,
-    SearchResponseBody, SongResource,
+    SearchResponseBody, SongResource, StationFormat, StationResource,
 };
 pub use provider::AppleMusic;
 pub use quality::{AudioFormat, ChannelLayout, Codec, SampleKind, SourceQuality};

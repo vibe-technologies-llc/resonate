@@ -73,7 +73,10 @@ pub use crate::{
         Beyond, Consulted, Drawn, Favourited, LibraryModel, ListedRow, MissingRow, Notice, Pass,
         Planned, Portrayed, Pressings, Previewed, RootWaiting, Selection, TellsOfNew, Tone,
     },
-    served::{ServedAlbum, ServedArtist, ServedCover, ServedFound, ServedSong, Serves, Serving},
+    served::{
+        ServedAlbum, ServedArtist, ServedCover, ServedFound, ServedRadio, ServedSong, Serves,
+        Serving,
+    },
     settings::{
         AppleMusicAnswer, AppleMusicCode, AppleMusicRefusal, Asking, Bindings, CaretBlink,
         CatalogShared, ChecksYoutubeMusic, Continuing, Ephemeral, Followed, HandedOff,

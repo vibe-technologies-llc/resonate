@@ -46,3 +46,4 @@ value = VALEUR
 wanted = DEMANDÉ
 year = ANNÉE
 zone = ZONE
+station = STATION

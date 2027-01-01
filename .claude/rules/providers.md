@@ -638,7 +638,8 @@ never copied into `resonate-library` (the local source's catalog alone). `Source
 - **What the server holds is named by a location** (`resonate_providers::Named`, the seam's
   `in_place.rs`, re-exported by `resonate-subsonic`): `subsonic:track/<id>` a song,
   `subsonic:album/<id>` and `subsonic:artist/<id>` what they hold, and `<scheme>:mix/<id>` a mix
-  (only a service that has them names one; Subsonic's `named_by` never reads a mix), the key read
+  (only a service that has them names one; Subsonic's `named_by` never reads a mix; a mix that
+  `PlaysInPlace::goes_on` is a station, asked again for the songs that follow), the key read
   back by `Named::read` (`a_song_album_or_artist_is_named_by_a_location_that_reads_back_as_itself`).
   Only a song is ever a queue row. The vocabulary (`Id`, `Named`, `Artist`, `Album`, `Mix`, `Song`,
   `ArtistAlbums`, `AlbumSongs`, `MixSongs`, `Found`, `Streamed`) and the `PlaysInPlace` trait are the
@@ -1134,6 +1135,28 @@ lossless playback needs the password sign-in.
   reader feeds the init then each decrypted segment in order; the decoder spools the non-seekable
   stream when a seek is wanted. The transport is `ureq` through the crate's small shim so the auth
   flow's cookie jar, Apple root certificates and headers stay verified and bounded.
+- **Its radio is stations first, then what Apple itself broadcasts** (`stations.rs`, `radio.rs`). A
+  station is a `Mix` whose id begins `ra.` (`is_a_station`), listed by the first page (the
+  listener's own, then the radio page's, `stations_on`: those of songs, the live channels, then at
+  most `SHOWS_LISTED_AT_MOST` recorded shows, each once) and by a search
+  (`a_page_lists_each_station_once_with_those_of_songs_first_and_shows_last`).
+  - **`PlaysInPlace::radio` answers them apart** (`has_a_radio`; live, stations, shows, by
+    `kind_of`), which the window's Radio page asks.
+  - **A station of songs** (`StationFormat::Tracks`) gives its next ten each time `mix` is asked, so
+    it `goes_on`; its songs are catalog songs, lossless like any other. `station_from` starts one
+    from a song (`/v1/me/stations/continuous`) or an artist (`ra.<artist>`)
+    (`a_station_started_from_a_song_gives_its_next_songs_and_goes_on`).
+  - **A live channel or a recorded show** (`StationFormat::Stream`) is one song with the station's
+    id, AAC and never lossless since Apple sends no other, its key from the web licence server
+    (`web_keys.rs`). A show is read as a song is; a live channel is a `LiveReader`, which joins
+    `SEGMENTS_BEHIND_THE_NEWEST` behind the newest segment and fetches `SEGMENTS_HELD_AHEAD` on a
+    `resonate-radio` thread, so a dropped connection shorter than what is held is not heard, and is
+    `Error::OffTheAir` after a minute with nothing new
+    (`a_live_reader_fetches_a_little_ahead_and_no_further_and_lets_go_when_dropped`). Neither is
+    ever kept (`PlaysInPlace::keeps`, `a_live_channel_is_one_song_that_is_never_kept`). A station
+    Apple only links to (`hasDrm` false) is another broadcaster's and is not listed.
+- **What streams names itself**: `tagged::with_tags` writes the title, artist, album, genre, date,
+  numbers and ISRC into the init segment's `moov`, since the stream carries none.
 - **A sign-in asks GrandSlam over a connection of its own each time** (`pool_max_idle_per_host(0)`),
   since its servers answer 5xx on a reused one, and a 5xx to either half of the password exchange
   starts the exchange over with a new challenge, as the other Windows client identity

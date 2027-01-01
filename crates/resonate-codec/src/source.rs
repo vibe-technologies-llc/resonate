@@ -19,6 +19,10 @@ pub trait MediaStream: Read + Seek + Send + Sync {
 
     fn byte_len(&self) -> Option<u64>;
 
+    fn is_live(&self) -> bool {
+        false
+    }
+
     fn spool(&self) -> Option<Arc<Spool>> {
         None
     }
@@ -412,6 +416,7 @@ struct Deadlined {
     answers: Mutex<mpsc::Receiver<Answered>>,
     within: Duration,
     seekable: bool,
+    live: bool,
     len: Option<u64>,
     stalled: bool,
     spare: Vec<u8>,
@@ -420,6 +425,7 @@ struct Deadlined {
 impl Deadlined {
     fn over(inner: Box<dyn MediaStream>, within: Duration) -> Box<dyn MediaStream> {
         let seekable = inner.is_seekable();
+        let live = inner.is_live();
         let len = inner.byte_len();
         let (asks, asked) = mpsc::channel();
         let (answer, answers) = mpsc::channel();
@@ -449,6 +455,7 @@ impl Deadlined {
             answers: Mutex::new(answers),
             within,
             seekable,
+            live,
             len,
             stalled: false,
             spare: Vec::new(),
@@ -543,6 +550,10 @@ impl MediaStream for Deadlined {
 
     fn byte_len(&self) -> Option<u64> {
         self.len
+    }
+
+    fn is_live(&self) -> bool {
+        self.live
     }
 }
 

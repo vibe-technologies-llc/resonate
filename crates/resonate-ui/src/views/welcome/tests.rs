@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use gpui::{GlobalContext as _, TestAppContext};
 use resonate_library::{Library, SearchOrder, SearchSource, ServiceKind};
-use resonate_words::Language;
+use resonate_words::{Language, RegionChoice};
 
 use super::{Account, Step, Travel, WelcomeTour};
 use crate::{
@@ -623,4 +623,28 @@ fn the_welcome_column_stands_in_the_middle_of_the_window_in_either_language(
     assert!(english_further <= ROUNDING, "{english_further}");
     assert!(hebrew_further <= ROUNDING, "{hebrew_further}");
     assert!(hebrew <= ROUNDING, "{hebrew}");
+}
+
+#[gpui::test]
+fn every_choice_on_the_look_step_stands_within_the_column(cx: &mut TestAppContext) {
+    const ROUNDING: f32 = 0.5;
+
+    let mut driven = opened(cx);
+
+    driven.cx.update(|_, cx| cx.set_reduce_motion(true));
+    driven.cx.simulate_keystrokes("right");
+    driven.settle();
+
+    let column = driven.bounds_of("welcome-placed");
+
+    for (at, region) in RegionChoice::ALL.iter().enumerate() {
+        let choice = driven.bounds_of(Box::leak(format!("region-{at}").into_boxed_str()));
+
+        assert!(
+            f32::from(choice.right() - column.right()) <= ROUNDING,
+            "{region:?} ends at {:?}, past the column's {:?}",
+            choice.right(),
+            column.right()
+        );
+    }
 }

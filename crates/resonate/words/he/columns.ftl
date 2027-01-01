@@ -46,3 +46,4 @@ value = ערך
 wanted = מבוקש
 year = שנה
 zone = אזור
+station = תחנה

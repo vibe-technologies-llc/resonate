@@ -21,7 +21,9 @@ use crate::{
     drawing::Drawer,
     models::{AtSide, Drawn, Forget as _, Picture, Scale, drawn_within, picture_bytes},
     recent::Recent,
-    served::{ServedAlbum, ServedArtist, ServedCover, ServedFound, ServedSong, Serves},
+    served::{
+        ServedAlbum, ServedArtist, ServedCover, ServedFound, ServedRadio, ServedSong, Serves,
+    },
     words,
 };
 
@@ -33,6 +35,7 @@ const COVERS_BUDGET: NonZeroUsize =
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum Place {
     Artists,
+    Radio,
     Artist {
         location: MediaLocation,
         name: String,
@@ -45,6 +48,10 @@ pub(crate) enum Place {
         location: MediaLocation,
         name: String,
     },
+    Station {
+        location: MediaLocation,
+        name: String,
+    },
     Found {
         words: String,
     },
@@ -54,10 +61,12 @@ impl Place {
     pub(crate) fn title(&self) -> String {
         match self {
             Self::Artists => words::serving::artists().to_owned(),
+            Self::Radio => words::serving::radio().to_owned(),
 
-            Self::Artist { name, .. } | Self::Album { name, .. } | Self::Mix { name, .. } => {
-                name.clone()
-            }
+            Self::Artist { name, .. }
+            | Self::Album { name, .. }
+            | Self::Mix { name, .. }
+            | Self::Station { name, .. } => name.clone(),
 
             Self::Found { words: typed } => words::serving::found(typed.as_str()),
         }
@@ -65,10 +74,11 @@ impl Place {
 
     pub(crate) fn eyebrow(&self) -> &'static str {
         match self {
-            Self::Artists => words::serving::services(),
+            Self::Artists | Self::Radio => words::serving::services(),
             Self::Artist { .. } => words::serving::artist_on_the_server(),
             Self::Album { .. } => words::serving::album_on_the_server(),
             Self::Mix { .. } => words::serving::mix_on_the_server(),
+            Self::Station { .. } => words::serving::station_on_the_server(),
             Self::Found { .. } => words::serving::search_on_the_server(),
         }
     }
@@ -77,8 +87,9 @@ impl Place {
         match self {
             Self::Artist { location, .. }
             | Self::Album { location, .. }
-            | Self::Mix { location, .. } => Some(location),
-            Self::Artists | Self::Found { .. } => None,
+            | Self::Mix { location, .. }
+            | Self::Station { location, .. } => Some(location),
+            Self::Artists | Self::Radio | Self::Found { .. } => None,
         }
     }
 }
@@ -89,6 +100,8 @@ pub(crate) enum Row {
     Artist(ServedArtist),
     Album(ServedAlbum),
     Mix(ServedAlbum),
+    Station(ServedAlbum),
+    Broadcast(ServedAlbum),
     Song(ServedSong),
 }
 
@@ -97,7 +110,10 @@ impl Row {
         match self {
             Self::Heading(_) => None,
             Self::Artist(artist) => Some(&artist.location),
-            Self::Album(album) | Self::Mix(album) => Some(&album.location),
+            Self::Album(album)
+            | Self::Mix(album)
+            | Self::Station(album)
+            | Self::Broadcast(album) => Some(&album.location),
             Self::Song(song) => Some(&song.location),
         }
     }
@@ -106,7 +122,10 @@ impl Row {
         match self {
             Self::Heading(_) => None,
             Self::Artist(artist) => artist.cover.as_ref(),
-            Self::Album(album) | Self::Mix(album) => album.cover.as_ref(),
+            Self::Album(album)
+            | Self::Mix(album)
+            | Self::Station(album)
+            | Self::Broadcast(album) => album.cover.as_ref(),
             Self::Song(song) => song.cover.as_ref(),
         }
     }
@@ -114,7 +133,12 @@ impl Row {
     pub(crate) fn song(&self) -> Option<&ServedSong> {
         match self {
             Self::Song(song) => Some(song),
-            Self::Heading(_) | Self::Artist(_) | Self::Album(_) | Self::Mix(_) => None,
+            Self::Heading(_)
+            | Self::Artist(_)
+            | Self::Album(_)
+            | Self::Mix(_)
+            | Self::Station(_)
+            | Self::Broadcast(_) => None,
         }
     }
 }
@@ -136,7 +160,11 @@ pub(crate) fn song_to_keep(song: &ServedSong) -> Option<SongToKeep> {
 }
 
 pub(crate) fn first_rows(first: ServedFound) -> Vec<Row> {
-    if first.albums.is_empty() && first.songs.is_empty() && first.mixes.is_empty() {
+    if first.albums.is_empty()
+        && first.songs.is_empty()
+        && first.mixes.is_empty()
+        && first.stations.is_empty()
+    {
         return first.artists.into_iter().map(Row::Artist).collect();
     }
     rows_of_found(first)
@@ -146,11 +174,41 @@ pub(crate) fn favourites_in(rows: &[Row]) -> bool {
     rows.iter().any(|row| matches!(row, Row::Heading(_)))
 }
 
+pub(crate) fn stations_in(rows: &[Row]) -> bool {
+    rows.iter().any(|row| matches!(row, Row::Station(_)))
+}
+
+fn rows_of_radio(radio: ServedRadio) -> Vec<Row> {
+    let ServedRadio {
+        live,
+        stations,
+        shows,
+    } = radio;
+    let mut rows = Vec::new();
+
+    if !stations.is_empty() {
+        rows.push(Row::Heading(words::serving::stations_in_lossless()));
+        rows.extend(stations.into_iter().map(Row::Station));
+    }
+
+    if !live.is_empty() {
+        rows.push(Row::Heading(words::serving::live_in_aac()));
+        rows.extend(live.into_iter().map(Row::Broadcast));
+    }
+
+    if !shows.is_empty() {
+        rows.push(Row::Heading(words::serving::shows_in_aac()));
+        rows.extend(shows.into_iter().map(Row::Broadcast));
+    }
+    rows
+}
+
 pub(crate) fn rows_of_found(found: ServedFound) -> Vec<Row> {
     let ServedFound {
         artists,
         albums,
         songs,
+        stations,
         mixes,
     } = found;
     let mut rows = Vec::new();
@@ -163,6 +221,11 @@ pub(crate) fn rows_of_found(found: ServedFound) -> Vec<Row> {
     if !albums.is_empty() {
         rows.push(Row::Heading(words::serving::albums()));
         rows.extend(albums.into_iter().map(Row::Album));
+    }
+
+    if !stations.is_empty() {
+        rows.push(Row::Heading(words::serving::stations()));
+        rows.extend(stations.into_iter().map(Row::Station));
     }
 
     if !mixes.is_empty() {
@@ -356,6 +419,10 @@ impl ServerModel {
             .collect()
     }
 
+    pub(crate) fn chosen_title(&self) -> Option<String> {
+        self.serves().map(|serves| serves.title().to_owned())
+    }
+
     pub(crate) const fn chosen(&self) -> usize {
         self.chosen
     }
@@ -390,7 +457,12 @@ impl ServerModel {
 
     pub(crate) fn keeps_songs(&self, location: &MediaLocation) -> bool {
         self.serving(location)
-            .is_some_and(|serves| serves.keeps_songs())
+            .is_some_and(|serves| serves.keeps(location))
+    }
+
+    pub(crate) fn starts_a_station_from(&self, location: &MediaLocation) -> bool {
+        self.serving(location)
+            .is_some_and(|serves| serves.starts_a_station_from(location))
     }
 
     pub(crate) fn remember_explore(&mut self, offer: &ExploreOffer) {
@@ -503,6 +575,7 @@ impl ServerModel {
         }
 
         let was = self.serves().map(|serves| serves.scheme().clone());
+        let tuned_in = self.is_at_the_radio();
 
         self.chosen = was
             .and_then(|was| opened.iter().position(|serves| *serves.scheme() == was))
@@ -512,9 +585,46 @@ impl ServerModel {
         self.services = opened;
         self.favoured.clear();
         self.explored.clear();
-        self.trail = vec![Place::Artists];
+        self.trail = match self.serves() {
+            Some(serves) if tuned_in && serves.has_a_radio() => vec![Place::Radio],
+            _ => vec![Place::Artists],
+        };
         self.opened_from_beyond = false;
         self.forget_the_covers(cx);
+        self.read(cx);
+    }
+
+    pub(crate) fn has_a_radio(&self) -> bool {
+        self.services.iter().any(|serves| serves.has_a_radio())
+    }
+
+    pub(crate) fn is_at_the_radio(&self) -> bool {
+        self.trail.first() == Some(&Place::Radio)
+    }
+
+    pub(crate) fn tune_in(&mut self, cx: &mut Context<Self>) {
+        let Some(tuned) = self.services.iter().position(|serves| serves.has_a_radio()) else {
+            return;
+        };
+
+        let stands = self.trail == [Place::Radio] && matches!(self.page, Page::Read(_));
+
+        if stands && self.chosen == tuned {
+            return;
+        }
+
+        self.chosen = tuned;
+        self.trail = vec![Place::Radio];
+        self.opened_from_beyond = false;
+        self.read(cx);
+    }
+
+    pub(crate) fn leave_the_radio(&mut self, cx: &mut Context<Self>) {
+        if !self.is_at_the_radio() {
+            return;
+        }
+
+        self.trail = vec![Place::Artists];
         self.read(cx);
     }
 
@@ -795,6 +905,7 @@ fn drawn_from(bytes: Vec<u8>, side: NonZeroU32) -> Option<(Picture, Vec<u8>)> {
 fn rows_at(serves: &dyn Serves, place: &Place) -> Result<Vec<Row>, ProviderError> {
     Ok(match place {
         Place::Artists => first_rows(serves.first_page()?),
+        Place::Radio => rows_of_radio(serves.radio()?),
         Place::Artist { location, .. } => serves
             .albums_of(location)?
             .into_iter()
@@ -806,7 +917,7 @@ fn rows_at(serves: &dyn Serves, place: &Place) -> Result<Vec<Row>, ProviderError
             .map(Row::Album)
             .chain(serves.songs_of(location)?.into_iter().map(Row::Song))
             .collect(),
-        Place::Mix { location, .. } => serves
+        Place::Mix { location, .. } | Place::Station { location, .. } => serves
             .songs_of(location)?
             .into_iter()
             .map(Row::Song)

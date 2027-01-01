@@ -269,6 +269,11 @@ impl ServedBy {
     }
 
     fn found(&self, found: Found) -> resonate_ui::ServedFound {
+        let (stations, mixes): (Vec<Mix>, Vec<Mix>) = found
+            .mixes
+            .into_iter()
+            .partition(|mix| self.0.goes_on(&Named::Mix(mix.id.clone())));
+
         resonate_ui::ServedFound {
             artists: found
                 .artists
@@ -285,7 +290,8 @@ impl ServedBy {
                 .into_iter()
                 .map(|song| self.song(song))
                 .collect(),
-            mixes: found.mixes.into_iter().map(|mix| self.mix(mix)).collect(),
+            stations: stations.into_iter().map(|mix| self.mix(mix)).collect(),
+            mixes: mixes.into_iter().map(|mix| self.mix(mix)).collect(),
         }
     }
 
@@ -417,6 +423,54 @@ impl resonate_ui::Serves for ServedBy {
 
     fn keeps_songs(&self) -> bool {
         self.0.keeps_songs()
+    }
+
+    fn keeps(&self, named: &MediaLocation) -> bool {
+        self.0
+            .named_by(named)
+            .is_some_and(|named| self.0.keeps(&named))
+    }
+
+    fn goes_on(&self, named: &MediaLocation) -> bool {
+        self.0
+            .named_by(named)
+            .is_some_and(|named| self.0.goes_on(&named))
+    }
+
+    fn has_a_radio(&self) -> bool {
+        self.0.has_a_radio()
+    }
+
+    fn radio(&self) -> resonate_providers::Result<resonate_ui::ServedRadio> {
+        let radio = self.0.radio()?;
+        let named = |mixes: Vec<Mix>| {
+            mixes
+                .into_iter()
+                .map(|mix| self.mix(mix))
+                .collect::<Vec<_>>()
+        };
+
+        Ok(resonate_ui::ServedRadio {
+            live: named(radio.live),
+            stations: named(radio.stations),
+            shows: named(radio.shows),
+        })
+    }
+
+    fn starts_a_station_from(&self, named: &MediaLocation) -> bool {
+        self.0
+            .named_by(named)
+            .is_some_and(|named| self.0.starts_a_station_from(&named))
+    }
+
+    fn station_from(
+        &self,
+        named: &MediaLocation,
+    ) -> resonate_providers::Result<resonate_ui::ServedAlbum> {
+        let Some(named) = self.0.named_by(named) else {
+            return Err(self.unreadable());
+        };
+        Ok(self.mix(self.0.station_from(&named)?))
     }
 
     fn lists_the_network(&self) -> bool {
@@ -588,8 +642,17 @@ fn found_tables(service: &dyn PlaysInPlace, found: &Found) -> Vec<Table> {
         tables.push(albums_table(service, &found.albums));
     }
 
-    if !found.mixes.is_empty() {
-        tables.push(mixes_table(service, &found.mixes));
+    let (stations, mixes): (Vec<&Mix>, Vec<&Mix>) = found
+        .mixes
+        .iter()
+        .partition(|mix| service.goes_on(&Named::Mix(mix.id.clone())));
+
+    if !stations.is_empty() {
+        tables.push(mixes_table(service, columns::station(), &stations));
+    }
+
+    if !mixes.is_empty() {
+        tables.push(mixes_table(service, columns::mix(), &mixes));
     }
 
     if !found.songs.is_empty() || tables.is_empty() {
@@ -673,8 +736,8 @@ fn favoured_table(service: &dyn PlaysInPlace, song: &Id, favoured: bool) -> Tabl
 }
 
 #[cfg(feature = "online")]
-fn mixes_table(service: &dyn PlaysInPlace, mixes: &[Mix]) -> Table {
-    let mut table = Table::new(vec![columns::mix(), columns::about(), "URI"]);
+fn mixes_table(service: &dyn PlaysInPlace, named: &'static str, mixes: &[&Mix]) -> Table {
+    let mut table = Table::new(vec![named, columns::about(), "URI"]);
 
     for mix in mixes {
         table.push(vec![

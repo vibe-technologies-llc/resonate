@@ -471,6 +471,7 @@ impl RootView {
 
         if player.read(cx).moved() == Moved::More {
             self.wear_the_setup_of(id, cx);
+            self.follow_the_station(id, &player, cx);
         }
 
         if id != self.zone_shown(cx) {

@@ -11,7 +11,7 @@ use crate::{
     Drawn, Notice, format,
     icons::{self, Icon},
     served::ServedSong,
-    serving::{Failure, Page, Place, Row, ServerModel, favourites_in},
+    serving::{Failure, Page, Place, Row, ServerModel, favourites_in, stations_in},
     theme,
     views::{
         browser::{controls_width, copy_names},
@@ -20,7 +20,7 @@ use crate::{
         kit::{self, EndsInAnEllipsis as _, Reading as _, Tone},
         listing,
         menu::{self, Menu},
-        root::{QueuePress, RootView, framed_cover, row},
+        root::{QueuePress, RootView, framed_cover, row, stations::Tuned},
         scrollbar::Scrollbars,
         spoken::{self, Spoken as _},
     },
@@ -36,6 +36,7 @@ const SEARCH_ID: &str = "served-search";
 pub(crate) struct ServicesPane {
     pub(crate) search: Entity<Field>,
     pub(crate) rows: UniformListScrollHandle,
+    pub(crate) station: Option<Tuned>,
     server: Entity<ServerModel>,
     window_focus: FocusHandle,
 }
@@ -57,6 +58,7 @@ impl ServicesPane {
         Self {
             search,
             rows: UniformListScrollHandle::new(),
+            station: None,
             server,
             window_focus,
         }
@@ -108,7 +110,11 @@ impl RootView {
                     words::served::nothing_listed(),
                     Some(words::served::search_first()),
                 ),
-                Place::Artist { .. } | Place::Album { .. } | Place::Mix { .. } => kit::empty(
+                Place::Radio
+                | Place::Artist { .. }
+                | Place::Album { .. }
+                | Place::Mix { .. }
+                | Place::Station { .. } => kit::empty(
                     Icon::Server,
                     words::served::nothing_here(),
                     Some(words::served::nothing_here_more()),
@@ -194,6 +200,10 @@ impl RootView {
         let title = match (place, page) {
             (Place::Artists, _) if network => words::served::media_servers().to_owned(),
 
+            (Place::Artists, Page::Read(rows)) if stations_in(rows) => {
+                self.server.read(cx).chosen_title().unwrap_or_default()
+            }
+
             (Place::Artists, Page::Read(rows)) if favourites_in(rows) => {
                 words::served::favourites().to_owned()
             }
@@ -210,6 +220,15 @@ impl RootView {
         if let Some(whole) = playable {
             let playing = whole.clone();
             let queueing = whole;
+            let listed = match (place, page) {
+                (Place::Station { .. }, Page::Read(rows)) => Some(
+                    rows.iter()
+                        .filter_map(Row::song)
+                        .map(|song| song.location.clone())
+                        .collect::<Vec<_>>(),
+                ),
+                _ => None,
+            };
 
             actions = actions
                 .child(self.in_the_pane_ring(
@@ -220,7 +239,10 @@ impl RootView {
                         words::served::play_hint(),
                         Tone::Primary,
                     ),
-                    move |this, _, cx| this.play_what_the_server_holds(playing.clone(), cx),
+                    move |this, _, cx| match listed.clone() {
+                        Some(songs) => this.play_from_the_page(songs, 0, cx),
+                        None => this.play_what_the_server_holds(playing.clone(), cx),
+                    },
                     cx,
                 ))
                 .child(self.in_the_pane_ring(
@@ -266,10 +288,12 @@ impl RootView {
         let titles = model.titles();
         let chosen = model.chosen();
 
-        let chooser = (titles.len() > 1).then(|| self.service_chooser(&titles, chosen, cx));
+        let chooser = (titles.len() > 1 && !model.is_at_the_radio())
+            .then(|| self.service_chooser(&titles, chosen, cx));
         let eyebrow = match place {
             Place::Artists if chooser.is_some() => None,
-            Place::Artists => Some(
+            Place::Artists if matches!(page, Page::Read(rows) if stations_in(rows)) => None,
+            Place::Artists | Place::Radio => Some(
                 titles
                     .get(chosen)
                     .map_or_else(|| place.eyebrow().to_owned(), |title| title.clone()),
@@ -283,6 +307,7 @@ impl RootView {
             Place::Artist { .. }
             | Place::Album { .. }
             | Place::Mix { .. }
+            | Place::Station { .. }
             | Place::Found { .. } => Some(place.eyebrow().to_owned()),
         };
 
@@ -406,7 +431,10 @@ impl RootView {
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let shown = rows.len();
-        let songs_here = matches!(place, Place::Album { .. } | Place::Mix { .. });
+        let songs_here = matches!(
+            place,
+            Place::Album { .. } | Place::Mix { .. } | Place::Station { .. }
+        );
         let scroll = self.services.read(cx).rows.clone();
 
         Scrollbars::of(cx)
@@ -486,9 +514,12 @@ impl RootView {
                 Row::Song(_) if !plays => words::served::not_played_here_hint(),
                 Row::Song(_) => words::served::play_this_hint(),
 
-                Row::Heading(_) | Row::Artist(_) | Row::Album(_) | Row::Mix(_) => {
-                    words::served::open_hint()
-                }
+                Row::Heading(_)
+                | Row::Artist(_)
+                | Row::Album(_)
+                | Row::Mix(_)
+                | Row::Station(_) => words::served::open_hint(),
+                Row::Broadcast(_) => words::served::play_this_hint(),
             })
             .when_some(song_number, |open, number| {
                 open.child(listing::number_cell(number))
@@ -688,10 +719,20 @@ impl RootView {
                     cx,
                 );
             }),
+            Row::Station(station) => self.server.update(cx, |server, cx| {
+                server.open(
+                    Place::Station {
+                        location: station.location,
+                        name: station.name,
+                    },
+                    cx,
+                );
+            }),
             Row::Song(song) => match from {
-                Some((locations, start)) => self.play_served(locations, start, cx),
+                Some((locations, start)) => self.play_from_the_page(locations, start, cx),
                 None => self.play_served(vec![song.location], 0, cx),
             },
+            Row::Broadcast(channel) => self.play_what_the_server_holds(channel.location, cx),
             Row::Heading(_) => {}
         }
     }
@@ -709,6 +750,9 @@ impl RootView {
         };
         let server = self.server.read(cx);
 
+        let seed = server
+            .starts_a_station_from(&location)
+            .then(|| location.clone());
         let queued = server.plays_songs(&location).then(|| location.clone());
         let kept = row
             .song()
@@ -723,6 +767,7 @@ impl RootView {
             .when_some(queued, |menu, location| {
                 queues_what_is_served(menu, row.clone(), location, from)
             })
+            .when_some(seed, Menu::starts_a_station)
             .apart()
             .when_some(favourable, |menu, (song, favoured)| {
                 let (icon, label) = match favoured {
@@ -749,7 +794,9 @@ impl RootView {
         let opened = match row {
             Row::Artist(_) => Some((Icon::Artists, words::menu::open_artist())),
             Row::Album(_) => Some((Icon::Albums, words::menu::open_album())),
-            Row::Heading(_) | Row::Mix(_) | Row::Song(_) => None,
+            Row::Heading(_) | Row::Mix(_) | Row::Station(_) | Row::Broadcast(_) | Row::Song(_) => {
+                None
+            }
         };
         let pressed = row.clone();
 
@@ -874,9 +921,22 @@ impl RootView {
         named: MediaLocation,
         cx: &mut Context<Self>,
     ) {
-        self.with_the_songs_of(QueuePress::Plays, named, cx, |this, songs, cx| {
-            this.play_served(songs, 0, cx);
-        });
+        let station = self
+            .server
+            .read(cx)
+            .serving(&named)
+            .filter(|serves| serves.goes_on(&named))
+            .map(|_| named.clone());
+
+        self.with_the_songs_of(
+            QueuePress::Plays,
+            named,
+            cx,
+            |this, songs, cx| match station {
+                Some(station) => this.play_a_station(station, songs, 0, cx),
+                None => this.play_served(songs, 0, cx),
+            },
+        );
     }
 
     pub(crate) fn queue_what_the_server_holds(
@@ -949,7 +1009,9 @@ fn describe(row: &Row) -> (String, Option<String>, Option<String>) {
             )
             .filter(|said| !said.is_empty()),
         ),
-        Row::Mix(mix) => (mix.name.clone(), mix.artist.clone(), None),
+        Row::Mix(mix) | Row::Station(mix) | Row::Broadcast(mix) => {
+            (mix.name.clone(), mix.artist.clone(), None)
+        }
         Row::Song(song) => (
             song.title.clone(),
             by_line(song),
@@ -994,7 +1056,11 @@ fn counted_on_the_network(rows: &[Row], place: &Place) -> String {
             words::served::folders(folders),
             words::served::songs(songs)
         ),
-        Place::Album { .. } | Place::Mix { .. } | Place::Found { .. } => counted_in(rows, place),
+        Place::Radio
+        | Place::Album { .. }
+        | Place::Mix { .. }
+        | Place::Station { .. }
+        | Place::Found { .. } => counted_in(rows, place),
     }
 }
 
@@ -1007,12 +1073,20 @@ fn counted_in(rows: &[Row], place: &Place) -> String {
 
         Place::Artist { .. } => words::served::albums(count(|row| matches!(row, Row::Album(_)))),
 
-        Place::Album { .. } | Place::Mix { .. } => {
+        Place::Radio => words::served::stations(count(|row| {
+            matches!(row, Row::Station(_) | Row::Broadcast(_))
+        })),
+
+        Place::Album { .. } | Place::Mix { .. } | Place::Station { .. } => {
             words::served::songs(count(|row| matches!(row, Row::Song(_))))
         }
 
         Place::Artists | Place::Found { .. } => format!(
-            "{} · {} · {} · {}",
+            "{}{} · {} · {} · {}",
+            match count(|row| matches!(row, Row::Station(_))) {
+                0 => String::new(),
+                stations => format!("{} · ", words::served::stations(stations)),
+            },
             words::served::artists(count(|row| matches!(row, Row::Artist(_)))),
             words::served::albums(count(|row| matches!(row, Row::Album(_)))),
             words::served::mixes(count(|row| matches!(row, Row::Mix(_)))),
@@ -1044,7 +1118,12 @@ fn queues_what_is_served(
         move |this, _, cx| match row {
             Row::Song(_) => this.press_a_row_of_the_server(row.clone(), from.clone(), cx),
 
-            Row::Heading(_) | Row::Artist(_) | Row::Album(_) | Row::Mix(_) => {
+            Row::Heading(_)
+            | Row::Artist(_)
+            | Row::Album(_)
+            | Row::Mix(_)
+            | Row::Station(_)
+            | Row::Broadcast(_) => {
                 this.play_what_the_server_holds(playing.clone(), cx);
             }
         },
@@ -1070,7 +1149,9 @@ fn names_served(row: &Row) -> Vec<(&'static str, SharedString)> {
         Row::Heading(_) => (None, None, None),
         Row::Artist(artist) => (None, Some(artist.name.clone()), None),
         Row::Album(album) => (None, album.artist.clone(), Some(album.name.clone())),
-        Row::Mix(mix) => (Some(mix.name.clone()), None, None),
+        Row::Mix(mix) | Row::Station(mix) | Row::Broadcast(mix) => {
+            (Some(mix.name.clone()), None, None)
+        }
         Row::Song(song) => (
             Some(song.title.clone()),
             song.artist_line(),
@@ -1111,7 +1192,7 @@ mod tests {
     use crate::{
         Online, Pane, ResonateApp,
         driven::Driven,
-        served::{ServedAlbum, ServedArtist, ServedCover, ServedFound, Serves},
+        served::{ServedAlbum, ServedArtist, ServedCover, ServedFound, ServedRadio, Serves},
         serving::{Failure, rows_of_found},
         views::remote,
     };
@@ -2213,6 +2294,224 @@ mod tests {
         driven.settle();
 
         assert!(driven.read(|root, cx| root.player.read(cx).queue().is_empty()));
+    }
+
+    const SONGS_A_STATION_GIVES: usize = 5;
+
+    struct GoesOn {
+        tones: Vec<std::path::PathBuf>,
+        given: std::sync::atomic::AtomicUsize,
+    }
+
+    impl GoesOn {
+        fn over(folder: &crate::driven::Folder, songs: usize) -> Self {
+            Self {
+                tones: (0..songs)
+                    .map(|song| folder.tone(&format!("station-{song}.wav"), 1))
+                    .collect(),
+                given: std::sync::atomic::AtomicUsize::new(0),
+            }
+        }
+
+        fn the_station() -> ServedAlbum {
+            ServedAlbum {
+                location: MediaLocation::from_uri("tidal:mix/ra.1").expect("a location"),
+                name: "Jazz Station".to_owned(),
+                artist: None,
+                year: None,
+                songs: None,
+                cover: None,
+            }
+        }
+
+        fn next_songs(&self) -> Vec<MediaLocation> {
+            let from = self
+                .given
+                .fetch_add(SONGS_A_STATION_GIVES, std::sync::atomic::Ordering::SeqCst);
+            self.tones
+                .iter()
+                .skip(from)
+                .take(SONGS_A_STATION_GIVES)
+                .map(MediaLocation::local)
+                .collect()
+        }
+    }
+
+    impl Serves for GoesOn {
+        fn scheme(&self) -> &SourceId {
+            Searched.scheme()
+        }
+
+        fn title(&self) -> &str {
+            "Apple Music"
+        }
+
+        fn names(&self, location: &MediaLocation) -> bool {
+            location.source() == self.scheme()
+        }
+
+        fn artists(&self) -> Result<Vec<ServedArtist>> {
+            Ok(Vec::new())
+        }
+
+        fn first_page(&self) -> Result<ServedFound> {
+            Ok(ServedFound {
+                stations: vec![Self::the_station()],
+                ..ServedFound::default()
+            })
+        }
+
+        fn albums_of(&self, _: &MediaLocation) -> Result<Vec<ServedAlbum>> {
+            Ok(Vec::new())
+        }
+
+        fn songs_of(&self, _: &MediaLocation) -> Result<Vec<ServedSong>> {
+            Ok(self
+                .next_songs()
+                .into_iter()
+                .map(|location| ServedSong {
+                    location,
+                    ..song("so-3", "Slow Water", 1)
+                })
+                .collect())
+        }
+
+        fn search(&self, _: &str) -> Result<ServedFound> {
+            Ok(ServedFound::default())
+        }
+
+        fn expand(
+            &self,
+            _: &MediaLocation,
+            _: &(dyn Fn() -> bool + Sync),
+        ) -> Result<Vec<MediaLocation>> {
+            Ok(self.next_songs())
+        }
+
+        fn goes_on(&self, _: &MediaLocation) -> bool {
+            true
+        }
+
+        fn has_a_radio(&self) -> bool {
+            true
+        }
+
+        fn radio(&self) -> Result<ServedRadio> {
+            Ok(ServedRadio {
+                live: vec![ServedAlbum {
+                    location: MediaLocation::from_uri("tidal:mix/ra.9").expect("a location"),
+                    name: "Apple Music 1".to_owned(),
+                    ..Self::the_station()
+                }],
+                stations: vec![Self::the_station()],
+                shows: Vec::new(),
+            })
+        }
+
+        fn cover(&self, _: &MediaLocation, _: Option<&ServedCover>, _: u32) -> Result<Vec<u8>> {
+            Searched.cover(&at("track/so-1"), None, 0)
+        }
+    }
+
+    #[gpui::test]
+    fn a_station_is_listed_apart_plays_what_its_page_lists_and_is_given_more_until_another_load(
+        cx: &mut TestAppContext,
+    ) {
+        let folder = crate::driven::Folder::new();
+        let station = GoesOn::over(&folder, 3 * SONGS_A_STATION_GIVES);
+        let listed = station.tones[0].clone();
+        let elsewhere = folder.tone("elsewhere.wav", 1);
+        let mut driven = Driven::sounding(
+            cx,
+            Arc::new(resonate_engine::Sources::local()),
+            vec![crate::driven::sink_named(
+                1,
+                "alsa_output.desk",
+                "Desk speakers",
+                true,
+            )],
+        );
+
+        driven.served_by(vec![Arc::new(station)], an_account());
+        open_the_server(&mut driven);
+        driven.until(|root, cx| {
+            matches!(
+                root.server.read(cx).page(),
+                Page::Read(rows)
+                    if matches!(&rows[..], [Row::Heading("Stations"), Row::Station(_)])
+            )
+        });
+        driven.settle();
+        driven.click("server-row-1");
+        driven.until(|root, cx| {
+            matches!(root.server.read(cx).place(), Place::Station { .. })
+                && matches!(
+                    root.server.read(cx).page(),
+                    Page::Read(rows) if rows.len() == SONGS_A_STATION_GIVES
+                )
+        });
+        driven.settle();
+        driven.click("server-play");
+        driven.until(|root, cx| root.player.read(cx).state().queue_position == Some(0));
+
+        let first = driven.read(|root, cx| root.player.read(cx).queue()[0].location.clone());
+
+        assert_eq!(first, MediaLocation::local(&listed));
+
+        driven.click("next");
+        driven.until(|root, cx| root.player.read(cx).queue().len() == 2 * SONGS_A_STATION_GIVES);
+
+        driven.play(&[elsewhere]);
+        driven.until(|root, cx| root.player.read(cx).queue().len() == 1);
+        driven.settle();
+        driven.settle();
+
+        assert_eq!(
+            driven.read(|root, cx| root.player.read(cx).queue().len()),
+            1
+        );
+    }
+
+    #[gpui::test]
+    fn radio_has_a_row_in_the_sidebar_where_a_service_has_one_and_a_live_channel_plays_at_a_press(
+        cx: &mut TestAppContext,
+    ) {
+        let folder = crate::driven::Folder::new();
+        let station = GoesOn::over(&folder, SONGS_A_STATION_GIVES);
+        let mut driven = Driven::serving(cx, vec![Arc::new(Searched)], an_account());
+
+        driven.settle();
+
+        assert!(driven.cx.debug_bounds("tab-radio").is_none());
+
+        driven.served_by(vec![Arc::new(Searched), Arc::new(station)], an_account());
+        driven.settle();
+        driven.click("tab-radio");
+        driven.until(|root, cx| {
+            root.pane == Pane::Server
+                && *root.server.read(cx).place() == Place::Radio
+                && matches!(
+                    root.server.read(cx).page(),
+                    Page::Read(rows) if matches!(
+                        &rows[..],
+                        [
+                            Row::Heading("Stations · Lossless"),
+                            Row::Station(_),
+                            Row::Heading("Live · AAC"),
+                            Row::Broadcast(_),
+                        ]
+                    )
+                )
+        });
+        driven.settle();
+        driven.click("server-row-3");
+        driven.until(|root, cx| !root.player.read(cx).queue().is_empty());
+
+        assert!(driven.read(|root, cx| *root.server.read(cx).place() == Place::Radio));
+
+        open_the_server(&mut driven);
+
+        assert!(driven.read(|root, cx| *root.server.read(cx).place() == Place::Artists));
     }
 
     #[gpui::test]

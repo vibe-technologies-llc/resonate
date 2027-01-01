@@ -445,6 +445,7 @@ pub(crate) fn info(layout: &Layout, is_seekable: bool, tags: crate::TagSet) -> M
         splices: None,
         bits_per_coded_sample: Some(1),
         is_seekable,
+        is_live: false,
         packing: Packing::DopMarked(layout.rate),
         tags,
         cue: None,

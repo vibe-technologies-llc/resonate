@@ -109,7 +109,11 @@ pub fn prepare_media(
         let retyped = fmp4::retype_init(&raw, target, true)?;
         let total_seconds: f64 = media.segments.iter().filter_map(|s| s.duration).sum();
 
-        init = fmp4::patch_durations(&retyped, total_seconds)?;
+        init = if media.ended {
+            fmp4::patch_durations(&retyped, total_seconds)?
+        } else {
+            retyped
+        };
     }
 
     let total_seconds: f64 = media.segments.iter().filter_map(|s| s.duration).sum();

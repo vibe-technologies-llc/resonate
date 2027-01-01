@@ -320,6 +320,7 @@ pub struct MediaInfo {
     pub splices: Option<Splices>,
     pub bits_per_coded_sample: Option<u8>,
     pub is_seekable: bool,
+    pub is_live: bool,
     pub packing: Packing,
     pub tags: TagSet,
     pub cue: Option<CueFile>,

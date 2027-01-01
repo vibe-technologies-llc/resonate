@@ -3,8 +3,8 @@ use std::{collections::BTreeMap, sync::Arc};
 use resonate_core::{MediaLocation, SourceId, SuggestionAlgorithm};
 
 use crate::{
-    Album, AlbumSongs, Artist, ArtistAlbums, Found, Id, MixSongs, Named, PlaysInPlace, ProviderOp,
-    Result, Song, Streamed, not_offered,
+    Album, AlbumSongs, Artist, ArtistAlbums, Found, Id, Mix, MixSongs, Named, PlaysInPlace,
+    ProviderOp, Result, Song, Streamed, not_offered,
 };
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -161,6 +161,26 @@ impl PlaysInPlace for Roled {
         self.service.mix(id)
     }
 
+    fn goes_on(&self, named: &Named) -> bool {
+        self.service.goes_on(named)
+    }
+
+    fn has_a_radio(&self) -> bool {
+        self.service.has_a_radio() && self.roles.stream
+    }
+
+    fn radio(&self) -> Result<crate::Radio> {
+        self.service.radio()
+    }
+
+    fn starts_a_station_from(&self, named: &Named) -> bool {
+        self.service.starts_a_station_from(named) && self.roles.stream
+    }
+
+    fn station_from(&self, named: &Named) -> Result<Mix> {
+        self.service.station_from(named)
+    }
+
     fn picks_as(&self) -> Option<SuggestionAlgorithm> {
         self.service.picks_as()
     }
@@ -202,6 +222,10 @@ impl PlaysInPlace for Roled {
 
     fn keeps_songs(&self) -> bool {
         self.service.keeps_songs() && self.roles.download
+    }
+
+    fn keeps(&self, named: &Named) -> bool {
+        self.service.keeps(named) && self.roles.download
     }
 
     fn lists_the_network(&self) -> bool {

@@ -302,7 +302,11 @@ impl RootView {
         let keys = keymap::hinted(KeyAction::PlayPause);
         let (icon, label, saying) = if sounds {
             (
-                Icon::Pause,
+                if self.is_on_the_air(cx) {
+                    Icon::Stop
+                } else {
+                    Icon::Pause
+                },
                 words::home::pause(),
                 words::transport::pause_hint(keys),
             )

@@ -58,6 +58,7 @@ const READ_BY_SEEKING: [(&[u8; 4], Container); 4] = [
     (b"MAC ", Container::MonkeysAudio),
     (b"MACF", Container::MonkeysAudio),
 ];
+const LIVE_HEAD_HELD: u64 = 1 << 16;
 const ALAC_ATOM_BYTES: usize = 12;
 const ALAC_ATOM_IDS: [&[u8; 4]; 2] = [b"frma", b"alac"];
 const ALAC_COOKIE_BYTES: [usize; 2] = [24, 48];
@@ -79,6 +80,7 @@ const STREAMINFO_BIT_DEPTH_BITS: u32 = 5;
 pub(crate) struct Coded {
     pub(crate) reader: Box<dyn FormatReader>,
     pub(crate) seekable: bool,
+    pub(crate) live: bool,
     pub(crate) prescan: Prescan,
     pub(crate) revisions: Revisions,
     pub(crate) chunk_pictures: Vec<Visual>,
@@ -305,6 +307,7 @@ fn open_spooling_within(
         hint: named,
     } = media;
     let mut seekable = bytes.is_seekable();
+    let live = bytes.is_live();
     let mut spool = None;
 
     let arriving = bytes.spool().filter(|_| !seekable);
@@ -336,6 +339,15 @@ fn open_spooling_within(
                 Prescan::read(&mut Cursor::new(head.as_slice()))
             }
         }
+    } else if live {
+        let (head, rest) = match spooled(bytes, LIVE_HEAD_HELD, at_most.within) {
+            Spooled::Whole(head) => (head, Box::new(Reading::new(io::empty())) as _),
+            Spooled::Head { head, rest } => (head, rest),
+        };
+        let found = Prescan::read(&mut Cursor::new(head.as_slice()));
+
+        bytes = Box::new(Replaying::over(rest, head));
+        found
     } else {
         match spooled(bytes, at_most.in_memory, at_most.within) {
             Spooled::Whole(held) => {
@@ -458,6 +470,7 @@ fn open_spooling_within(
     Ok(Opened::Coded(Box::new(Coded {
         reader,
         seekable,
+        live,
         prescan,
         revisions,
         chunk_pictures: chunk.map(|held| held.media.visuals).unwrap_or_default(),
@@ -709,6 +722,7 @@ pub(crate) fn coded_info(
         bits_per_coded_sample: declared_bits(params, track.id, prescan)
             .and_then(|bits| u8::try_from(bits).ok()),
         is_seekable: opened.seekable,
+        is_live: opened.live,
         packing: Packing::Samples,
         cue: embedded_cue(opened, track, &tags).or_else(|| chaptered(opened, spec.rate, &tags)),
         walked: prescan.walked.clone(),
@@ -1118,7 +1132,15 @@ fn duration(track: &Track, rate: SampleRate) -> Option<Frames> {
 
 #[cfg(test)]
 mod tests {
-    use std::{io::Cursor, sync::mpsc, thread};
+    use std::{
+        io::Cursor,
+        sync::{
+            Arc,
+            atomic::{AtomicU64, Ordering},
+            mpsc,
+        },
+        thread,
+    };
 
     use parking_lot::Mutex;
 
@@ -1172,6 +1194,74 @@ mod tests {
             stream: Box::new(Reading::new(Piped(Cursor::new(bytes)))),
             hint: None,
         }
+    }
+
+    struct Endless {
+        head: Cursor<Vec<u8>>,
+        read: Arc<AtomicU64>,
+    }
+
+    impl io::Read for Endless {
+        fn read(&mut self, into: &mut [u8]) -> io::Result<usize> {
+            let read = match self.head.read(into)? {
+                0 => {
+                    into.fill(0);
+                    into.len()
+                }
+                read => read,
+            };
+
+            self.read.fetch_add(read as u64, Ordering::AcqRel);
+            Ok(read)
+        }
+    }
+
+    impl io::Seek for Endless {
+        fn seek(&mut self, _: SeekFrom) -> io::Result<u64> {
+            Err(io::ErrorKind::Unsupported.into())
+        }
+    }
+
+    impl MediaStream for Endless {
+        fn is_seekable(&self) -> bool {
+            false
+        }
+
+        fn byte_len(&self) -> Option<u64> {
+            None
+        }
+
+        fn is_live(&self) -> bool {
+            true
+        }
+    }
+
+    #[test]
+    fn a_live_source_is_read_only_as_it_is_heard_and_never_spooled_ahead() {
+        let read = Arc::new(AtomicU64::new(0));
+        let location = MediaLocation::local("channel.wav");
+
+        let opened = open(
+            Media {
+                stream: Box::new(Endless {
+                    head: Cursor::new(wave_of(2)),
+                    read: Arc::clone(&read),
+                }),
+                hint: None,
+            },
+            &location,
+        )
+        .expect("a live source opens");
+
+        thread::sleep(Duration::from_millis(100));
+
+        let Opened::Coded(coded) = opened else {
+            panic!("a wave is coded");
+        };
+
+        assert!(coded.live);
+        assert!(!coded.seekable);
+        assert!(read.load(Ordering::Acquire) <= 4 * LIVE_HEAD_HELD);
     }
 
     #[test]

@@ -62,3 +62,5 @@ pitch-kept = Keep the pitch
 pitch-tape = Pitch follows the speed
 speed = Speed
 common-speeds = Common speeds
+live = LIVE
+stop-hint = Stop — { $keys }

@@ -1525,6 +1525,7 @@ pub(crate) fn segmented() -> Div {
     div()
         .flex_in_reading_order()
         .flex_none()
+        .max_w_full()
         .flex_wrap()
         .p_0p5()
         .gap_0p5()

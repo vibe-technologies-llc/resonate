@@ -186,6 +186,30 @@ pub(crate) fn unplugged_player() -> Arc<Player> {
     player_over(&Output::Refusing(Vec::new()), Arc::new(Sources::local()))
 }
 
+pub(crate) fn sink_named(id: u32, name: &str, description: &str, is_default: bool) -> SinkInfo {
+    use resonate_core::{ChannelLayout, SampleFormat, SampleRate};
+    use resonate_engine::{NodeName, SinkFormats, Words};
+
+    SinkInfo {
+        id: SinkId::new(id),
+        name: NodeName::new(name),
+        aliases: Vec::new(),
+        description: description.to_owned(),
+        is_default,
+        is_hardware: true,
+        port: None,
+        profile: None,
+        formats: vec![SinkFormats {
+            format: SampleFormat::S32,
+            words: Words::offered_for(SampleFormat::S32),
+            rates: vec![SampleRate::HZ_48000],
+            channels: vec![ChannelLayout::Stereo],
+        }],
+        allowed_rates: vec![SampleRate::HZ_48000],
+        current_rate: Some(SampleRate::HZ_48000),
+    }
+}
+
 pub(crate) struct Driven {
     pub(crate) root: Entity<RootView>,
     pub(crate) cx: VisualTestContext,
@@ -248,7 +272,16 @@ impl Driven {
             Arc::new(Library::open_in_memory().expect("a catalog in memory")),
         );
 
-        driven.cx.update(|_, cx| {
+        driven.served_by(services, online);
+        driven
+    }
+
+    pub(crate) fn served_by(
+        &mut self,
+        services: Vec<Arc<dyn crate::Serves>>,
+        online: crate::Online,
+    ) {
+        self.cx.update(|_, cx| {
             gpui::GlobalContext::update_global::<ResonateApp, _>(cx, |app, _| {
                 app.serving = crate::Serving::new(move |online| {
                     if online.enabled {
@@ -260,8 +293,7 @@ impl Driven {
                 app.online = online;
             });
         });
-        driven.settle();
-        driven
+        self.settle();
     }
 
     pub(crate) fn corrected_by(
@@ -332,6 +364,8 @@ impl Driven {
         library: Arc<Library>,
         sinks: Vec<SinkInfo>,
     ) -> Self {
+        let sources = Arc::new(library.sources());
+
         Self::built_over(
             cx,
             library,
@@ -340,7 +374,24 @@ impl Driven {
             (None, nobody_provides()),
             None,
             Lyricists::unsourced(),
-            sinks,
+            (Output::Refusing(sinks), sources),
+        )
+    }
+
+    pub(crate) fn sounding(
+        cx: &mut TestAppContext,
+        sources: Arc<Sources>,
+        sinks: Vec<SinkInfo>,
+    ) -> Self {
+        Self::built_over(
+            cx,
+            Arc::new(Library::open_in_memory().expect("a catalog in memory")),
+            &Folder::new(),
+            Corrected::uncorrected(),
+            (None, nobody_provides()),
+            None,
+            Lyricists::unsourced(),
+            (Output::Sounding(sinks), sources),
         )
     }
 
@@ -350,6 +401,8 @@ impl Driven {
         folder: &Folder,
         register: Registering,
     ) -> Self {
+        let sources = Arc::new(library.sources());
+
         Self::built_over(
             cx,
             library,
@@ -358,7 +411,7 @@ impl Driven {
             (None, register),
             None,
             Lyricists::unsourced(),
-            Vec::new(),
+            (Output::Refusing(Vec::new()), sources),
         )
     }
 
@@ -371,6 +424,8 @@ impl Driven {
         recognising: Option<Arc<Fingerprinters>>,
         lyricists: Lyricists,
     ) -> Self {
+        let sources = Arc::new(library.sources());
+
         Self::built_over(
             cx,
             library,
@@ -385,7 +440,7 @@ impl Driven {
             },
             recognising,
             lyricists,
-            Vec::new(),
+            (Output::Refusing(Vec::new()), sources),
         )
     }
 
@@ -398,7 +453,7 @@ impl Driven {
         (reference, register): (Option<Arc<dyn Reference>>, Registering),
         recognising: Option<Arc<Fingerprinters>>,
         lyricists: Lyricists,
-        sinks: Vec<SinkInfo>,
+        (output, sources): (Output, Arc<Sources>),
     ) -> Self {
         cx.background_executor().allow_parking();
 
@@ -417,7 +472,7 @@ impl Driven {
         cx.update(|cx| {
             cx.set_global(Drawer::new());
             cx.set_global(staged::app_over(Parts {
-                zones: zones_over(Output::Refusing(sinks), Arc::new(library.sources())),
+                zones: zones_over(output, sources),
                 library,
                 lyricists,
                 corrections,
@@ -11389,30 +11444,6 @@ mod tests {
         flipped_until(&mut driven, "dsd-like-pcm", |settings| {
             settings.dsd_like_pcm
         });
-    }
-
-    fn sink_named(id: u32, name: &str, description: &str, is_default: bool) -> SinkInfo {
-        use resonate_core::{ChannelLayout, SampleFormat, SampleRate};
-        use resonate_engine::{NodeName, SinkFormats, Words};
-
-        SinkInfo {
-            id: SinkId::new(id),
-            name: NodeName::new(name),
-            aliases: Vec::new(),
-            description: description.to_owned(),
-            is_default,
-            is_hardware: true,
-            port: None,
-            profile: None,
-            formats: vec![SinkFormats {
-                format: SampleFormat::S32,
-                words: Words::offered_for(SampleFormat::S32),
-                rates: vec![SampleRate::HZ_48000],
-                channels: vec![ChannelLayout::Stereo],
-            }],
-            allowed_rates: vec![SampleRate::HZ_48000],
-            current_rate: Some(SampleRate::HZ_48000),
-        }
     }
 
     #[gpui::test]

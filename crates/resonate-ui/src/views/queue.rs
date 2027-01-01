@@ -1065,6 +1065,11 @@ impl RootView {
                                                 .update(cx, |library, _| library.track_of(&queued));
                                             let library = this.library.read(cx);
                                             let enriches = library.can_enrich();
+                                            let seed = this
+                                                .server
+                                                .read(cx)
+                                                .starts_a_station_from(&location)
+                                                .then(|| location.clone());
 
                                             let variants = match song.as_ref() {
                                                 None => None,
@@ -1106,6 +1111,7 @@ impl RootView {
                                                 .when_some(scanned, |menu, track| {
                                                     menu.favours(Favoured::Track(track), favourite)
                                                 })
+                                                .when_some(seed, Menu::starts_a_station)
                                                 .when_some(explored_offer.clone(), |menu, offer| {
                                                     menu.does(
                                                         Icon::Download,

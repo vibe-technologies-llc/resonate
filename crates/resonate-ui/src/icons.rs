@@ -118,6 +118,7 @@ icons! {
     Tracks => "tracks",
     Statistics => "statistics",
     Home => "home",
+    Radio => "radio",
     Suggestions => "suggestions",
     Queue => "queue",
     QueueNext => "queue-next",

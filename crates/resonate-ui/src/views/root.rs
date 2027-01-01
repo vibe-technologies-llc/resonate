@@ -23,6 +23,7 @@ mod searching;
 mod singing;
 mod spine;
 mod started;
+pub(crate) mod stations;
 mod streamed;
 #[cfg(test)]
 mod tests;

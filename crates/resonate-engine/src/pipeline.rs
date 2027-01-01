@@ -214,6 +214,7 @@ pub struct Decoded {
     pub tuning: Option<Tuning>,
     pub lowpass: Option<Frequency>,
     pub declared_lowpass: Option<Frequency>,
+    pub live: bool,
 }
 
 impl Decoded {
@@ -224,6 +225,7 @@ impl Decoded {
             tuning: None,
             lowpass: None,
             declared_lowpass: None,
+            live: false,
         }
     }
 
@@ -234,6 +236,7 @@ impl Decoded {
             tuning: tuning_of(Codec::from_id(info.codec)),
             lowpass,
             declared_lowpass: info.declared_lowpass,
+            live: info.is_live,
         }
     }
 }
@@ -732,9 +735,15 @@ pub fn plan_for(
             wall: source.lowpass,
             declared: source.declared_lowpass,
         });
+    let pace = if source.live {
+        PlaybackSpeed::NORMAL
+    } else {
+        config.speed_in_force()
+    };
     let source = source.spec;
     let stream = target;
-    let speed = Paced::of(config.speed_in_force(), source.rate);
+
+    let speed = Paced::of(pace, source.rate);
 
     let resampled_from = speed.map_or(source.rate, Paced::resampled_from);
 

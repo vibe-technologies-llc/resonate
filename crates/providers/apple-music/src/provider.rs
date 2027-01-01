@@ -3,14 +3,19 @@ use std::{io, sync::Arc, time::Duration};
 use resonate_core::{MediaLocation, Service, SourceId, titles::Rating};
 use resonate_providers::{
     Album, AlbumSongs, Artist, ArtistAlbums, ArtistNames, Choosing, Delivery, Error as SeamError,
-    Extension, Found, Id, Identity, Listed, Named, Obtained, Opened, Opening, PlaysInPlace,
-    Provider, ProviderOp, Result as SeamResult, Song, Streamed, not_offered,
+    Extension, Found, Id, Identity, Listed, Mix, MixSongs, Named, Obtained, Opened, Opening,
+    PlaysInPlace, Provider, ProviderOp, Radio as Listings, Result as SeamResult, Song, Streamed,
+    not_offered,
 };
 
 use crate::{
     AppleClient, AudioFormat, ClientConfig, Error, KeySource, Result, SessionStore,
     link::AppleLink,
-    model::{AlbumResource, ArtistResource, ArtworkUrl, SongResource},
+    model::{
+        AlbumResource, ArtistResource, ArtworkUrl, SongResource, StationFormat, StationResource,
+    },
+    radio::{self, Radio},
+    stations::{Kind, is_a_station, kind_of},
     stream,
 };
 
@@ -168,6 +173,12 @@ impl AppleMusic {
             ));
         }
 
+        if let Some(id) = text.strip_prefix("station:") {
+            return Ok(artwork(
+                self.client.station(id)?.attributes.artwork.as_ref(),
+            ));
+        }
+
         if let Some(id) = text.strip_prefix("song:") {
             let song = self.client.song(id)?;
 
@@ -274,16 +285,92 @@ impl AppleMusic {
         let artists = body.artists.map(|list| list.data).unwrap_or_default();
         let songs = body.songs.map(|list| list.data).unwrap_or_default();
         let playlists = body.playlists.map(|list| list.data).unwrap_or_default();
+        let stations = body.stations.map(|list| list.data).unwrap_or_default();
         Found {
             artists: artists.iter().filter_map(Self::artist_of).collect(),
             albums: albums.iter().filter_map(Self::album_of).collect(),
             songs: songs.into_iter().filter_map(Self::song_of).collect(),
-            mixes: playlists.into_iter().filter_map(Self::mix_of).collect(),
+            mixes: stations
+                .iter()
+                .filter(|station| station.is_playable())
+                .filter_map(Self::station_as_a_mix)
+                .chain(playlists.into_iter().filter_map(Self::mix_of))
+                .collect(),
         }
     }
 
-    fn mix_of(resource: crate::model::PlaylistResource) -> Option<resonate_providers::Mix> {
-        use resonate_providers::Mix;
+    fn station_as_a_mix(station: &StationResource) -> Option<Mix> {
+        let attributes = &station.attributes;
+        let notes = &attributes.editorial_notes;
+        Some(Mix {
+            id: Id::new(&station.id)?,
+            name: attributes.name.clone(),
+            subtitle: notes
+                .tagline
+                .clone()
+                .or_else(|| notes.short.clone())
+                .filter(|text| !text.trim().is_empty()),
+        })
+    }
+
+    fn sent_as_one_song(station: &StationResource) -> Option<Song> {
+        let attributes = &station.attributes;
+        Some(Song {
+            title: attributes.name.clone(),
+            length: attributes
+                .duration_in_millis
+                .filter(|_| !attributes.is_live)
+                .map(Duration::from_millis),
+            cover: Id::new(&format!("station:{}", station.id)),
+            ..Song::only(Id::new(&station.id)?)
+        })
+    }
+
+    fn station_songs(&self, id: &Id) -> SeamResult<MixSongs> {
+        let op = ProviderOp::Browse;
+
+        self.ready().map_err(|error| self.seam(op, error))?;
+
+        let station = self
+            .client
+            .station(id.as_str())
+            .map_err(|error| self.seam(op, error))?;
+        let mix = Self::station_as_a_mix(&station).ok_or_else(|| not_offered(&self.source, op))?;
+        let songs = match station.format() {
+            StationFormat::Tracks => self
+                .client
+                .next_songs_of(id.as_str())
+                .map_err(|error| self.seam(op, error))?
+                .into_iter()
+                .filter_map(Self::song_of)
+                .collect(),
+            StationFormat::Stream => Self::sent_as_one_song(&station).into_iter().collect(),
+            StationFormat::Unknown => return Err(not_offered(&self.source, op)),
+        };
+        Ok(MixSongs { mix, songs })
+    }
+
+    fn stations_offered(&self) -> Vec<StationResource> {
+        let (own, listed) = std::thread::scope(|scope| {
+            let own = scope.spawn(|| self.client.own_stations());
+            let listed = self.client.radio_page();
+            (own.join(), listed)
+        });
+        let own = own.unwrap_or_else(|_| Ok(Vec::new()));
+
+        [own, listed]
+            .into_iter()
+            .flat_map(|stations| {
+                stations.unwrap_or_else(|error| {
+                    tracing::warn!(%error, "some of Apple Music's stations could not be listed");
+                    Vec::new()
+                })
+            })
+            .filter(StationResource::is_playable)
+            .collect()
+    }
+
+    fn mix_of(resource: crate::model::PlaylistResource) -> Option<Mix> {
         Some(Mix {
             id: Id::new(&resource.id)?,
             name: resource.attributes.name.clone(),
@@ -301,7 +388,7 @@ impl AppleMusic {
         })
     }
 
-    fn playlist_songs(&self, id: &Id, op: ProviderOp) -> SeamResult<resonate_providers::MixSongs> {
+    fn playlist_songs(&self, id: &Id, op: ProviderOp) -> SeamResult<MixSongs> {
         self.ready().map_err(|error| self.seam(op, error))?;
 
         let playlist = self
@@ -316,7 +403,7 @@ impl AppleMusic {
             .cloned()
             .filter_map(Self::song_of)
             .collect();
-        Ok(resonate_providers::MixSongs { mix, songs })
+        Ok(MixSongs { mix, songs })
     }
 
     fn tracks_for(&self, identity: &Identity) -> SeamResult<Vec<Id>> {
@@ -545,18 +632,109 @@ impl PlaysInPlace for AppleMusic {
             .client
             .search(
                 words,
-                "songs,albums,artists,playlists",
+                "songs,albums,artists,playlists,stations",
                 SEARCH_AT_MOST as u32,
             )
             .map_err(|error| self.seam(ProviderOp::Search, error))?;
         Ok(self.found_from_search(body).explicit_first())
     }
 
-    fn mix(&self, id: &Id) -> SeamResult<resonate_providers::MixSongs> {
+    fn first_page(&self) -> SeamResult<Found> {
+        self.ready()
+            .map_err(|error| self.seam(ProviderOp::Browse, error))?;
+
+        let (stations, favourites) = std::thread::scope(|scope| {
+            let stations = scope.spawn(|| self.stations_offered());
+            let favourites = self.favourites();
+            (stations.join().unwrap_or_default(), favourites)
+        });
+        let mut found = favourites?;
+
+        found
+            .mixes
+            .splice(0..0, stations.iter().filter_map(Self::station_as_a_mix));
+        Ok(found)
+    }
+
+    fn mix(&self, id: &Id) -> SeamResult<MixSongs> {
+        if is_a_station(id.as_str()) {
+            return self.station_songs(id);
+        }
         self.playlist_songs(id, ProviderOp::Browse)
     }
 
+    fn goes_on(&self, named: &Named) -> bool {
+        matches!(named, Named::Mix(id) if is_a_station(id.as_str()))
+    }
+
+    fn has_a_radio(&self) -> bool {
+        true
+    }
+
+    fn radio(&self) -> SeamResult<Listings> {
+        let op = ProviderOp::Browse;
+
+        self.ready().map_err(|error| self.seam(op, error))?;
+
+        let mut radio = Listings::default();
+
+        for station in self.stations_offered() {
+            let Some(mix) = Self::station_as_a_mix(&station) else {
+                continue;
+            };
+
+            match kind_of(&station) {
+                Kind::Live => radio.live.push(mix),
+                Kind::OfSongs => radio.stations.push(mix),
+                Kind::Show => radio.shows.push(mix),
+            }
+        }
+        Ok(radio)
+    }
+
+    fn starts_a_station_from(&self, named: &Named) -> bool {
+        match named {
+            Named::Song(id) => !is_a_station(id.as_str()),
+            Named::Artist(_) => true,
+            Named::Album(_) | Named::Mix(_) => false,
+        }
+    }
+
+    fn station_from(&self, named: &Named) -> SeamResult<Mix> {
+        let op = ProviderOp::Browse;
+
+        self.ready().map_err(|error| self.seam(op, error))?;
+
+        let station = match named {
+            Named::Song(id) if !is_a_station(id.as_str()) => {
+                self.client.station_from_a_song(id.as_str())
+            }
+            Named::Artist(id) => self.client.station_of_an_artist(id.as_str()),
+            Named::Song(_) | Named::Album(_) | Named::Mix(_) => {
+                return Err(not_offered(&self.source, op));
+            }
+        }
+        .map_err(|error| self.seam(op, error))?;
+
+        Self::station_as_a_mix(&station).ok_or_else(|| not_offered(&self.source, op))
+    }
+
     fn streamed(&self, song: &Id) -> SeamResult<Streamed> {
+        if is_a_station(song.as_str()) {
+            let op = ProviderOp::Stream;
+
+            self.ready().map_err(|error| self.seam(op, error))?;
+
+            let media_type = Some(STREAMED_AS.to_string());
+            let sent =
+                radio::open(&self.client, song.as_str()).map_err(|error| self.seam(op, error))?;
+
+            return Ok(match sent {
+                Radio::Show(plan) => Streamed::onward(plan.open_reader(), media_type),
+                Radio::Live(reader) => Streamed::live(reader, media_type),
+            });
+        }
+
         let reader = self
             .open_reader(song.as_str())
             .map_err(|error| self.seam(ProviderOp::Stream, error))?;
@@ -594,6 +772,9 @@ impl PlaysInPlace for AppleMusic {
 
     fn cover_of(&self, named: &Named) -> SeamResult<Id> {
         let text = match named {
+            Named::Song(id) | Named::Mix(id) if is_a_station(id.as_str()) => {
+                format!("station:{}", id.as_str())
+            }
             Named::Song(id) => format!("song:{}", id.as_str()),
             Named::Album(id) => format!("album:{}", id.as_str()),
             Named::Artist(id) => format!("artist:{}", id.as_str()),
@@ -635,6 +816,10 @@ impl PlaysInPlace for AppleMusic {
 
     fn keeps_songs(&self) -> bool {
         true
+    }
+
+    fn keeps(&self, named: &Named) -> bool {
+        !matches!(named, Named::Song(id) | Named::Mix(id) if is_a_station(id.as_str()))
     }
 
     fn favour(&self, song: &Id, favoured: bool) -> SeamResult<()> {
