@@ -22,6 +22,10 @@ extension Library {
         asking(uri) { self.addServedToQueue($0) }
     }
 
+    func playStation(expanding uri: String) {
+        asking(uri) { self.playStation(uri, songs: $0) }
+    }
+
     private func asking(_ uri: String, then: @escaping @MainActor ([String]) -> Void) {
         Task {
             do {
@@ -34,12 +38,26 @@ extension Library {
     }
 }
 
+struct ServedLinks {
+    var album: ServedPlace?
+    var artist: ServedPlace?
+    var download: SearchSong?
+}
+
 struct ServedActions: ViewModifier {
     @Environment(Library.self) private var library
     let uri: String
+    let station: Bool
+    let links: ServedLinks
 
     func body(content: Content) -> some View {
-        if library.features.served.plays(uri) {
+        if !library.features.served.plays(uri) {
+            content
+        } else if station {
+            content.contextMenu {
+                Button("common.play", systemImage: "play") { library.playStation(expanding: uri) }
+            }
+        } else {
             content
                 .swipeActions(edge: .leading) {
                     Button("served.play-next", systemImage: "text.line.first.and.arrowtriangle.forward") {
@@ -52,24 +70,47 @@ struct ServedActions: ViewModifier {
                     .tint(.orange)
                 }
                 .contextMenu {
-                    Button("common.play", systemImage: "play") { library.playServed(expanding: uri, shuffled: false) }
-                    Button("common.shuffle", systemImage: "shuffle") { library.playServed(expanding: uri, shuffled: true) }
-                    Button("served.play-next", systemImage: "text.line.first.and.arrowtriangle.forward") {
-                        library.playServedNext(expanding: uri)
+                    Section {
+                        Button("common.play", systemImage: "play") { library.playServed(expanding: uri, shuffled: false) }
+                        Button("common.shuffle", systemImage: "shuffle") { library.playServed(expanding: uri, shuffled: true) }
+                        Button("served.play-next", systemImage: "text.line.first.and.arrowtriangle.forward") {
+                            library.playServedNext(expanding: uri)
+                        }
+                        Button("served.add-to-queue", systemImage: "text.line.last.and.arrowtriangle.forward") {
+                            library.addServedToQueue(expanding: uri)
+                        }
+                        StartStationButton(uri: uri)
                     }
-                    Button("served.add-to-queue", systemImage: "text.line.last.and.arrowtriangle.forward") {
-                        library.addServedToQueue(expanding: uri)
-                    }
+                    ServedLinkButtons(links: links)
                 }
-        } else {
-            content
+        }
+    }
+}
+
+private struct ServedLinkButtons: View {
+    @Environment(Library.self) private var library
+    @Environment(Navigation.self) private var navigation
+    let links: ServedLinks
+
+    var body: some View {
+        Section {
+            if let song = links.download {
+                Button("wanted.download", systemImage: "arrow.down.circle") { library.features.downloads.enqueue([song]) }
+                    .disabled(library.features.downloads.holds(song))
+            }
+            if let album = links.album {
+                Button("player.go-to-album", systemImage: "square.stack") { navigation.open(.served(album)) }
+            }
+            if let artist = links.artist {
+                Button("player.go-to-artist", systemImage: "music.mic") { navigation.open(.served(artist)) }
+            }
         }
     }
 }
 
 extension View {
-    func servedActions(_ uri: String) -> some View {
-        modifier(ServedActions(uri: uri))
+    func servedActions(_ uri: String, station: Bool = false, links: ServedLinks = ServedLinks()) -> some View {
+        modifier(ServedActions(uri: uri, station: station, links: links))
     }
 }
 
@@ -158,6 +199,7 @@ struct ServedSongRow<Trailing: View>: View {
     let number: UInt32?
     let pictured: Bool
     let detail: String?
+    let links: ServedLinks
     let play: () -> Void
     let trailing: Trailing
 
@@ -166,6 +208,7 @@ struct ServedSongRow<Trailing: View>: View {
         number: UInt32? = nil,
         pictured: Bool = false,
         detail: String? = nil,
+        links: ServedLinks = ServedLinks(),
         play: @escaping () -> Void,
         @ViewBuilder trailing: () -> Trailing
     ) {
@@ -173,6 +216,7 @@ struct ServedSongRow<Trailing: View>: View {
         self.number = number
         self.pictured = pictured
         self.detail = detail
+        self.links = links
         self.play = play
         self.trailing = trailing()
     }
@@ -190,7 +234,7 @@ struct ServedSongRow<Trailing: View>: View {
             trailing
         }
         .songRowInsets()
-        .servedActions(song.uri)
+        .servedActions(song.uri, links: links)
     }
 
     @ViewBuilder
@@ -212,22 +256,24 @@ struct ServedSongRow<Trailing: View>: View {
                     }
                 }
                 Spacer(minLength: 0)
-                if let length = song.durationMs {
+                if song.live {
+                    LiveMark()
+                } else if let length = song.durationMs {
                     Text(clock(length)).figure()
                 }
             }
             .frame(minHeight: 44)
             .contentShape(.rect)
         } else {
-            ServedRow(uri: song.uri, cover: song.cover, title: song.shownTitle, detail: song.line(withAlbum: true))
+            ServedRow(uri: song.uri, cover: song.cover, title: song.shownTitle, detail: detail ?? song.line(withAlbum: true))
                 .contentShape(.rect)
         }
     }
 }
 
 extension ServedSongRow where Trailing == EmptyView {
-    init(song: ServedSong, number: UInt32? = nil, play: @escaping () -> Void) {
-        self.init(song: song, number: number, play: play) { EmptyView() }
+    init(song: ServedSong, number: UInt32? = nil, pictured: Bool = false, play: @escaping () -> Void) {
+        self.init(song: song, number: number, pictured: pictured, play: play) { EmptyView() }
     }
 }
 
@@ -303,7 +349,7 @@ struct ServedFoundRows: View {
                     NavigationLink(value: Destination.served(ServedPlace(album))) {
                         ServedRow(uri: album.uri, cover: album.cover, title: album.shownName, detail: album.line)
                     }
-                    .servedActions(album.uri)
+                    .servedActions(album.uri, station: album.station)
                 }
             }
         }
@@ -351,6 +397,13 @@ struct ServerView: View {
                     }
                     .pickerStyle(.segmented)
                     .labelsHidden()
+                }
+            }
+            if asked.isEmpty, service?.radio == true {
+                Section {
+                    NavigationLink(value: Destination.radio) {
+                        ToolRow(title: said("radio.title"), detail: said("settings.radio.summary"), symbol: SettingsPlace.radio.symbol)
+                    }
                 }
             }
             if asked.isEmpty {
@@ -435,6 +488,7 @@ struct ServedPlaceView: View {
         switch place.kind {
         case .artist: ServedArtistPage(place: place)
         case .album: ServedAlbumPage(place: place)
+        case .station: StationView(place: place)
         }
     }
 }
@@ -446,7 +500,7 @@ struct ServedHeader<Artwork: View>: View {
     let playable: Bool
     var offersPlayback = true
     let play: () -> Void
-    let shuffle: () -> Void
+    let shuffle: (() -> Void)?
     let artwork: (CGFloat) -> Artwork
 
     var body: some View {
@@ -532,7 +586,7 @@ struct ServedArtistPage: View {
                                     .accessibilityElement(children: .combine)
                                 }
                                 .buttonStyle(.plain)
-                                .servedActions(album.uri)
+                                .servedActions(album.uri, station: album.station)
                             }
                         }
                         .scrollTargetLayout()
@@ -626,6 +680,7 @@ struct ServedMenu: ToolbarContent {
                 Button("served.add-to-queue", systemImage: "text.line.last.and.arrowtriangle.forward") {
                     library.addServedToQueue(expanding: uri)
                 }
+                StartStationButton(uri: uri)
             }
         }
     }

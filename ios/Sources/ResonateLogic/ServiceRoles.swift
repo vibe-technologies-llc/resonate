@@ -77,11 +77,46 @@ public struct ServiceRoleChoices: Equatable, Sendable {
     }
 
     public func downloading(among backends: [ServiceBackend]) -> [ServiceBackend] {
-        backends.filter { $0.offersDownload && isOn(.download, of: $0.scheme) }
+        backends.filter { $0.setUp && $0.offersDownload && isOn(.download, of: $0.scheme) }
     }
 
     public func turnsEveryDownloadOff(among backends: [ServiceBackend]) -> Bool {
-        backends.contains(where: \.offersDownload) && downloading(among: backends).isEmpty
+        backends.contains { $0.setUp && $0.offersDownload } && downloading(among: backends).isEmpty
+    }
+}
+
+public enum ServiceUse: Equatable, Sendable {
+    case streamAndDownload
+    case stream
+    case download
+    case nothing
+    case notSetUp
+
+    public static func of(
+        _ service: ServiceBackend,
+        chosen: ServiceRoleChoices,
+        providers: ProviderAccounts = ProviderAccounts()
+    ) -> ServiceUse {
+        if let provider = MusicProvider.settingUp(service.scheme), !providers.isOn(provider) { return .nothing }
+        guard service.setUp else { return .notSetUp }
+        let streams = service.offersStream && chosen.isOn(.stream, of: service.scheme)
+        let downloads = service.offersDownload && chosen.isOn(.download, of: service.scheme)
+        return switch (streams, downloads) {
+        case (true, true): .streamAndDownload
+        case (true, false): .stream
+        case (false, true): .download
+        case (false, false): .nothing
+        }
+    }
+
+    public var title: String {
+        switch self {
+        case .streamAndDownload: said("ranking.use.both")
+        case .stream: said("ranking.use.stream")
+        case .download: said("ranking.use.download")
+        case .nothing: said("ranking.use.nothing")
+        case .notSetUp: said("ranking.not-set-up")
+        }
     }
 }
 
@@ -96,12 +131,33 @@ extension ServiceBackend {
     }
 }
 
+public protocol ServicesTold {
+    func configureProviderOrder(order: [String])
+    func serveFrom(accounts: [DownloadAccount])
+}
+
+extension MobilePlayer: ServicesTold {}
+
 public struct ServedBinding: Equatable, Sendable {
     public let accounts: [DownloadAccount]
     public let roles: ServiceRoleChoices
+    public let order: [String]
+    public let setUp: [DownloadAccount]
 
-    public init(accounts: [DownloadAccount], roles: ServiceRoleChoices) {
+    public init(
+        accounts: [DownloadAccount],
+        roles: ServiceRoleChoices,
+        order: [String] = [],
+        setUp: [DownloadAccount] = []
+    ) {
         self.accounts = accounts
+        self.setUp = setUp
         self.roles = roles
+        self.order = order
+    }
+
+    public func bind(to player: some ServicesTold) {
+        player.configureProviderOrder(order: order)
+        player.serveFrom(accounts: accounts)
     }
 }

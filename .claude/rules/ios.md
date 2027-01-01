@@ -92,6 +92,12 @@ in release) and `lib/`. `--lab` adds the lab scenes (*Lab scenes*).
 - **clang is the linker driver with `ld64.lld`** (`linked_by_lld_against`): a dependency that is also a
   `cdylib` (`mibz2`, under `resonate-musicbrainz`) is linked for iOS even beside a staticlib, and the
   host's `cc` refuses Apple's `-target`. So `lld` is a requirement.
+- **The SDK's stubs are read through copies lld can parse** (`write_readable_stubs`, `readable_by_lld`, in
+  `building.py`): Xcode 27.3's `.tbd` files name an `arm64e.x1` target lld does not know, so the few stubs
+  that link are written again without it under `ios/.cargo-target` and searched first. The installed SDK is
+  never changed.
+- **Trap: run it with the system's lld first on `PATH`.** The Swift toolchain ships an `ld64.lld` built
+  without iOS, so its `bin` folder leading `PATH` fails the link.
 - **Accent icons:** it reads the `RESONATE` flavour's seven accents from `resonate-ui`'s `theme.rs` and
   `LIFTED_TOWARD_WHITE` from `launcher.rs`, writes `ResonateAccent.every` (`native`, `nativeLifted`) into
   `Generated/ResonateNative/Accents.swift`, and recolours `packaging/resonate.svg` into
@@ -397,8 +403,9 @@ that plays in place is served. Songs is a shelf of the Library; the queue is Now
 - **Learnt-by-itself notices are told only with *Notices* on** (`unasked-notices`, off;
   `Library.noticeUnasked`). A listener's scan, stopped scans and failures are always told.
 - **What can be rebuilt stays out of backups** (`Backup.leaveOutDerived`): `sync-received`, `sync-staging`,
-  `download-partials`, and songs landed from a device into Documents (`Backup.leaveOutLanded`). The catalog
-  is backed up.
+  `download-partials`, and songs landed from a device into Documents (`Backup.leaveOutLanded`). So does
+  `apple-music`, the boundary's folder holding the session, which is a secret rather than derived. The
+  catalog is backed up.
 
 ## NowPlaying and the audio session
 
@@ -431,6 +438,8 @@ that plays in place is served. Songs is a shelf of the Library; the queue is Now
 - **Rate shown is the speed heard** (`speed_heard`, 0 paused); `changePlaybackRateCommand` offers
   `speed_steps()` (`Pacing.asked`, `set_speed`). Info is rewritten only when song, transport, art, favourite,
   queue place or count, shuffle, repeat, speed or a >1.5 s position drift changes.
+- **A live song is told live** (`MPNowPlayingInfoPropertyIsLiveStream`, no duration and no elapsed time) and
+  `changePlaybackPositionCommand` is off for it, as for any song `Snapshot.mayBeSought` refuses.
 - **Commands are set before info is written** (and on queue count changes): a paired Watch takes command state
   with each info write. No song loaded: `.noSuchContent`.
 
@@ -531,6 +540,11 @@ that plays in place is served. Songs is a shelf of the Library; the queue is Now
     (`ProgressFlow.step`, `readingsAhead`) so a late poll finds it still moving; a seek, skip, drag, pause or
     Reduce Motion sets it at once. Only whole-second views (`ScrubberElapsed`, `ScrubberRemaining`,
     `ScrubberAccessibility`) update from `PlayClock`.
+  - **A live song has no scrubber**: `PlayerScrubber` draws `OnAirLine` (`LiveMark` and the output line) in
+    its place, and `SeekScrubber` takes no drag or seek key while the song may not be sought
+    (`Library.mayBeSought`, `OnAir.swift`). It offers no download, loop or bookmark. The boundary reads a
+    paused channel as stopped with its song still loaded, so the poll takes `Snapshot.asDrawn`, which draws
+    it paused; play rejoins what is on air.
   - **Transport** needs 252 pt; where it does not fit, `TransportRow` puts Shuffle and Repeat beneath. Both
     rows stay left to right. Repeat cycles off, all, one.
   - **Modes** (`PlayerModeButtons`: Lyrics, Zones, AirPlay, Up next) are four quiet peers, the open one a
@@ -919,11 +933,18 @@ that plays in place is served. Songs is a shelf of the Library; the queue is Now
 - A shared link asks online only; offline shows `OnlineOffRow` into Settings.
 - Downloads live on a toolbar page (`DownloadsButton`). With no text: `LibraryPlaces`, then recent searches.
 - **Online search asks as you type:** 450 ms, any non-blank text (*U2* is asked), one generation
-  (`searchRequest`), last 64 answers (`OnlineAnswers`). MusicBrainz is about a request a second, so one
-  spelling is a chain (`OnlineAsked.chain`: songs, albums, artists) and new text cancels it. Text starting
-  `http://`, `https://` or `spotify:` is a link. Artist, album and release have their own pages
-  (`OnlineArtistPage`, `OnlineAlbumPage`, `OnlineReleasePage`), song rows keyed by position since playlists
-  repeat songs. Query and answer live on `Features`.
+  (`searchRequest`), last 64 answers by spelling (`OnlineAnswers`), forgotten when an account, a role or the
+  order changes. Text starting `http://`, `https://` or `spotify:` is a link. Query and answer live on
+  `Features`.
+- **A search walks the listener's ranked order** (`mobile.md`; `BeyondWalk` over `begin_search_beyond`,
+  `step_search_beyond`, `end_search_beyond`), each step drawn as it lands and new text ending the walk.
+  `BeyondContent` says who is asked, who answered and who could not be reached (with *Try again*); rows that
+  came with a refusal are kept. Nobody in the order links to *Search beyond your library*.
+- **MusicBrainz's rows are as they were** (`OnlineTopSections`; artist, album and release have their own pages,
+  `OnlineArtistPage`, `OnlineAlbumPage`, `OnlineReleasePage`; song rows keyed by position since playlists
+  repeat songs). **A service's are songs to play in place** (`OfferedTopSections`): play, play next, queue,
+  download where the service may, and albums and artists opening `Destination.served`. *Go to album* and *Go to
+  artist* show only where the same answer holds that album or artist, since a song names no address of them.
 - **Words sung** are a chip in `SearchHints` (*Sung in N songs*, `search.sung-in`, `LibrarySearch.sung`) that
   puts `lyrics:"…"` in the field; `SearchReadings` are plain capsules, never glass.
 - **With shuffle on, a pressed search song shuffles `allTracks` from it**, not the results.
@@ -1124,9 +1145,22 @@ value) holds the motion outside observation and turns a moment into a `LyricScen
   With no ready account the row offers *Set up a download source*.
 - **Every provider is configured at once** (`ProviderView`, one section per `MusicProvider.every`, each on
   until switched off). Monochrome and hifi-api are always ready (blank server is hosted); Subsonic and
-  Jellyfin need server, user, password; TIDAL a client id and refresh token. *Stream and download*
-  (`ServiceRolesSection`, `service_backends`, turned-off roles in `service-roles-off`). The boundary races
-  them in the desktop's registration order; there is no ranking on a phone.
+  Jellyfin need server, user, password; TIDAL a client id and refresh token; Apple Music has a page of its
+  own. *Stream and download* (`ServiceRolesSection`, `service_backends`, turned-off roles in
+  `service-roles-off`) lists the services set up.
+- **Two ranked lists** (`ServiceOrders`, `ServiceOrderViews.swift`), kept as `provider-order` and
+  `search-order` in `library-features` and given to the boundary before any account: *Order of sources*
+  (`ProviderOrderView`, every service with its `ServiceUse`, one not set up opening its sign-in) and *Search
+  beyond your library* (`SearchOrderView`, add, remove, move). A row drags, and moves up or down from its menu and its
+  VoiceOver actions (`RankMoves`). Nothing kept means the order as built; the arithmetic is the boundary's.
+  `ServedBinding` carries the order beside accounts and roles, so a change binds the services again.
+- **Apple Music sign-in** (`AppleMusicView`, `AppleMusicSigning`; `mobile.md`): Apple ID and password, then a
+  code naming how it was sent, *Text me a code*, and a wrong code leaving the step standing. Each ask
+  is numbered, so a cancelled or replaced attempt's answer is dropped; leaving the page cancels. The password
+  field empties as it is sent and the Apple ID as the step moves; neither is kept or logged. **The session
+  lives in the boundary's folder, never in the keychain item**: `appleMusicSignedIn` is read from
+  `apple_music_signed_in` and `ProviderAccounts.toKeep` leaves it out, so a phone restored without the folder
+  reads signed out.
 - **TIDAL sign-in** shows code and link while `finish_tidal_authorization` waits;
   `cancel_tidal_authorization` frees it and `tidalRequest` drops late answers (`mobile.md`'s *TIDAL
   sign-in*).
@@ -1176,6 +1210,12 @@ value) holds the motion outside observation and turns a moment into a `LyricScen
   `ServedCoverView`), palette memory, lock screen. It has no heart, lyrics, details, analysis, share, tags,
   playlist or album links, and removing it offers no Undo. Its listens are counted by the boundary; its star
   is the service's (`ServedStar`, `keepsFavourites`, `favour_served_song`).
+- **Radio** (`RadioView`, `Destination.radio`, from the Server page and Settings, only while a service has
+  one): `served_radio`'s live channels, stations and shows as shelves, and `StationView` for a station
+  (`ServedPlace` of kind station): cover, tagline, *Play*, its songs. Loading, empty and not reached are
+  apart (`ReadFrom`). A station plays through `play_station`, so the boundary keeps it going.
+- ***Start a station*** (`StartStationButton`, `start_station_from`) is in the menu of a served song, artist
+  and queue row and in Now Playing's *More*, where `starts_a_station` says the service can.
 - **A party's streamed row is id 0 with a `party:<row>.<extension>` uri** (`Track.isStreamed`,
   `isUncatalogued`): art via `streamed_cover`, lyrics keyed by `Track.lyricsKey` (`StreamedKey`).
 
@@ -1196,12 +1236,15 @@ value) holds the motion outside observation and turns a moment into a `LyricScen
 
 ## The welcome tour
 
-- **A new listener is welcomed once** (`WelcomeTour.swift`), a full-screen cover of six steps (*Welcome*,
-  *Look*, *Library*, *Accounts*, *How it works*, summary) with *Skip setup*, *Back*/*Next*, each scrolling for
+- **A new listener is welcomed once** (`WelcomeTour.swift`), a full-screen cover of seven steps (*Welcome*,
+  *Look*, *Library*, *Accounts*, *Your main service*, *How it works*, summary) with *Skip setup*, *Back*/*Next*, each scrolling for
   large text, header focused for VoiceOver, slides mirrored in RTL and cross-fading under Reduce Motion. Order
   is `WelcomePlace`.
 - **Nothing is set up twice:** steps write the same settings (`AccentSwatch`, `Library.chose` as the one folder
   grant, `OnlineSwitch`, account pages in a sheet `AccountSheet`, `WelcomeAccount.setUp`).
+- **The main service** (`WelcomeMainService`, `MainService.offered`) leads the search order through
+  `search_order_led_by`. One chosen before its sign-in is kept as `main-service-awaited` and leads once it is
+  linked (`ServiceOrders.lead`); an order set by hand forgets it, and *None of these* puts the order back.
 - **`Welcome.owed`** is asked once in `ResonateApp.init` (a lab launch owes none), kept as `welcome` in
   `library-features` (`WelcomeStore`). With no marker `InstallTraces` decides: a stored setting, catalog,
   bookmarks or keychain account means an existing install (`seen`), else `owed` at once. An unreadable

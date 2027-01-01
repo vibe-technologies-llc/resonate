@@ -49,7 +49,9 @@ public struct Steered {
             steered.current = song.track
             steered.queueIndex = UInt32(song.index)
             steered.positionMs = 0
-            steered.durationMs = song.track.durationMs
+            steered.durationMs = song.track.live ? 0 : song.track.durationMs
+            steered.live = song.track.live
+            steered.seekable = !song.track.live
         } else if restarted {
             steered.positionMs = 0
         }

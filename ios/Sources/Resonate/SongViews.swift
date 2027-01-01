@@ -694,7 +694,11 @@ struct PlayableTrack: View {
                         .foregroundStyle(marked)
                         .accessibilityLabel("favourite.input.favourite")
                 }
-                Text(clock(track.durationMs)).figure()
+                if track.live {
+                    LiveMark()
+                } else {
+                    Text(clock(track.durationMs)).figure()
+                }
             }
             .frame(minHeight: 44)
             .contentShape(.rect)

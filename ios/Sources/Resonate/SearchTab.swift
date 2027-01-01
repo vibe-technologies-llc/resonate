@@ -79,6 +79,9 @@ private struct SearchTabContent: View {
             case .songs(let songs): OnlineSongsPage(songs: songs)
             case .albums(let albums): OnlineAlbumsPage(albums: albums)
             case .artists(let artists): OnlineArtistsPage(artists: artists)
+            case .offeredSongs(let found): OfferedSongsPage(found: found)
+            case .offeredAlbums(let albums): OfferedAlbumsPage(albums: albums)
+            case .offeredArtists(let artists): OfferedArtistsPage(artists: artists)
             }
         }
         .onlineSongActions($actions)

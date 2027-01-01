@@ -289,7 +289,7 @@ private struct ExploreDownloadAllButton: View {
     }
 }
 
-private struct ExploreDownloadAction: View {
+struct ExploreDownloadAction: View {
     let title: String
     let held: Bool
     let action: () -> Void

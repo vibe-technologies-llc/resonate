@@ -392,13 +392,13 @@ final class NowPlaying {
             command.isEnabled = available.loaded
         }
         for command in [
-            commands.stopCommand, commands.previousTrackCommand, commands.changePlaybackPositionCommand,
-            commands.changeShuffleModeCommand, commands.changeRepeatModeCommand, commands.likeCommand,
-            commands.changePlaybackRateCommand,
+            commands.stopCommand, commands.previousTrackCommand, commands.changeShuffleModeCommand,
+            commands.changeRepeatModeCommand, commands.likeCommand, commands.changePlaybackRateCommand,
         ] {
             command.isEnabled = available.steers
         }
         commands.nextTrackCommand.isEnabled = available.next
+        commands.changePlaybackPositionCommand.isEnabled = available.seeks
         commands.likeCommand.isActive = shown?.track.favourite ?? false
         commands.likeCommand.localizedTitle = said(shown?.track.favourite == true ? "favourite.remove" : "favourite.add")
         commands.changeShuffleModeCommand.currentShuffleType = shown?.shuffle == true ? .items : .off
@@ -496,14 +496,17 @@ final class NowPlaying {
             MPMediaItemPropertyArtist: track.artist,
             MPMediaItemPropertyAlbumTitle: track.album,
             MPMediaItemPropertyAlbumArtist: track.albumArtist,
-            MPMediaItemPropertyPlaybackDuration: Double(next.durationMs) * Self.secondsPerMillisecond,
-            MPNowPlayingInfoPropertyElapsedPlaybackTime: Double(position) * Self.secondsPerMillisecond,
+            MPNowPlayingInfoPropertyIsLiveStream: next.onAir,
             MPNowPlayingInfoPropertyPlaybackRate: rate,
             MPNowPlayingInfoPropertyDefaultPlaybackRate: 1.0,
             MPNowPlayingInfoPropertyPlaybackQueueIndex: next.queueIndex,
             MPNowPlayingInfoPropertyPlaybackQueueCount: next.queueCount,
             MPNowPlayingInfoPropertyMediaType: MPNowPlayingInfoMediaType.audio.rawValue,
         ]
+        if !next.onAir {
+            info[MPMediaItemPropertyPlaybackDuration] = Double(next.durationMs) * Self.secondsPerMillisecond
+            info[MPNowPlayingInfoPropertyElapsedPlaybackTime] = Double(position) * Self.secondsPerMillisecond
+        }
         if let artwork { info[MPMediaItemPropertyArtwork] = artwork }
 
         if next.commandsChanged(from: shown) {

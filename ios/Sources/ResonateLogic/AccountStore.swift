@@ -4,16 +4,30 @@ import ResonateNative
 public struct ProviderAccounts: Equatable, Sendable {
     public private(set) var accounts: [DownloadAccount]
     public private(set) var switchedOff: Set<MusicProvider>
+    public var appleMusicSignedIn: Bool
 
-    public init(kept: [DownloadAccount] = [], switchedOff: Set<MusicProvider> = []) {
+    public init(
+        kept: [DownloadAccount] = [],
+        switchedOff: Set<MusicProvider> = [],
+        appleMusicSignedIn: Bool = false
+    ) {
         accounts = MusicProvider.every.map { provider in
             kept.first { $0.provider == provider } ?? DownloadAccount.empty(for: provider)
         }
         self.switchedOff = switchedOff
+        self.appleMusicSignedIn = appleMusicSignedIn
     }
 
     public var asked: [DownloadAccount] {
-        accounts.filter { isOn($0.provider) && $0.readiness == .ready }
+        accounts.filter { isOn($0.provider) && readiness(of: $0.provider) == .ready }
+    }
+
+    public var toKeep: [DownloadAccount] {
+        accounts.filter { $0.provider != .appleMusic || appleMusicSignedIn }
+    }
+
+    public func readiness(of provider: MusicProvider) -> ProviderReadiness {
+        provider == .appleMusic && appleMusicSignedIn ? .ready : account(provider).readiness
     }
 
     public func account(_ provider: MusicProvider) -> DownloadAccount {

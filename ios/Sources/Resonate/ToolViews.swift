@@ -550,7 +550,7 @@ struct InspectorAudio: View {
             LabeledContent("inspector.sample-rate", value: said("inspector.sample-rate.value", Int(track.rate)))
             LabeledContent("inspector.bit-depth", value: track.bits.map { said("inspector.bit-depth.value", Int($0)) } ?? said("common.unknown"))
             LabeledContent("inspector.channels", value: "\(track.channels)")
-            LabeledContent("inspector.duration", value: clock(track.durationMs))
+            LabeledContent("inspector.duration", value: track.live ? said("radio.live") : clock(track.durationMs))
             if let inspector {
                 LabeledContent("inspector.container", value: inspector.container)
                 LabeledContent("inspector.decoded-format", value: inspector.sampleFormat)

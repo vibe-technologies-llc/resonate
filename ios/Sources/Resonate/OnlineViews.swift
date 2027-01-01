@@ -6,6 +6,9 @@ enum OnlineSeeAll: Hashable {
     case songs([SearchSong])
     case albums([SearchAlbum])
     case artists([SearchArtist])
+    case offeredSongs(SearchFound)
+    case offeredAlbums([ServedAlbum])
+    case offeredArtists([ServedArtist])
 }
 
 struct OnlineSearchContent: View {
@@ -17,8 +20,6 @@ struct OnlineSearchContent: View {
         let features = library.features
         let text = features.onlineQuery.trimmingCharacters(in: .whitespacesAndNewlines)
         let found = features.onlineFound
-        let current = found.text == text
-        let link = OnlineAsked.isLink(text)
 
         if text.isEmpty {
             ContentUnavailableView(
@@ -29,26 +30,19 @@ struct OnlineSearchContent: View {
             .listRowSeparator(.hidden)
         } else if let service = profileLinkService(text: text) {
             OnlineProfileSection(link: text, service: service)
-        } else if current, found.isWhole, found.isEmpty, !features.searching {
-            OnlineNothingFound(text: text)
-        } else {
-            if features.searching, !current {
-                OnlinePending(text: text, awaited: nil)
+        } else if OnlineAsked.isLink(text) {
+            if features.searching {
+                OnlinePending(line: said("online.pending.link"))
             }
-            if link {
-                if let collection = found.link {
+            if let collection = found.link {
+                if found.isEmpty, !features.searching {
+                    OnlineNothingFound(text: text)
+                } else {
                     OnlineLinkSections(collection: collection, link: found.text, actions: $actions)
                 }
-            } else {
-                OnlineTopSections(
-                    found: found,
-                    leading: !(features.searching && !current),
-                    seeAll: $seeAll
-                )
             }
-            if features.searching, current {
-                OnlinePending(text: text, awaited: found.awaited(for: text))
-            }
+        } else {
+            BeyondContent(text: text, seeAll: $seeAll)
         }
     }
 }
@@ -102,28 +96,17 @@ struct OnlineNothingFound: View {
 }
 
 struct OnlinePending: View {
-    let text: String
-    let awaited: OnlineMode?
+    let line: String
 
     var body: some View {
         HStack(spacing: 10) {
             ProgressView().accessibilityHidden(true)
-            Text(label).foregroundStyle(Color.quiet)
+            Text(line).foregroundStyle(Color.quiet)
         }
         .font(.subheadline)
         .listRowInsets(EdgeInsets(top: 12, leading: 16, bottom: 12, trailing: 16))
         .listRowSeparator(.hidden)
         .accessibilityElement(children: .combine)
-    }
-
-    private var label: String {
-        if OnlineAsked.isLink(text) { return said("online.pending.link") }
-        guard let awaited else { return said("online.pending") }
-        return switch awaited {
-        case .songs: said("online.pending.songs")
-        case .albums: said("online.pending.albums")
-        case .artists: said("online.pending.artists")
-        }
     }
 }
 
@@ -131,14 +114,17 @@ struct OnlineTopSections: View {
     private static let topSongs = 5
     private static let topCollections = 6
 
-    let found: OnlineFound
+    let found: SearchFound
     let leading: Bool
     @Binding var seeAll: OnlineSeeAll?
 
     var body: some View {
-        let hasSongs = !(found.songs ?? []).isEmpty
-        let hasAlbums = !(found.albums ?? []).isEmpty
-        if let songs = found.songs, !songs.isEmpty {
+        let songs = found.songs
+        let albums = found.albums
+        let artists = found.artists
+        let hasSongs = !songs.isEmpty
+        let hasAlbums = !albums.isEmpty
+        if hasSongs {
             let shown = Array(songs.prefix(Self.topSongs))
             SearchSubheader(title: said("online.songs"), more: songs.count > Self.topSongs, first: leading) {
                 seeAll = .songs(songs)
@@ -147,13 +133,13 @@ struct OnlineTopSections: View {
                 OnlineSongRow(song: shown[index])
             }
         }
-        if let albums = found.albums, !albums.isEmpty {
+        if hasAlbums {
             SearchSubheader(title: said("online.albums"), more: albums.count > Self.topCollections, first: leading && !hasSongs) {
                 seeAll = .albums(albums)
             }
             OnlineAlbumShelf(albums: Array(albums.prefix(Self.topCollections)))
         }
-        if let artists = found.artists, !artists.isEmpty {
+        if !artists.isEmpty {
             SearchSubheader(title: said("online.artists"), more: artists.count > Self.topCollections, first: leading && !hasSongs && !hasAlbums) {
                 seeAll = .artists(artists)
             }

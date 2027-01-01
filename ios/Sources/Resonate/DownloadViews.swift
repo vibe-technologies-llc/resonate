@@ -373,6 +373,17 @@ struct ProviderView: View {
         let providers = library.features.providers
         ThemedForm {
             Section {
+                NavigationLink {
+                    ProviderOrderView().modifier(ThemedPage())
+                } label: {
+                    ToolRow(
+                        title: SettingsPlace.providerOrder.title,
+                        detail: SettingsPlace.providerOrder.summary,
+                        symbol: SettingsPlace.providerOrder.symbol
+                    )
+                }
+            }
+            Section {
                 LabeledContent("providers.asked", value: asked)
             } footer: {
                 Text("providers.asked.footer")
@@ -392,7 +403,11 @@ struct ProviderView: View {
                 Text("providers.metered.footer")
             }
             ForEach(MusicProvider.every, id: \.self) { provider in
-                ProviderSection(saved: providers.account(provider), on: providers.isOn(provider))
+                if provider == .appleMusic {
+                    AppleMusicEntry()
+                } else {
+                    ProviderSection(saved: providers.account(provider), on: providers.isOn(provider))
+                }
             }
             ServiceRolesSection()
         }
@@ -413,22 +428,39 @@ struct ServiceRolesSection: View {
 
     var body: some View {
         let features = library.features
+        let services = features.online ? features.orders.ranked(features.serviceBackends).filter(\.setUp) : []
         Section("providers.roles.title") {
             if !features.online {
                 Text("providers.roles.offline").foregroundStyle(Color.quiet)
-            } else if features.serviceBackends.isEmpty {
+            } else if services.isEmpty {
                 Text("providers.roles.none").foregroundStyle(Color.quiet)
             }
-            ForEach(features.serviceBackends, id: \.scheme) { service in
+            ForEach(services, id: \.scheme) { service in
                 ForEach(service.roles) { role in
-                    Toggle(isOn: Binding(
-                        get: { features.serviceRoles.isOn(role, of: service.scheme) },
-                        set: { features.turn(role, of: service.scheme, on: $0) }
-                    )) {
-                        ExplainedChoice(title: role.title(of: service.title), explanation: role.explanation)
-                    }
+                    ServiceRoleToggle(role: role, service: service)
                 }
             }
+        }
+    }
+}
+
+private struct AppleMusicEntry: View {
+    @Environment(Library.self) private var library
+
+    var body: some View {
+        let providers = library.features.providers
+        Section {
+            NavigationLink {
+                AppleMusicView().modifier(ThemedPage())
+            } label: {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(MusicProvider.appleMusic.title)
+                    ProviderStatus(account: providers.account(.appleMusic), on: providers.isOn(.appleMusic))
+                }
+                .accessibilityElement(children: .combine)
+            }
+        } footer: {
+            Text(MusicProvider.appleMusic.purpose)
         }
     }
 }
@@ -483,18 +515,23 @@ struct ProviderSection: View {
 }
 
 struct ProviderStatus: View {
+    @Environment(Library.self) private var library
     let account: DownloadAccount
     let on: Bool
 
+    private var readiness: ProviderReadiness {
+        account.provider == .appleMusic ? library.features.providers.readiness(of: .appleMusic) : account.readiness
+    }
+
     var body: some View {
-        Text(on ? account.readiness.title(for: account) : said("providers.off"))
+        Text(on ? readiness.title(for: account) : said("providers.off"))
             .font(.footnote)
             .foregroundStyle(tint)
     }
 
     private var tint: Color {
         guard on else { return .secondary }
-        return account.readiness == .ready ? Color.confirmation : Color.warning
+        return readiness == .ready ? Color.confirmation : Color.warning
     }
 }
 
@@ -537,6 +574,8 @@ struct ProviderFields: View {
                         .textSelection(.enabled)
                 }
             }
+        case .appleMusic:
+            EmptyView()
         case .tidal:
             TextField("providers.field.tidal-client", text: $account.clientId)
                 .textInputAutocapitalization(.never)
@@ -585,6 +624,7 @@ extension MusicProvider {
         case .subsonic: said("providers.purpose.subsonic")
         case .jellyfin: said("providers.purpose.jellyfin")
         case .tidal: said("providers.purpose.tidal")
+        case .appleMusic: said("providers.purpose.apple-music")
         case .hifiApi: said("providers.purpose.hifi-api")
         case .monochrome: said("providers.purpose.monochrome")
         }

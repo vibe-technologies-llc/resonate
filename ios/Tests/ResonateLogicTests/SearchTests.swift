@@ -535,7 +535,7 @@ actor LongLibrary {
         #expect(!search.asking)
         #expect(await asked.texts.isEmpty)
         #expect(search.recents.isEmpty)
-        #expect(OnlineAsked.chain(search.query).isEmpty)
+        #expect(!OnlineAsked.asks(search.query))
     }
 
     @Test func wordsAndOtherLinksAreNoInvitation() {

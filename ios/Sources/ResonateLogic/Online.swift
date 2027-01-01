@@ -1,24 +1,12 @@
 import Foundation
 import ResonateNative
 
-public enum OnlineMode: String, CaseIterable, Sendable {
-    case songs
-    case albums
-    case artists
-}
-
-public struct OnlineAsked: Hashable, Sendable {
+public enum OnlineAsked {
     public static let settle: Duration = .milliseconds(450)
     private static let linkPrefixes = ["http://", "https://", "spotify:"]
 
-    public let text: String
-    public let mode: OnlineMode?
-
-    public static func chain(_ text: String) -> [OnlineAsked] {
-        if invitationKind(text: text) != nil { return [] }
-        if isLink(text) { return [OnlineAsked(text: text, mode: nil)] }
-        guard !text.isEmpty else { return [] }
-        return OnlineMode.allCases.map { OnlineAsked(text: text, mode: $0) }
+    public static func asks(_ text: String) -> Bool {
+        !text.isEmpty && invitationKind(text: text) == nil
     }
 
     public static func isLink(_ text: String) -> Bool {
@@ -27,86 +15,171 @@ public struct OnlineAsked: Hashable, Sendable {
     }
 }
 
-public enum OnlineAnswer: Sendable {
-    case songs([SearchSong])
-    case albums([SearchAlbum])
-    case artists([SearchArtist])
+public enum OnlineAnswer: Equatable, Sendable {
     case link(OnlineCollection)
+    case beyond(SearchFound)
+    case nobodyAsked
+    case unanswered(String?)
+}
 
-    public static func asked(_ asked: OnlineAsked, of native: MobilePlayer) throws -> OnlineAnswer {
-        switch asked.mode {
-        case nil: .link(try native.openOnlineLink(text: asked.text))
-        case .songs: .songs(try native.searchOnline(text: asked.text))
-        case .albums: .albums(try native.searchAlbumsOnline(text: asked.text))
-        case .artists: .artists(try native.searchArtistsOnline(text: asked.text))
+public struct OnlineFound: Equatable, Sendable {
+    public let text: String
+    public let answer: OnlineAnswer?
+
+    public init(text: String = "", answer: OnlineAnswer? = nil) {
+        self.text = text
+        self.answer = answer
+    }
+
+    public var link: OnlineCollection? {
+        if case .link(let collection) = answer { collection } else { nil }
+    }
+
+    public var beyond: SearchFound? {
+        if case .beyond(let found) = answer { found } else { nil }
+    }
+
+    public var isEmpty: Bool {
+        switch answer {
+        case .link(let link): link.songs.isEmpty && link.releases.isEmpty && link.artists.isEmpty
+        case .beyond(let found): found.isEmpty
+        case .nobodyAsked, .unanswered, nil: true
+        }
+    }
+
+    public var isUnanswered: Bool {
+        switch answer {
+        case .nobodyAsked, .unanswered: true
+        case .link, .beyond, nil: false
+        }
+    }
+
+    public var mayBeKept: Bool {
+        switch answer {
+        case .link: true
+        case .beyond(let found): found.standing == .whole && found.unreached.isEmpty
+        case .nobodyAsked, .unanswered, nil: false
         }
     }
 }
 
-public struct OnlineFound: Sendable {
-    public private(set) var text = ""
-    public private(set) var songs: [SearchSong]?
-    public private(set) var albums: [SearchAlbum]?
-    public private(set) var artists: [SearchArtist]?
-    public private(set) var link: OnlineCollection?
-
-    public init() {}
-
-    public init(text: String, answers: [OnlineAnswer]) {
-        self.text = text
-        for answer in answers { take(answer) }
-    }
-
-    public func landing(_ answer: OnlineAnswer, for text: String) -> OnlineFound {
-        var found = self.text == text ? self : OnlineFound(text: text, answers: [])
-        found.take(answer)
-        return found
-    }
-
-    public var isWhole: Bool { link != nil || (songs != nil && albums != nil && artists != nil) }
-
+extension SearchFound {
     public var isEmpty: Bool {
-        if let link { return link.songs.isEmpty && link.releases.isEmpty && link.artists.isEmpty }
-        return (songs ?? []).isEmpty && (albums ?? []).isEmpty && (artists ?? []).isEmpty
+        songs.isEmpty && albums.isEmpty && artists.isEmpty && offeredSongs.isEmpty && offeredAlbums.isEmpty
+            && offeredArtists.isEmpty
     }
 
-    public func awaited(for asked: String) -> OnlineMode? {
-        guard text == asked else { return .songs }
-        if songs == nil { return .songs }
-        if albums == nil { return .albums }
-        return artists == nil ? .artists : nil
+    public var offersAnything: Bool {
+        !offeredSongs.isEmpty || !offeredAlbums.isEmpty || !offeredArtists.isEmpty
     }
 
-    private mutating func take(_ answer: OnlineAnswer) {
-        switch answer {
-        case .songs(let found): songs = found
-        case .albums(let found): albums = found
-        case .artists(let found): artists = found
-        case .link(let found): link = found
+    public func album(of song: ServedSong) -> ServedAlbum? {
+        guard let name = song.album, !name.isEmpty else { return nil }
+        let named = offeredAlbums.filter { Self.same($0.name, name) && PlayedInPlace.sameService($0.uri, song.uri) }
+        return named.first { album in
+            guard let artist = album.artist, let performer = song.artist else { return false }
+            return Self.same(artist, performer)
+        } ?? (named.count == 1 ? named.first : nil)
+    }
+
+    public func artist(of song: ServedSong) -> ServedArtist? {
+        guard let name = song.artist, !name.isEmpty else { return nil }
+        return offeredArtists.first { Self.same($0.name, name) && PlayedInPlace.sameService($0.uri, song.uri) }
+    }
+
+    private static func same(_ one: String, _ other: String) -> Bool {
+        one.compare(other, options: [.caseInsensitive, .diacriticInsensitive, .widthInsensitive]) == .orderedSame
+    }
+
+    public var isSettled: Bool { asking == nil }
+
+    public var unreachedLine: String? {
+        unreached.isEmpty ? nil : said("beyond.unreached", unreached.map(\.title).joined(separator: ", "))
+    }
+
+    public var refusalShown: String? {
+        standing == .refused ? refusal : nil
+    }
+}
+
+public enum BeyondStep: Equatable, Sendable {
+    case asking(SearchFrom)
+    case landed(SearchFound)
+    case nobodyAsked
+    case ended
+}
+
+public struct BeyondWalk<Player: Sendable>: Sendable {
+    public typealias Begin = @Sendable (Player, String) async throws -> SearchBegun?
+    public typealias Step = @Sendable (Player, UInt64) async throws -> SearchFound?
+    public typealias End = @Sendable (Player, UInt64) -> Void
+
+    private let begin: Begin
+    private let step: Step
+    private let end: End
+
+    public init(begin: @escaping Begin, step: @escaping Step, end: @escaping End) {
+        self.begin = begin
+        self.step = step
+        self.end = end
+    }
+
+    @MainActor
+    public func follow(
+        _ text: String,
+        on player: Player,
+        wanted: () -> Bool,
+        tell: (BeyondStep) -> Void
+    ) async throws {
+        guard let begun = try await begin(player, text) else {
+            if wanted() { tell(.nobodyAsked) }
+            return
+        }
+        guard wanted() else {
+            end(player, begun.walk)
+            return
+        }
+        tell(.asking(begun.asking))
+
+        while true {
+            let found = try await step(player, begun.walk)
+            guard wanted() else {
+                end(player, begun.walk)
+                return
+            }
+            guard let found else {
+                tell(.ended)
+                return
+            }
+            tell(.landed(found))
+            if found.isSettled { return }
         }
     }
 }
 
 public struct OnlineAnswers: Sendable {
-    private static let keptPerMode = 64
+    private static let keptAtMost = 64
 
-    private var kept: [OnlineAsked: OnlineAnswer] = [:]
-    private var spellings: [OnlineMode?: [String]] = [:]
+    private var kept: [String: OnlineFound] = [:]
+    private var spellings: [String] = []
 
     public init() {}
 
-    public func answer(for asked: OnlineAsked) -> OnlineAnswer? {
-        kept[asked]
+    public func answer(for text: String) -> OnlineFound? {
+        kept[text]
     }
 
-    public mutating func keep(_ answer: OnlineAnswer, for asked: OnlineAsked) {
-        var recent = spellings[asked.mode, default: []].filter { $0 != asked.text }
-        recent.append(asked.text)
-        while recent.count > Self.keptPerMode {
-            kept[OnlineAsked(text: recent.removeFirst(), mode: asked.mode)] = nil
+    public mutating func keep(_ found: OnlineFound) {
+        guard found.mayBeKept else { return }
+        spellings.removeAll { $0 == found.text }
+        spellings.append(found.text)
+        kept[found.text] = found
+        while spellings.count > Self.keptAtMost {
+            kept[spellings.removeFirst()] = nil
         }
+    }
 
-        spellings[asked.mode] = recent
-        kept[asked] = answer
+    public mutating func forget() {
+        self = OnlineAnswers()
     }
 }

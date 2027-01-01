@@ -75,6 +75,7 @@ struct WelcomeTour: View {
         case .look: WelcomeLook()
         case .library: WelcomeLibrary()
         case .accounts: WelcomeAccounts()
+        case .mainService: WelcomeMainService()
         case .guide: WelcomeGuide(card: $place.card)
         case .done: WelcomeDone()
         }
@@ -194,7 +195,7 @@ private struct WelcomeControls: View {
         switch place.step {
         case .welcome: said("welcome.get-started")
         case .done: said("welcome.start-listening")
-        case .look, .library, .accounts, .guide: said("welcome.next")
+        case .look, .library, .accounts, .mainService, .guide: said("welcome.next")
         }
     }
 }
@@ -728,6 +729,83 @@ private struct WelcomeAccounts: View {
                 .environment(library)
                 .sheetSized(.long)
         }
+    }
+}
+
+private struct WelcomeMainService: View {
+    @Environment(Library.self) private var library
+    @State private var opened: MainSignIn?
+
+    var body: some View {
+        let features = library.features
+        let linked = features.providers.linked
+        let main = features.orders.main
+        let standing = MainServiceStanding.of(main, linked: linked)
+        WelcomePage {
+            WelcomeHeading(step: .mainService, detail: said("welcome.main-service.question"))
+            WelcomeCard {
+                ForEach(MainService.offered, id: \.self) { provider in
+                    MainServiceRow(title: provider.title, chosen: main == provider) { choose(provider) }
+                }
+                MainServiceRow(title: said("welcome.main-service.none"), chosen: main == nil) { choose(nil) }
+            }
+            .accessibilityElement(children: .contain)
+            Text(standing.line { $0.title })
+                .font(.subheadline)
+                .foregroundStyle(Color.quiet)
+                .fixedSize(horizontal: false, vertical: true)
+            if case .waits(let provider) = standing {
+                Button {
+                    opened = MainSignIn(provider: provider)
+                } label: {
+                    Text(said("welcome.main-service.sign-in", provider.title)).frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.glassProminent)
+                .controlSize(.large)
+            }
+        }
+        .sheet(item: $opened) { signIn in
+            AccountSheet(place: signIn.provider == .appleMusic ? .appleMusic : .providers)
+                .environment(library)
+                .sheetSized(.long)
+        }
+    }
+
+    private func choose(_ provider: MusicProvider?) {
+        let features = library.features
+        features.rankSearch { $0.choose(provider, linked: features.providers.linked) }
+    }
+}
+
+private struct MainSignIn: Identifiable {
+    let provider: MusicProvider
+
+    var id: String { provider.scheme }
+}
+
+private struct MainServiceRow: View {
+    let title: String
+    let chosen: Bool
+    let choose: () -> Void
+
+    var body: some View {
+        Button(action: choose) {
+            HStack(spacing: 12) {
+                Text(title)
+                    .font(.body.weight(chosen ? .semibold : .regular))
+                    .foregroundStyle(.primary)
+                    .multilineTextAlignment(.leading)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                Image(systemName: chosen ? "checkmark.circle.fill" : "circle")
+                    .font(.title3)
+                    .foregroundStyle(chosen ? AnyShapeStyle(Color.worn) : AnyShapeStyle(.tertiary))
+                    .accessibilityHidden(true)
+            }
+            .frame(minHeight: Measure.touch)
+            .contentShape(.rect)
+        }
+        .buttonStyle(.pressed)
+        .accessibilityAddTraits(chosen ? .isSelected : [])
     }
 }
 

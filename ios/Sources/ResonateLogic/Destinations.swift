@@ -50,6 +50,10 @@ public enum Destination: Hashable, Codable, Sendable {
     case syncConnection
     case syncControl
     case syncDevice(String)
+    case providerOrder
+    case appleMusic
+    case searchOrder
+    case radio
 
     public static func lyrics(_ track: Track?) -> Destination {
         .songLyrics(track?.id)
@@ -74,7 +78,8 @@ public enum Destination: Hashable, Codable, Sendable {
         switch self {
         case .sound, .processing, .playback, .output, .scrobbling, .spotify, .providers, .suggestionAlgorithm, .sync, .server, .folders, .appearance,
             .background, .headphoneCorrection, .microphoneMeasurement, .roomCorrection, .listeningTest, .otherOutputs,
-            .enrichment, .musicbrainzCopy, .storage, .searchHistory, .notices, .syncSongs, .syncConnection, .syncControl, .syncDevice:
+            .enrichment, .musicbrainzCopy, .storage, .searchHistory, .notices, .syncSongs, .syncConnection, .syncControl, .syncDevice,
+            .providerOrder, .appleMusic, .searchOrder, .radio:
             true
         default: false
         }

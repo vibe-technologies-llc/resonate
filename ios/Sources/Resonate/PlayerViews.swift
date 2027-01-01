@@ -694,7 +694,7 @@ struct PlayerTitles: View {
                 .handover(value: track?.pictureKey)
                 .frame(maxWidth: .infinity, alignment: .leading)
             if let track {
-                if track.isServed {
+                if track.isServed, !track.live {
                     ExploreDownloadButton(uri: track.uri).font(.title2)
                 }
                 FavouriteButton(track: track).font(.title2)
@@ -797,7 +797,7 @@ struct CompactTitles: View {
                 .handover(value: track?.pictureKey)
             Spacer(minLength: 0)
             if let track {
-                if track.isServed {
+                if track.isServed, !track.live {
                     ExploreDownloadButton(uri: track.uri).font(.title3)
                 }
                 FavouriteButton(track: track).font(.title3)
@@ -822,6 +822,44 @@ struct CompactTitles: View {
 }
 
 struct PlayerScrubber: View {
+    @Environment(Library.self) private var library
+
+    var body: some View {
+        if library.playingTrack?.live == true {
+            OnAirLine()
+        } else {
+            SeekScrubber()
+        }
+    }
+}
+
+private struct OnAirLine: View {
+    private static let markHeight: CGFloat = 24
+
+    var body: some View {
+        VStack(spacing: 6) {
+            LiveMark().frame(minHeight: Self.markHeight)
+            OutputLine()
+                .font(.caption.monospacedDigit())
+                .nowPlayingInk(NowPlayingInk.secondary)
+        }
+        .frame(maxWidth: .infinity)
+    }
+}
+
+private struct OutputLine: View {
+    @Environment(Library.self) private var library
+
+    var body: some View {
+        if let waiting = library.waitingForADevice {
+            WaitingLine(text: waiting)
+        } else {
+            QualityLine(track: library.playingTrack)
+        }
+    }
+}
+
+private struct SeekScrubber: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.colorSchemeContrast) private var contrast
@@ -903,22 +941,22 @@ struct PlayerScrubber: View {
                 let step = direction == .increment ? Self.stepMs : -Self.stepMs
                 commit(min(max(currentPosition(within: duration) + step, 0), duration))
             }
-            .background { seekKeys(of: duration) }
+            .background { if library.mayBeSought { seekKeys(of: duration) } }
             VStack(spacing: 4) {
                 HStack {
                     ScrubberElapsed(overrideMs: overrideMs, duration: duration)
                     Spacer()
-                    if !typeSize.isAccessibilitySize { outputLine }
+                    if !typeSize.isAccessibilitySize { OutputLine() }
                     Spacer()
                     ScrubberRemaining(overrideMs: overrideMs, duration: duration)
                 }
-                if typeSize.isAccessibilitySize { outputLine }
+                if typeSize.isAccessibilitySize { OutputLine() }
             }
             .font(.caption.monospacedDigit())
             .nowPlayingInk(grabbed ? 1 : NowPlayingInk.secondary)
             .motion(.smooth, value: grabbed)
         }
-        .allowsHitTesting(library.loaded)
+        .allowsHitTesting(library.loaded && library.mayBeSought)
         .sensoryFeedback(.impact(weight: .light), trigger: grabs)
         .onChange(of: touching) { _, now in
             guard !now else { return }
@@ -936,15 +974,6 @@ struct PlayerScrubber: View {
             guard held != nil else { return }
             try? await Task.sleep(for: Self.holdAtMost)
             if !Task.isCancelled { held = nil }
-        }
-    }
-
-    @ViewBuilder
-    private var outputLine: some View {
-        if let waiting = library.waitingForADevice {
-            WaitingLine(text: waiting)
-        } else {
-            QualityLine(track: library.playingTrack)
         }
     }
 
@@ -1941,6 +1970,14 @@ struct CloseNowPlaying: View {
     }
 }
 
+private struct StartStationFromTheSongPlaying: View {
+    @Environment(Library.self) private var library
+
+    var body: some View {
+        if let track = library.playingTrack, track.isServed { StartStationButton(uri: track.uri) }
+    }
+}
+
 struct PlayerMoreMenu: View {
     @Environment(Library.self) private var library
     @Environment(Navigation.self) private var navigation
@@ -1966,7 +2003,8 @@ struct PlayerMoreMenu: View {
                 }
                 SpeedMenu()
                 Button("player.marks", systemImage: library.looped == nil ? "bookmark" : "repeat") { navigation.marks = true }
-                    .disabled(!library.loaded)
+                    .disabled(!library.loaded || !library.mayBeSought)
+                StartStationFromTheSongPlaying()
             }
             Section {
                 Menu("player.sound-and-output", systemImage: "hifispeaker") {
@@ -2290,7 +2328,7 @@ struct QueueRow: View {
             BareTrackRow(track: row, current: false) {
                 library.jump(to: row)
             }
-            if row.isServed {
+            if row.isServed, !row.live {
                 ExploreDownloadButton(uri: row.uri)
             }
         }
@@ -2312,7 +2350,9 @@ struct QueueRow: View {
                     }
                 }
             }
-            if !row.isServed {
+            if row.isServed {
+                StartStationButton(uri: row.uri)
+            } else {
                 SongKeeping(track: row)
                 SongPages(track: row)
             }

@@ -91,6 +91,7 @@ public enum WelcomeStep: Int, CaseIterable, Sendable {
     case look
     case library
     case accounts
+    case mainService
     case guide
     case done
 
@@ -104,6 +105,7 @@ public enum WelcomeStep: Int, CaseIterable, Sendable {
         case .look: said("welcome.step.look")
         case .library: said("welcome.step.library")
         case .accounts: said("welcome.step.accounts")
+        case .mainService: said("welcome.step.main-service")
         case .guide: said("welcome.step.guide")
         case .done: said("welcome.step.done")
         }
@@ -234,7 +236,27 @@ public struct WelcomeSummary: Equatable, Sendable {
     }
 }
 
+public enum MainServiceStanding: Equatable, Sendable {
+    case musicbrainz
+    case leads(MusicProvider)
+    case waits(MusicProvider)
+
+    public static func of(_ main: MusicProvider?, linked: [MusicProvider]) -> MainServiceStanding {
+        guard let main else { return .musicbrainz }
+        return linked.contains(main) ? .leads(main) : .waits(main)
+    }
+
+    public func line(naming title: (MusicProvider) -> String) -> String {
+        switch self {
+        case .musicbrainz: said("welcome.main-service.none.means")
+        case .leads(let main): said("welcome.main-service.leads", title(main))
+        case .waits(let main): said("welcome.main-service.waits", title(main))
+        }
+    }
+}
+
 public enum WelcomeAccount: String, CaseIterable, Identifiable, Sendable {
+    case appleMusic
     case providers
     case scrobbling
     case spotify
@@ -244,6 +266,7 @@ public enum WelcomeAccount: String, CaseIterable, Identifiable, Sendable {
 
     public var place: SettingsPlace {
         switch self {
+        case .appleMusic: .appleMusic
         case .providers: .providers
         case .scrobbling: .scrobbling
         case .spotify: .spotify
@@ -253,6 +276,7 @@ public enum WelcomeAccount: String, CaseIterable, Identifiable, Sendable {
 
     public var purpose: String {
         switch self {
+        case .appleMusic: said("welcome.accounts.apple-music")
         case .providers: said("welcome.accounts.providers")
         case .scrobbling: said("welcome.accounts.scrobbling")
         case .spotify: said("welcome.accounts.spotify")
@@ -268,7 +292,8 @@ public enum WelcomeAccount: String, CaseIterable, Identifiable, Sendable {
     ) -> [WelcomeAccount] {
         allCases.filter { account in
             switch account {
-            case .providers: providers.contains { !$0.isHosted }
+            case .appleMusic: providers.contains { $0.provider == .appleMusic }
+            case .providers: providers.contains { !$0.isHosted && $0.provider != .appleMusic }
             case .scrobbling: scrobbling.map { !$0.listenbrainzToken.isEmpty || !$0.lastfmSession.isEmpty } ?? false
             case .spotify: spotifySignedIn
             case .sync: otherDevices > 0

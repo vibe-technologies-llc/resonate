@@ -11,12 +11,16 @@ public enum PlayedInPlace {
         return UInt64(named.prefix { $0 != "." })
     }
 
-    public static let schemes = ["subsonic", "jellyfin", "tidal", "resonate", "hifi-api", "monochrome"]
+    public static let schemes = ["subsonic", "jellyfin", "tidal", "apple-music", "resonate", "hifi-api", "monochrome"]
 
     public static func scheme(of uri: String) -> String? {
         guard let colon = uri.firstIndex(of: ":") else { return nil }
         let scheme = String(uri[..<colon])
         return schemes.contains(scheme) ? scheme : nil
+    }
+
+    static func sameService(_ one: String, _ other: String) -> Bool {
+        scheme(of: one) == scheme(of: other)
     }
 }
 
@@ -45,6 +49,10 @@ extension ProviderAccounts {
         guard online else { return [] }
         return asked.filter { hosted || !$0.isHosted }
     }
+
+    public var linked: [MusicProvider] {
+        asked.filter { !$0.isHosted }.map(\.provider)
+    }
 }
 
 public struct ServedChoice: Equatable, Sendable {
@@ -62,6 +70,8 @@ public struct ServedChoice: Equatable, Sendable {
     }
 
     public var service: ServedService? { services.first { $0.scheme == chosen } }
+
+    public var radios: [ServedService] { services.filter(\.radio) }
 
     public var anyPlays: Bool { services.contains(where: \.plays) }
 
@@ -88,7 +98,7 @@ public struct ServedChoice: Equatable, Sendable {
 
 public struct ServedPlace: Hashable, Codable, Sendable {
     public enum Kind: String, Codable, Sendable {
-        case artist, album
+        case artist, album, station
     }
 
     public let kind: Kind
@@ -110,7 +120,17 @@ public struct ServedPlace: Hashable, Codable, Sendable {
     }
 
     public init(_ album: ServedAlbum) {
-        self.init(kind: .album, uri: album.uri, name: album.shownName, artist: album.artist ?? "", cover: album.cover)
+        self.init(
+            kind: album.station ? .station : .album,
+            uri: album.uri,
+            name: album.shownName,
+            artist: album.artist ?? "",
+            cover: album.cover
+        )
+    }
+
+    public init(_ station: Station) {
+        self.init(kind: .station, uri: station.uri, name: station.name, artist: station.tagline ?? "")
     }
 }
 
@@ -141,7 +161,7 @@ extension ServedSong {
         [
             artist.flatMap { $0.trimmingCharacters(in: .whitespaces).isEmpty ? nil : $0 },
             album.flatMap { withAlbum && !$0.isEmpty ? $0 : nil },
-            durationMs.map { clock($0) },
+            live ? said("radio.live") : durationMs.map { clock($0) },
         ]
         .compactMap { $0 }
         .joined(separator: " · ")

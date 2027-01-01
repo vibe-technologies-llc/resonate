@@ -206,6 +206,10 @@ final class Navigation {
         paths[.settings]?.removeAll { $0 == .server }
     }
 
+    func leaveRadio() {
+        paths[.settings]?.removeAll { $0 == .radio }
+    }
+
     func drop(_ gone: Set<Destination>) {
         guard !gone.isEmpty else { return }
         for (root, path) in paths where path.contains(where: gone.contains) {
@@ -299,6 +303,9 @@ struct RootView: View {
         .tabBarMinimizeBehavior(.onScrollDown)
         .onChange(of: library.features.serving) { _, serving in
             if !serving { navigation.leaveServer() }
+        }
+        .onChange(of: library.features.served.radios.isEmpty) { _, silent in
+            if silent { navigation.leaveRadio() }
         }
         .background { if !LabStage.staging { NavigationKeeper() } }
         .background { LabOpener() }
@@ -664,6 +671,10 @@ struct DestinationView: View {
         case .spotify: SpotifyView()
         case .sync: SyncView()
         case .server: ServerView()
+        case .providerOrder: ProviderOrderView()
+        case .appleMusic: AppleMusicView()
+        case .searchOrder: SearchOrderView()
+        case .radio: RadioView()
         case .output: OutputView()
         case .sound: EqualiserView()
         case .headphoneCorrection: HeadphoneCorrectionView()

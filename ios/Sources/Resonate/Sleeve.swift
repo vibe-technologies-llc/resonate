@@ -132,7 +132,7 @@ struct SleeveHeader<Artwork: View>: View {
     let playable: Bool
     var offersPlayback = true
     let play: () -> Void
-    let shuffle: () -> Void
+    let shuffle: (() -> Void)?
     @ViewBuilder let artwork: () -> Artwork
     @State private var acted = 0
 
@@ -163,7 +163,7 @@ struct SleeveHeader<Artwork: View>: View {
             }
             .padding(.top, 4)
             if offersPlayback {
-                PlaybackButtons(play: { act(play) }, shuffle: { act(shuffle) })
+                PlaybackButtons(play: { act(play) }, shuffle: shuffle.map { shuffle in { act(shuffle) } })
                     .disabled(!playable)
                     .padding(.top, 12)
             }
@@ -251,7 +251,7 @@ struct SleevePage: ViewModifier {
 
 struct PlaybackButtons: View {
     let play: () -> Void
-    let shuffle: () -> Void
+    let shuffle: (() -> Void)?
 
     var body: some View {
         ViewThatFits(in: .horizontal) {
@@ -263,7 +263,7 @@ struct PlaybackButtons: View {
     @ViewBuilder
     private var buttons: some View {
         PrimaryAction(title: said("common.play"), symbol: "play.fill", action: play)
-        RoundAction(title: said("common.shuffle"), symbol: "shuffle", action: shuffle)
+        if let shuffle { RoundAction(title: said("common.shuffle"), symbol: "shuffle", action: shuffle) }
     }
 }
 

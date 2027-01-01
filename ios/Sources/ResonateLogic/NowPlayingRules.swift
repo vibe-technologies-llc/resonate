@@ -122,6 +122,7 @@ public struct CommandAvailability: Equatable, Sendable {
     public let loaded: Bool
     public let steers: Bool
     public let next: Bool
+    public let seeks: Bool
 
     public init(_ shown: NowPlayingShown?) {
         loaded = shown != nil
@@ -129,6 +130,7 @@ public struct CommandAvailability: Equatable, Sendable {
         let lastRow = (shown?.queueIndex ?? 0) + 1 >= (shown?.queueCount ?? 0)
         let wraps = shown?.repeatMode == NowPlayingShown.repeatsAll
         next = steers && (!lastRow || wraps)
+        seeks = steers && shown?.onAir != true
     }
 }
 
@@ -174,6 +176,8 @@ public struct NowPlayingShown: Equatable, Sendable {
     public static let driftBeforeRewriteMs: Double = 1500
     public static let repeatsAll: UInt32 = 2
 
+    public var onAir: Bool { track.live }
+
     public var speaksFor: SessionSpeaksFor { zoneHeard == nil ? .shown : .elsewhere }
 
     public var playbackRate: Double { Pacing.nowPlayingRate(transport, heard: speedHeard) }
@@ -185,7 +189,7 @@ public struct NowPlayingShown: Equatable, Sendable {
     public func commandsChanged(from shown: NowPlayingShown?) -> Bool {
         track.favourite != shown?.track.favourite || queueIndex != shown?.queueIndex
             || queueCount != shown?.queueCount || shuffle != shown?.shuffle
-            || repeatMode != shown?.repeatMode || zoneHeard != shown?.zoneHeard || shown == nil
+            || repeatMode != shown?.repeatMode || onAir != shown?.onAir || zoneHeard != shown?.zoneHeard || shown == nil
     }
 }
 

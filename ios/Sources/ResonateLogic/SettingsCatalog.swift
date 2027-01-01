@@ -51,7 +51,11 @@ public enum SettingsPlace: String, CaseIterable, Identifiable, Sendable {
     case explore
     case suggestionAlgorithm
     case providers
+    case providerOrder
+    case appleMusic
+    case searchOrder
     case server
+    case radio
     case scrobbling
     case spotify
     case sync
@@ -74,7 +78,9 @@ public enum SettingsPlace: String, CaseIterable, Identifiable, Sendable {
             .processing, .output, .playback, .sleepTimer:
             .sound
         case .folders, .enrichment, .musicbrainzCopy, .storage: .library
-        case .online, .explore, .suggestionAlgorithm, .providers, .server, .scrobbling, .spotify: .online
+        case .online, .explore, .suggestionAlgorithm, .providers, .providerOrder, .appleMusic,
+            .searchOrder, .server, .radio, .scrobbling, .spotify:
+            .online
         case .sync, .syncSongs, .syncConnection, .syncControl: .devices
         case .accent, .background: .appearance
         case .searchHistory, .notices, .welcome, .version, .erase: .app
@@ -84,6 +90,7 @@ public enum SettingsPlace: String, CaseIterable, Identifiable, Sendable {
     public var parent: SettingsPlace? {
         switch self {
         case .headphoneCorrection, .microphoneMeasurement, .roomCorrection, .listeningTest, .otherOutputs: .equaliser
+        case .providerOrder, .appleMusic: .providers
         case .syncSongs, .syncConnection, .syncControl: .sync
         default: nil
         }
@@ -109,7 +116,11 @@ public enum SettingsPlace: String, CaseIterable, Identifiable, Sendable {
         case .explore: .explore
         case .suggestionAlgorithm: .page(.suggestionAlgorithm)
         case .providers: .page(.providers)
+        case .providerOrder: .page(.providerOrder)
+        case .appleMusic: .page(.appleMusic)
+        case .searchOrder: .page(.searchOrder)
         case .server: .page(.server)
+        case .radio: .page(.radio)
         case .scrobbling: .page(.scrobbling)
         case .spotify: .page(.spotify)
         case .sync: .page(.sync)
@@ -146,7 +157,11 @@ public enum SettingsPlace: String, CaseIterable, Identifiable, Sendable {
         case .explore: said("explore.setting")
         case .suggestionAlgorithm: said("explore.algorithm")
         case .providers: said("settings.providers.title")
+        case .providerOrder: said("settings.provider-order.title")
+        case .appleMusic: "Apple Music"
+        case .searchOrder: said("settings.search-order.title")
         case .server: said("settings.server.title")
+        case .radio: said("radio.title")
         case .scrobbling: said("settings.scrobbling.title")
         case .spotify: "Spotify"
         case .sync: said("settings.sync.title")
@@ -183,7 +198,11 @@ public enum SettingsPlace: String, CaseIterable, Identifiable, Sendable {
         case .explore: said("explore.setting.detail")
         case .suggestionAlgorithm: said("explore.algorithm.summary")
         case .providers: said("settings.providers.summary")
+        case .providerOrder: said("settings.provider-order.summary")
+        case .appleMusic: said("settings.apple-music.summary")
+        case .searchOrder: said("settings.search-order.summary")
         case .server: said("settings.server.summary")
+        case .radio: said("settings.radio.summary")
         case .scrobbling: said("settings.scrobbling.summary")
         case .spotify: said("settings.spotify.summary")
         case .sync: said("settings.sync.summary")
@@ -220,7 +239,11 @@ public enum SettingsPlace: String, CaseIterable, Identifiable, Sendable {
         case .explore: "safari"
         case .suggestionAlgorithm: "music.quarternote.3"
         case .providers: "arrow.down.circle"
+        case .providerOrder: "list.number"
+        case .appleMusic: "music.note"
+        case .searchOrder: "text.magnifyingglass"
         case .server: "server.rack"
+        case .radio: "radio"
         case .scrobbling: "dot.radiowaves.left.and.right"
         case .spotify: "link"
         case .sync: "arrow.triangle.2.circlepath"
@@ -396,6 +419,32 @@ public enum SettingsPlace: String, CaseIterable, Identifiable, Sendable {
                 said("settings.providers.inner.hosted-services"),
                 said("settings.providers.inner.download-on-a-metered-connection"),
                 said("providers.roles.title"),
+            ]
+        case .providerOrder:
+            [
+                said("settings.provider-order.inner.rank"),
+                said("settings.provider-order.inner.asked-first"),
+                said("settings.provider-order.inner.reorder"),
+            ]
+        case .appleMusic:
+            [
+                said("settings.apple-music.inner.sign-in"),
+                said("apple-music.apple-id"),
+                said("apple-music.sign-out"),
+                said("settings.apple-music.inner.lossless"),
+            ]
+        case .searchOrder:
+            [
+                "MusicBrainz",
+                said("settings.search-order.inner.main-service"),
+                said("settings.search-order.inner.fallback"),
+                said("settings.search-order.inner.online-search"),
+            ]
+        case .radio:
+            [
+                said("radio.stations"),
+                said("radio.shows"),
+                said("settings.radio.inner.live-channels"),
             ]
         case .server:
             [

@@ -56,6 +56,7 @@ struct SettingsView: View {
     private var hidden: Set<SettingsPlace> {
         var hidden: Set<SettingsPlace> = []
         if !library.features.serving { hidden.insert(.server) }
+        if library.features.served.radios.isEmpty { hidden.insert(.radio) }
         if !library.features.explore { hidden.insert(.suggestionAlgorithm) }
         if !library.boundRoutes.contains(where: { $0.id != library.route?.id }) { hidden.insert(.otherOutputs) }
         return hidden
@@ -216,6 +217,13 @@ extension SettingsPlace {
             return features.suggestedBy.title
         case .providers:
             return providersDetail(features.downloadAccounts)
+        case .appleMusic:
+            return features.providers.appleMusicSignedIn ? said("apple-music.signed-in") : summary
+        case .searchOrder:
+            let asked = features.orders.asked(among: features.searchPlaces).filter { $0.answers == .ready }
+            return asked.isEmpty ? summary : asked.map(\.title).joined(separator: " · ")
+        case .radio:
+            return features.served.radios.map(\.title).joined(separator: " · ")
         case .scrobbling:
             let account = features.scrobbleAccount
             let services = [
@@ -413,6 +421,7 @@ extension MusicProvider {
         case .subsonic: "Subsonic"
         case .jellyfin: "Jellyfin"
         case .tidal: "TIDAL"
+        case .appleMusic: "Apple Music"
         }
     }
 }

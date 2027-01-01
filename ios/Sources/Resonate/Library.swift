@@ -301,6 +301,7 @@ final class Library {
     private(set) var signalPath: SignalPath?
     private(set) var sleepTimer: SleepTimer?
     private(set) var playingTrack: Track?
+    private(set) var mayBeSought = true
     private(set) var loaded = false
     private(set) var playingNext: Range<Int>?
     private(set) var waitingForADevice: String?
@@ -552,7 +553,7 @@ final class Library {
             }
             wakeOwed = false
             do {
-                let state = try await Work.inOrder { try native.snapshot() }
+                let state = try await Work.inOrder { try native.snapshot().asDrawn }
                 wait = Polling.interval(
                     foreground: features.foreground,
                     state: state,
@@ -1026,6 +1027,8 @@ final class Library {
         if looped != state?.looped { looped = state?.looped }
         if signalPath != state?.signalPath { signalPath = state?.signalPath }
         if sleepTimer != state?.sleep { sleepTimer = state?.sleep }
+        let shownMayBeSought = state?.mayBeSought ?? true
+        if mayBeSought != shownMayBeSought { mayBeSought = shownMayBeSought }
         if playingTrack != state?.current {
             let anotherSong = playingTrack?.pictureKey != state?.current?.pictureKey
             let anotherPicture = anotherSong || playingTrack?.artRevision != state?.current?.artRevision
@@ -1165,6 +1168,33 @@ final class Library {
         }
     }
 
+    func playStation(_ station: String, songs: [String], at index: Int = 0) {
+        guard !songs.isEmpty else { return }
+        let start = UInt32(min(max(index, 0), songs.count - 1))
+
+        let session = nowPlaying.activation()
+        steer(.loading) { native in
+            try session.held(for: native)
+            try native.playStation(station: station, songs: songs, startAt: start)
+        }
+    }
+
+    func startStation(from uri: String) {
+        let session = nowPlaying.activation()
+        Task {
+            do {
+                let station = try await features.serverAnswer { native in
+                    try session.held(for: native)
+                    return try native.startStationFrom(uri: uri)
+                }
+                nudgePoll()
+                notice(said("radio.started", station.name))
+            } catch {
+                report(error)
+            }
+        }
+    }
+
     func exploreDownload(for uri: String) async -> ExploreSong? {
         (try? await features.serverAnswer { $0.exploreDownloadFor(uri: uri) }) ?? nil
     }
@@ -1280,6 +1310,7 @@ final class Library {
     }
 
     func seek(to position: UInt64) {
+        guard snapshot?.mayBeSought != false else { return }
         request { try $0.seek(positionMs: position) }
     }
 

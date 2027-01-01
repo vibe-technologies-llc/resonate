@@ -88,6 +88,22 @@ import Testing
         #expect(opened("suggestions picked").first == .suggestionAlgorithm)
     }
 
+    @Test(arguments: [
+        ("apple music", Destination.appleMusic),
+        ("apple id", .appleMusic),
+        ("rank", .providerOrder),
+        ("main service", .searchOrder),
+        ("stations", .radio),
+    ])
+    func appleMusicTheTwoOrdersAndTheRadioAreFound(query: String, page: Destination) {
+        #expect(opened(query).first == page)
+    }
+
+    @Test func theRadioIsHiddenWhileNoServiceHasOne() {
+        #expect(!SettingsSearch.matching("", hiding: [.radio]).map(\.place).contains(.radio))
+        #expect(SettingsSearch.matching("stations", hiding: [.radio]).isEmpty)
+    }
+
     @Test func whatEachServiceIsUsedForIsFoundOnTheDownloadSources() {
         let match = SettingsSearch.matching("stream and download").first
 

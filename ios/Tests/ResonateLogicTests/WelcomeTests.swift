@@ -123,7 +123,7 @@ struct UnreadableSecrets: Secrets {
         }
         place.forward()
 
-        #expect(visited == ["welcome", "look", "library", "accounts", "guide.library", "guide.playing", "guide.sound", "guide.lyrics", "guide.together"])
+        #expect(visited == ["welcome", "look", "library", "accounts", "mainService", "guide.library", "guide.playing", "guide.sound", "guide.lyrics", "guide.together"])
         #expect(place.step == .done)
         #expect(!place.skippable)
     }
@@ -141,7 +141,7 @@ struct UnreadableSecrets: Secrets {
     }
 
     @Test func theGuideStartsAtItsFirstCardWhenReachedAgain() {
-        var place = WelcomePlace(step: .accounts, card: .lyrics)
+        var place = WelcomePlace(step: .mainService, card: .lyrics)
 
         place.forward()
 
@@ -150,7 +150,7 @@ struct UnreadableSecrets: Secrets {
     }
 
     @Test func theProgressSaysTheStepAndItsName() {
-        #expect(WelcomePlace(step: .library).spokenPosition == "Step 3 of 6, Bring your music")
+        #expect(WelcomePlace(step: .library).spokenPosition == "Step 3 of 7, Bring your music")
     }
 
     @Test func aHostedServiceIsNoAccountButAServerSignedIntoIs() {
@@ -170,6 +170,16 @@ struct UnreadableSecrets: Secrets {
         #expect(
             WelcomeAccount.setUp(providers: [], scrobbling: signed, spotifySignedIn: true, otherDevices: 2) == [.scrobbling, .spotify, .sync]
         )
+    }
+
+    @Test func appleMusicIsACardOfItsOwnBesideTheOtherProviders() {
+        let appleMusic = DownloadAccount.empty(for: .appleMusic)
+
+        #expect(
+            WelcomeAccount.setUp(providers: [appleMusic], scrobbling: nil, spotifySignedIn: false, otherDevices: 0) == [.appleMusic]
+        )
+        #expect(WelcomeAccount.allCases.first == .appleMusic)
+        #expect(WelcomeAccount.appleMusic.place.opening == .page(.appleMusic))
     }
 
     @Test func theSummarySaysWhatWasSetUp() {

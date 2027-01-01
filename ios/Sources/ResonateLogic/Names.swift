@@ -62,7 +62,26 @@ extension LossyRestoration {
 }
 
 extension MusicProvider {
-    public static let every: [MusicProvider] = [.subsonic, .jellyfin, .tidal, .hifiApi, .monochrome]
+    public static let every: [MusicProvider] = [.subsonic, .jellyfin, .tidal, .appleMusic, .hifiApi, .monochrome]
     public var name: String { "\(self)" }
+
+    public var scheme: String {
+        switch self {
+        case .subsonic: "subsonic"
+        case .jellyfin: "jellyfin"
+        case .tidal: "tidal"
+        case .appleMusic: "apple-music"
+        case .hifiApi: "hifi-api"
+        case .monochrome: "monochrome"
+        }
+    }
+
+    public static func served(by scheme: String) -> MusicProvider? { every.first { $0.scheme == scheme } }
+
+    public static func settingUp(_ scheme: String) -> MusicProvider? {
+        scheme == hostedByResonate ? .hifiApi : served(by: scheme)
+    }
+
+    private static let hostedByResonate = "resonate"
     public static func named(_ name: String?) -> MusicProvider? { every.first { $0.name == name } }
 }

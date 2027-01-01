@@ -4,32 +4,37 @@ import Testing
 
 @testable import ResonateLogic
 
-func onlineAlbum(_ title: String = "Low Tide") -> SearchAlbum {
-    SearchAlbum(id: "id-\(title)", title: title, artist: "Example Band", date: "1971")
-}
+private let tidal = SearchFrom(source: "tidal", title: "TIDAL")
+private let appleMusic = SearchFrom(source: "apple-music", title: "Apple Music")
 
-func onlineArtist(_ name: String = "Example Band") -> SearchArtist {
-    SearchArtist(id: "id-\(name)", name: name, kind: "Group")
+private func searchFound(
+    by from: SearchFrom = tidal,
+    _ standing: SearchStanding = .whole,
+    songs: [SearchSong] = [],
+    unreached: [SearchFrom] = [],
+    refusal: String? = nil,
+    asking: SearchFrom? = nil
+) -> SearchFound {
+    SearchFound(
+        answeredBy: from,
+        standing: standing,
+        songs: songs,
+        albums: [],
+        artists: [],
+        offeredSongs: [],
+        offeredAlbums: [],
+        offeredArtists: [],
+        unreached: unreached,
+        refusal: refusal,
+        asking: asking
+    )
 }
 
 @Suite struct OnlineAskedTests {
-    @Test func aLinkIsOneRequestWithNoMode() {
-        #expect(OnlineAsked.chain("https://open.spotify.com/track/abc") == [OnlineAsked(text: "https://open.spotify.com/track/abc", mode: nil)])
-        #expect(OnlineAsked.chain("spotify:track:abc").count == 1)
-    }
-
-    @Test func wordsAreAChainOfSongsThenAlbumsThenArtists() {
-        #expect(
-            OnlineAsked.chain("slow water") == [
-                OnlineAsked(text: "slow water", mode: .songs),
-                OnlineAsked(text: "slow water", mode: .albums),
-                OnlineAsked(text: "slow water", mode: .artists),
-            ]
-        )
-    }
-
-    @Test func nothingIsAskedForNoText() {
-        #expect(OnlineAsked.chain("").isEmpty)
+    @Test func nothingIsAskedForNoTextAndTwoLettersAreEnough() {
+        #expect(!OnlineAsked.asks(""))
+        #expect(OnlineAsked.asks("U2"))
+        #expect(OnlineAsked.asks("日本"))
     }
 
     @Test(arguments: ["http://x", "HTTPS://x", "Spotify:album:1"])
@@ -41,129 +46,184 @@ func onlineArtist(_ name: String = "Example Band") -> SearchArtist {
     func aTextThatOnlyLooksLikeOneIsNot(text: String) {
         #expect(!OnlineAsked.isLink(text))
     }
-
-    @Test func twoShortTextsAreAskedAtOnceAsTheyAreTypedWithNoFloor() {
-        #expect(OnlineAsked.chain("U2").count == 3)
-        #expect(OnlineAsked.chain("日本").count == 3)
-    }
 }
 
 @Suite struct OnlineFoundTests {
-    @Test func nothingFoundIsNotWholeAndAwaitsSongsFirst() {
-        let found = OnlineFound()
+    @Test func aLinkIsEmptyOnlyWithNothingInIt() {
+        let full = OnlineCollection(name: "Playlist", songs: [searchSong()], releases: [], artists: [])
+        let bare = OnlineCollection(name: "", songs: [], releases: [], artists: [])
 
-        #expect(!found.isWhole)
-        #expect(found.isEmpty)
-        #expect(found.awaited(for: "slow water") == .songs)
+        #expect(!OnlineFound(text: "https://x", answer: .link(full)).isEmpty)
+        #expect(OnlineFound(text: "https://x", answer: .link(bare)).isEmpty)
     }
 
-    @Test func eachAnswerLandsInItsSectionAndTheNextAwaitedMovesOn() {
-        var found = OnlineFound().landing(.songs([searchSong()]), for: "slow water")
-        #expect(found.awaited(for: "slow water") == .albums)
+    @Test func onlyAWholeAnswerThatReachedEverybodyIsKept() {
+        func found(_ answer: OnlineAnswer?) -> OnlineFound { OnlineFound(text: "echo", answer: answer) }
 
-        found = found.landing(.albums([onlineAlbum()]), for: "slow water")
-        #expect(found.awaited(for: "slow water") == .artists)
-        #expect(!found.isWhole)
-
-        found = found.landing(.artists([onlineArtist()]), for: "slow water")
-        #expect(found.awaited(for: "slow water") == nil)
-        #expect(found.isWhole)
-        #expect(!found.isEmpty)
+        #expect(found(.beyond(searchFound())).mayBeKept)
+        #expect(!found(.beyond(searchFound(.inPart, asking: tidal))).mayBeKept)
+        #expect(!found(.beyond(searchFound(.refused))).mayBeKept)
+        #expect(!found(.beyond(searchFound(unreached: [tidal]))).mayBeKept)
+        #expect(!found(.nobodyAsked).mayBeKept)
+        #expect(!found(.unanswered(nil)).mayBeKept)
+        #expect(!found(nil).mayBeKept)
     }
 
-    @Test func anAnswerForNewTextStartsFreshAndDropsTheOldSpellingsSections() {
-        let before = OnlineFound().landing(.songs([searchSong()]), for: "echo").landing(.albums([onlineAlbum()]), for: "echo")
+    @Test func aRefusedAnswerKeepsItsRowsAndNamesWhoWasAway() {
+        let refused = searchFound(.refused, songs: [searchSong()], unreached: [tidal, appleMusic], refusal: "TIDAL refused")
 
-        let after = before.landing(.songs([searchSong("Wavebreak")]), for: "wavebreak")
+        #expect(!refused.isEmpty)
+        #expect(refused.unreachedLine == "TIDAL, Apple Music can’t be reached")
+        #expect(refused.refusalShown == "TIDAL refused")
+        #expect(searchFound().unreachedLine == nil)
+        #expect(searchFound(refusal: "passing").refusalShown == nil)
+    }
+}
 
-        #expect(after.text == "wavebreak")
-        #expect(after.songs?.first?.title == "Wavebreak")
-        #expect(after.albums == nil)
-        #expect(after.awaited(for: "wavebreak") == .albums)
+@Suite struct OfferedLinksTests {
+    private func song(_ title: String, by artist: String?, on album: String?) -> ServedSong {
+        ServedSong(
+            uri: "tidal:track/\(title)", title: title, artist: artist, album: album, track: nil, durationMs: nil, format: nil,
+            cover: nil, favourite: nil
+        )
     }
 
-    @Test func theSectionsOfOldTextStayUntilNewTextsFirstAnswerLands() {
-        let before = OnlineFound().landing(.songs([searchSong()]), for: "echo")
-
-        #expect(before.awaited(for: "slow water") == .songs)
-        #expect(before.songs?.first?.title == "Slow Water")
+    private func album(_ id: String, _ name: String, by artist: String?) -> ServedAlbum {
+        ServedAlbum(uri: id, name: name, artist: artist, year: nil, songs: nil, cover: nil)
     }
 
-    @Test func aLinkIsWholeByItself() {
-        let collection = OnlineCollection(name: "Playlist", songs: [searchSong()], releases: [], artists: [])
-
-        let found = OnlineFound().landing(.link(collection), for: "https://x")
-
-        #expect(found.isWhole)
-        #expect(!found.isEmpty)
+    private var found: SearchFound {
+        var found = searchFound()
+        found.offeredAlbums = [
+            album("tidal:album/1", "Echo", by: "Another Band"),
+            album("tidal:album/2", "Écho", by: "Example Band"),
+            album("tidal:album/3", "Low Tide", by: nil),
+        ]
+        found.offeredArtists = [ServedArtist(uri: "tidal:artist/1", name: "Example Band", albums: nil, cover: nil)]
+        return found
     }
 
-    @Test func aWholeAnswerWithNothingInAnySectionIsEmpty() {
-        let found = OnlineFound(text: "zzz", answers: [.songs([]), .albums([]), .artists([])])
+    @Test func aSongOpensTheAlbumAndArtistTheSameAnswerHolds() {
+        let echo = song("One", by: "example band", on: "echo")
 
-        #expect(found.isWhole)
-        #expect(found.isEmpty)
+        #expect(found.album(of: echo)?.uri == "tidal:album/2")
+        #expect(found.artist(of: echo)?.uri == "tidal:artist/1")
     }
 
-    @Test func aLinkWithNothingInItIsEmpty() {
-        let found = OnlineFound(text: "x", answers: [.link(OnlineCollection(name: "", songs: [], releases: [], artists: []))])
+    @Test func anAlbumNamedOnceIsTheOneAndAnAmbiguousOrAbsentOneIsNot() {
+        #expect(found.album(of: song("One", by: "Example Band", on: "Low Tide"))?.uri == "tidal:album/3")
+        #expect(found.album(of: song("One", by: "Someone", on: "Echo")) == nil)
+        #expect(found.album(of: song("One", by: "Example Band", on: "High Tide")) == nil)
+        #expect(found.album(of: song("One", by: "Example Band", on: nil)) == nil)
+        #expect(found.artist(of: song("One", by: nil, on: nil)) == nil)
+    }
+}
 
-        #expect(found.isEmpty)
+@MainActor
+private final class Walked {
+    var told: [BeyondStep] = []
+    var wanted = true
+}
+
+private final class SteppedPlayer: @unchecked Sendable {
+    private let lock = NSLock()
+    private var steps: [SearchFound?]
+    private var endings: [UInt64] = []
+
+    init(_ steps: [SearchFound?]) {
+        self.steps = steps
+    }
+
+    var ended: [UInt64] { lock.withLock { endings } }
+
+    func next() -> SearchFound? { lock.withLock { steps.removeFirst() } }
+
+    func end(_ walk: UInt64) { lock.withLock { endings.append(walk) } }
+
+    static func walk(_ begun: SearchBegun?) -> BeyondWalk<SteppedPlayer> {
+        BeyondWalk(
+            begin: { _, _ in begun },
+            step: { asked, _ in asked.next() },
+            end: { asked, walk in asked.end(walk) }
+        )
+    }
+}
+
+@MainActor
+@Suite struct BeyondWalkTests {
+    private let begun = SearchBegun(walk: 7, asking: tidal)
+
+    @Test func theNextSourceIsAskedUntilNobodyIsLeftAndEachAnswerStandsWhole() async throws {
+        let first = searchFound(.inPart, asking: appleMusic)
+        let last = searchFound(by: appleMusic, songs: [searchSong()])
+        let asked = SteppedPlayer([first, last])
+        let walked = Walked()
+
+        try await SteppedPlayer.walk(begun).follow("echo", on: asked, wanted: { true }) { walked.told.append($0) }
+
+        #expect(walked.told == [.asking(tidal), .landed(first), .landed(last)])
+        #expect(asked.ended.isEmpty)
+    }
+
+    @Test func nobodyToAskIsSaidOnce() async throws {
+        let walked = Walked()
+
+        try await SteppedPlayer.walk(nil).follow("echo", on: SteppedPlayer([]), wanted: { true }) { walked.told.append($0) }
+
+        #expect(walked.told == [.nobodyAsked])
+    }
+
+    @Test func newTextEndsTheWalkAndItsLateAnswerIsDropped() async throws {
+        let asked = SteppedPlayer([searchFound(.inPart, asking: appleMusic), searchFound(songs: [searchSong()])])
+        let walked = Walked()
+
+        try await SteppedPlayer.walk(begun).follow("echo", on: asked, wanted: { walked.wanted }) { step in
+            walked.told.append(step)
+            if case .landed = step { walked.wanted = false }
+        }
+
+        #expect(walked.told.count == 2)
+        #expect(asked.ended == [7])
+    }
+
+    @Test func aWalkTheBoundaryDroppedEndsWithWhatItHad() async throws {
+        let walked = Walked()
+
+        try await SteppedPlayer.walk(begun).follow("echo", on: SteppedPlayer([nil]), wanted: { true }) { walked.told.append($0) }
+
+        #expect(walked.told == [.asking(tidal), .ended])
     }
 }
 
 @Suite struct OnlineAnswersTests {
-    func asked(_ text: String, _ mode: OnlineMode? = .songs) -> OnlineAsked {
-        OnlineAsked(text: text, mode: mode)
+    private func whole(_ text: String) -> OnlineFound {
+        OnlineFound(text: text, answer: .beyond(searchFound()))
     }
 
-    @Test func anAnswerKeptIsFoundAgainBySpelling() {
+    @Test func anAnswerKeptIsFoundAgainBySpellingUntilForgotten() {
         var answers = OnlineAnswers()
 
-        answers.keep(.songs([searchSong()]), for: asked("slow water"))
+        answers.keep(whole("slow water"))
+        answers.keep(OnlineFound(text: "echo", answer: .beyond(searchFound(.refused))))
 
-        #expect(answers.answer(for: asked("slow water")) != nil)
-        #expect(answers.answer(for: asked("slow water", .albums)) == nil)
-        #expect(answers.answer(for: asked("echo")) == nil)
+        #expect(answers.answer(for: "slow water") == whole("slow water"))
+        #expect(answers.answer(for: "echo") == nil)
+
+        answers.forget()
+
+        #expect(answers.answer(for: "slow water") == nil)
     }
 
-    @Test func theSixtyFifthSpellingOfAModeForgetsTheOldestOfThatMode() {
+    @Test func theSixtyFifthSpellingForgetsTheOldest() {
         var answers = OnlineAnswers()
+        for number in 0..<64 { answers.keep(whole("spelling \(number)")) }
 
-        for number in 0..<65 { answers.keep(.songs([]), for: asked("spelling \(number)")) }
+        answers.keep(whole("spelling 0"))
+        answers.keep(whole("spelling 64"))
 
-        #expect(answers.answer(for: asked("spelling 0")) == nil)
-        #expect(answers.answer(for: asked("spelling 1")) != nil)
-        #expect(answers.answer(for: asked("spelling 64")) != nil)
-    }
-
-    @Test func aSpellingAskedAgainIsTheNewestAndOutlastsOlderOnes() {
-        var answers = OnlineAnswers()
-        for number in 0..<64 { answers.keep(.songs([]), for: asked("spelling \(number)")) }
-
-        answers.keep(.songs([]), for: asked("spelling 0"))
-        answers.keep(.songs([]), for: asked("spelling 64"))
-
-        #expect(answers.answer(for: asked("spelling 0")) != nil)
-        #expect(answers.answer(for: asked("spelling 1")) == nil)
-    }
-
-    @Test func eachModeKeepsItsOwnSixtyFour() {
-        var answers = OnlineAnswers()
-        for number in 0..<64 { answers.keep(.songs([]), for: asked("s\(number)", .songs)) }
-
-        for number in 0..<64 { answers.keep(.albums([]), for: asked("a\(number)", .albums)) }
-
-        #expect(answers.answer(for: asked("s0", .songs)) != nil)
-        #expect(answers.answer(for: asked("a0", .albums)) != nil)
-    }
-
-    @Test func aLinkIsKeptUnderNoMode() {
-        var answers = OnlineAnswers()
-
-        answers.keep(.link(OnlineCollection(name: "x", songs: [], releases: [], artists: [])), for: asked("https://x", nil))
-
-        #expect(answers.answer(for: asked("https://x", nil)) != nil)
+        #expect(answers.answer(for: "spelling 0") != nil)
+        #expect(answers.answer(for: "spelling 1") == nil)
+        #expect(answers.answer(for: "spelling 64") != nil)
     }
 }
 

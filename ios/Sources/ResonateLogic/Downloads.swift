@@ -163,6 +163,7 @@ extension DownloadAccount {
         case .tidal where Self.isBlank(clientId): .missingClient
         case .tidal where Self.isBlank(refreshToken): .needsSignIn
         case .tidal: .ready
+        case .appleMusic: .needsSignIn
         }
     }
 

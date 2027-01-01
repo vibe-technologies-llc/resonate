@@ -80,7 +80,10 @@ final class Features {
     private(set) var historyBusy = false
     var historyStatus: String?
     var providers = ProviderAccounts() {
-        didSet { servedChanged() }
+        didSet {
+            servedChanged()
+            rankSearch { $0.lead(among: providers.linked) }
+        }
     }
     var online: Bool {
         didSet {
@@ -99,6 +102,13 @@ final class Features {
     private(set) var servedGeneration = 0
     @ObservationIgnored private var servedGiven: ServedBinding?
     private(set) var served = ServedChoice()
+    private(set) var orders: ServiceOrders {
+        didSet { servedChanged() }
+    }
+    private(set) var searchPlaces: [SearchPlace] = []
+    private(set) var appleMusic = AppleMusicSigning()
+    @ObservationIgnored private var appleMusicSettled = 0
+    @ObservationIgnored private var appleMusicCancelling: Task<Void, Never>?
     var hostedServices: Bool {
         didSet { servedChanged() }
     }
@@ -157,7 +167,8 @@ final class Features {
     var onlineQuery = "" {
         didSet { if onlineQuery != oldValue { askOnline() } }
     }
-    var onlineFound = OnlineFound()
+    private(set) var onlineFound = OnlineFound()
+    private(set) var onlineAsking: SearchFrom?
     var wanted: [WantedSong] = []
     var searching = false
     var enriching = false
@@ -268,6 +279,7 @@ final class Features {
         explore = settings.object(forKey: "explore") == nil || settings.bool(forKey: "explore")
         suggestedBy = SuggestedBy.kept(in: settings)
         serviceRoles = ServiceRoleChoices.kept(in: settings)
+        orders = ServiceOrders.kept(in: settings)
         online = settings.object(forKey: "online") == nil ? true : settings.bool(forKey: "online")
         hostedServices = settings.object(forKey: "hosted-services") == nil ? true : settings.bool(forKey: "hosted-services")
         enrichOnMetered = settings.bool(forKey: "enrich-on-metered")
@@ -289,33 +301,41 @@ final class Features {
         served.choose(scheme)
     }
 
+    private var servedBinding: ServedBinding {
+        ServedBinding(
+            accounts: servedAccounts,
+            roles: serviceRoles,
+            order: orders.providers,
+            setUp: providers.served(online: true, hosted: hostedServices)
+        )
+    }
+
     private func servedChanged() {
-        let accounts = servedAccounts
-        let binding = ServedBinding(accounts: accounts, roles: serviceRoles)
+        let binding = servedBinding
         guard binding != servedGiven else { return }
         servedGiven = binding
         servedGeneration += 1
         let generation = servedGeneration
         Task { [weak self] in
             guard let native = try? await self?.library.player() else { return }
-            guard let (services, backends, minted) = try? await Work.aside({ () -> ([ServedService], [ServiceBackend], [MintedJellyfinDevice]) in
-                native.serveFrom(accounts: accounts)
-                return (native.servedServices(), native.serviceBackends(accounts: accounts), native.mintedJellyfinDevices())
-            }) else { return }
+            guard let given = try? await Work.aside({ ServicesGiven(binding, by: native) }) else { return }
             guard let self else { return }
-            keepMintedJellyfinDevices(minted)
+            keepMintedJellyfinDevices(given.minted)
             guard generation == servedGeneration else { return }
-            served.offer(services)
-            serviceBackends = backends
+            served.offer(given.services)
+            serviceBackends = given.backends
+            searchPlaces = given.places
+            onlineAnswers.forget()
             downloads.wantsChanged()
+            if onlineFound.isUnanswered { askOnline() }
         }
     }
 
     func serverAnswer<Value: Sendable>(_ ask: @escaping @Sendable (MobilePlayer) throws -> Value) async throws -> Value {
         let native = try await library.player()
-        let accounts = servedAccounts
+        let binding = servedBinding
         return try await Work.aside {
-            native.serveFrom(accounts: accounts)
+            binding.bind(to: native)
             return try ask(native)
         }
     }
@@ -449,6 +469,8 @@ final class Features {
         native.configureOnline(enabled: online)
         native.configureHostedServices(enabled: hostedServices)
         native.configureServiceRoles(chosen: serviceRoles.chosen)
+        native.configureProviderOrder(order: orders.providers)
+        native.configureSearchOrder(order: orders.search)
         native.configureSuggestionAlgorithm(algorithm: suggestedBy)
         native.configureEnrichOnMetered(allowed: enrichOnMetered)
         native.configureDownloadOnMetered(allowed: downloadOnMetered)
@@ -494,9 +516,12 @@ final class Features {
 
     private func readSecrets() async {
         let store = accounts
+        let settled = appleMusicSettled
+        let native = try? await library.player()
         guard let read = try? await Work.aside({
             SecretsRead(
                 providers: Result { try store.readProviders() },
+                appleMusicSignedIn: native?.appleMusicSignedIn() ?? false,
                 scrobbling: Result { try store.readScrobbling() },
                 spotify: Result { try store.readSpotify() },
                 recognition: Result { try store.readRecognitionKey() },
@@ -505,7 +530,9 @@ final class Features {
         }) else { return }
         var failure: (any Swift.Error)?
         switch read.providers {
-        case .success(let value): providers = value
+        case .success(var value):
+            value.appleMusicSignedIn = settled == appleMusicSettled ? read.appleMusicSignedIn : providers.appleMusicSignedIn
+            providers = value
         case .failure(let error): failure = error
         }
         switch read.scrobbling {
@@ -652,6 +679,40 @@ final class Features {
 
     var everyDownloadTurnedOff: Bool {
         serviceRoles.turnsEveryDownloadOff(among: serviceBackends)
+    }
+
+    func rankProviders(_ change: (inout ServiceOrders) -> Void) {
+        var changed = orders
+        change(&changed)
+        guard changed.providers != orders.providers else { return }
+        changed.keep(in: settings)
+        orders = changed
+    }
+
+    func rankSearch(_ change: (inout ServiceOrders) -> Void) {
+        var changed = orders
+        change(&changed)
+        guard changed != orders else { return }
+        changed.keep(in: settings)
+        let asksOthers = changed.search != orders.search
+        orders = changed
+        guard asksOthers else { return }
+        library.native?.configureSearchOrder(order: changed.search)
+        searchOrderChanged()
+    }
+
+    private func searchOrderChanged() {
+        let binding = servedBinding
+        let order = orders.search
+        onlineAnswers.forget()
+        Task {
+            guard let native = try? await library.player(),
+                let places = try? await Work.aside({ native.searchPlaces(accounts: binding.setUp) }),
+                order == orders.search
+            else { return }
+            searchPlaces = places
+            askOnline()
+        }
     }
 
     func setEnrichOnMetered(_ enabled: Bool) {
@@ -1352,11 +1413,11 @@ final class Features {
         let request = servedRequest(uri, revision: revision, bucket: bucket)
         let side = UInt32(bucket.rawValue)
         guard let native = try? await library.player() else { return nil }
-        let accounts = servedAccounts
+        let binding = servedBinding
         let streamed = PlayedInPlace.streamedRow(of: uri) != nil
         return await artworks.fetched(request, fetching: {
             if streamed { return try native.streamedCover(uri: uri) }
-            native.serveFrom(accounts: accounts)
+            binding.bind(to: native)
             return try native.servedCover(uri: uri, known: known, side: side)
         })
     }
@@ -2384,6 +2445,86 @@ final class Features {
         work { native in try await Work.aside { native.cancelTidalAuthorization() } }
     }
 
+    func signInToAppleMusic(appleId: String, password: String) {
+        askAppleMusic(.signingIn) { try $0.beginAppleMusicSignIn(appleId: appleId, password: password) }
+    }
+
+    func checkAppleMusicCode(_ code: String) {
+        askAppleMusic(.checkingTheCode) { try $0.verifyAppleMusicCode(code: code) }
+    }
+
+    func textAppleMusicCode() {
+        askAppleMusic(.askingForAText) { try $0.textAppleMusicCode() }
+    }
+
+    func cancelAppleMusicSignIn() {
+        guard appleMusic.underway else { return }
+        appleMusic.cancel()
+        dropTheAppleMusicAttempt()
+    }
+
+    func signOutOfAppleMusic() {
+        work { [weak self] native in
+            var refusal: (any Swift.Error)?
+            do {
+                try await Work.aside { try native.signOutOfAppleMusic() }
+            } catch {
+                refusal = error
+            }
+            guard let self else { return }
+            try await settleAppleMusic(native)
+            if let refusal { throw refusal }
+            library.notice(said("apple-music.signed-out"))
+        }
+    }
+
+    private func askAppleMusic(
+        _ wait: AppleMusicWait,
+        _ ask: @escaping @Sendable (MobilePlayer) throws -> AppleMusicSignIn
+    ) {
+        guard let request = appleMusic.ask(wait) else { return }
+        let cancelling = appleMusicCancelling
+        Task {
+            await cancelling?.value
+            let native: MobilePlayer
+            let answer: AppleMusicSignIn
+            do {
+                native = try await library.player()
+                answer = try await Work.aside { try ask(native) }
+            } catch {
+                appleMusic.fail(explained(error), to: request)
+                return
+            }
+            guard appleMusic.awaits(request) else {
+                if !appleMusic.underway { dropTheAppleMusicAttempt() }
+                return
+            }
+            guard appleMusic.take(answer, to: request) else { return }
+            do {
+                try await settleAppleMusic(native)
+                library.notice(said("apple-music.signed-in"))
+            } catch {
+                library.report(error)
+            }
+        }
+    }
+
+    private func dropTheAppleMusicAttempt() {
+        appleMusicCancelling = Task {
+            guard let native = try? await library.player() else { return }
+            _ = try? await Work.aside { native.cancelAppleMusicSignIn() }
+            try? await settleAppleMusic(native)
+        }
+    }
+
+    private func settleAppleMusic(_ native: MobilePlayer) async throws {
+        let signedIn = try await Work.aside { native.appleMusicSignedIn() }
+        appleMusicSettled += 1
+        guard providers.appleMusicSignedIn != signedIn else { return }
+        providers.appleMusicSignedIn = signedIn
+        try await keepProviderAccount(DownloadAccount.empty(for: .appleMusic))
+    }
+
     func saveProviderAccount(_ account: DownloadAccount) {
         Task {
             do {
@@ -2432,7 +2573,7 @@ final class Features {
     private func keepProviderAccount(_ account: DownloadAccount) async throws {
         let before = providers
         providers.keep(account)
-        let accounts = providers.accounts
+        let accounts = providers.toKeep
         let store = self.accounts
         downloads.wantsChanged()
         do {
@@ -2668,20 +2809,19 @@ final class Features {
         }
     }
 
-    private func askOnline() {
+    func askOnline() {
         searchRequest += 1
         onlinePending?.cancel()
+        onlineAsking = nil
         let request = searchRequest
         let text = onlineQuery.trimmingCharacters(in: .whitespacesAndNewlines)
-        let chain = profileLinkService(text: text) == nil ? OnlineAsked.chain(text) : []
 
-        guard online, !chain.isEmpty else {
+        guard online, profileLinkService(text: text) == nil, OnlineAsked.asks(text) else {
             searching = false
             return
         }
-        let kept = chain.compactMap { onlineAnswers.answer(for: $0) }
-        if kept.count == chain.count {
-            onlineFound = OnlineFound(text: text, answers: kept)
+        if let kept = onlineAnswers.answer(for: text) {
+            onlineFound = kept
             searching = false
             return
         }
@@ -2689,31 +2829,70 @@ final class Features {
         searching = true
         onlinePending = Task { [weak self] in
             do { try await Task.sleep(for: OnlineAsked.settle) } catch { return }
-            guard let self else { return }
-            defer { if request == searchRequest { searching = false } }
-
-            do {
-                let native = try await library.player()
-                for asked in chain {
-                    guard request == searchRequest else { return }
-                    let landed = try await answer(asked, by: native)
-                    guard request == searchRequest else { return }
-                    onlineFound = onlineFound.landing(landed, for: text)
-                }
-            } catch {
-                guard request == searchRequest else { return }
-                if onlineFound.text != text { onlineFound = OnlineFound(text: text, answers: []) }
-                library.report(error)
+            guard let self, request == searchRequest else { return }
+            if OnlineAsked.isLink(text) {
+                await openLink(text, request)
+            } else {
+                await searchBeyond(text, request)
             }
+            guard request == searchRequest else { return }
+            onlineAnswers.keep(onlineFound)
+            onlineAsking = nil
+            searching = false
         }
     }
 
-    private func answer(_ asked: OnlineAsked, by native: MobilePlayer) async throws -> OnlineAnswer {
-        if let kept = onlineAnswers.answer(for: asked) { return kept }
+    private func openLink(_ text: String, _ request: Int) async {
+        do {
+            let native = try await library.player()
+            let link = try await Work.aside { try native.openOnlineLink(text: text) }
+            guard request == searchRequest else { return }
+            onlineFound = OnlineFound(text: text, answer: .link(link))
+        } catch {
+            guard request == searchRequest else { return }
+            onlineFound = OnlineFound(text: text)
+            library.report(error)
+        }
+    }
 
-        let fresh = try await Work.aside { try OnlineAnswer.asked(asked, of: native) }
-        onlineAnswers.keep(fresh, for: asked)
-        return fresh
+    private func searchBeyond(_ text: String, _ request: Int) async {
+        let binding = servedBinding
+        let walk = BeyondWalk<MobilePlayer>(
+            begin: { native, text in
+                try await Work.aside {
+                    binding.bind(to: native)
+                    return try native.beginSearchBeyond(text: text)
+                }
+            },
+            step: { native, walk in try await Work.aside { try native.stepSearchBeyond(walk: walk) } },
+            end: { native, walk in native.endSearchBeyond(walk: walk) }
+        )
+        do {
+            let native = try await library.player()
+            try await walk.follow(text, on: native, wanted: { request == searchRequest }) { take($0, for: text) }
+        } catch {
+            guard request == searchRequest else { return }
+            leaveUnanswered(text, because: error)
+        }
+    }
+
+    private func take(_ step: BeyondStep, for text: String) {
+        switch step {
+        case .asking(let from): onlineAsking = from
+        case .landed(let found):
+            onlineFound = OnlineFound(text: text, answer: .beyond(found))
+            onlineAsking = found.asking
+        case .nobodyAsked: onlineFound = OnlineFound(text: text, answer: .nobodyAsked)
+        case .ended: leaveUnanswered(text, because: nil)
+        }
+    }
+
+    private func leaveUnanswered(_ text: String, because failure: (any Swift.Error)?) {
+        guard onlineFound.text == text, onlineFound.beyond?.isEmpty == false else {
+            onlineFound = OnlineFound(text: text, answer: .unanswered(failure.map(explained)))
+            return
+        }
+        if let failure { library.report(failure) }
     }
 
     @ObservationIgnored private var visualizers = 0
@@ -2838,8 +3017,24 @@ struct HeardSignal: Sendable {
     }
 }
 
+private struct ServicesGiven: Sendable {
+    let services: [ServedService]
+    let backends: [ServiceBackend]
+    let places: [SearchPlace]
+    let minted: [MintedJellyfinDevice]
+
+    init(_ binding: ServedBinding, by native: MobilePlayer) {
+        binding.bind(to: native)
+        services = native.servedServices()
+        backends = native.serviceBackends(accounts: binding.setUp)
+        places = native.searchPlaces(accounts: binding.setUp)
+        minted = native.mintedJellyfinDevices()
+    }
+}
+
 private struct SecretsRead: Sendable {
     let providers: Result<ProviderAccounts, any Swift.Error>
+    let appleMusicSignedIn: Bool
     let scrobbling: Result<ScrobbleAccount, any Swift.Error>
     let spotify: Result<SpotifyAccount, any Swift.Error>
     let recognition: Result<String, any Swift.Error>
