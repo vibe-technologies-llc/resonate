@@ -1189,6 +1189,30 @@ mod tests {
 
     #[cfg(feature = "online")]
     #[test]
+    fn every_service_signed_in_to_can_be_searched_in_the_order_ranked() {
+        use resonate_library::{SearchOrder, SearchSource, Searchers, ServiceKind};
+
+        let config = Config {
+            switches: Switches::UNSAID.with(Switch::YoutubeMusic, true),
+            apple_music_session: Some("/nowhere/apple-music-session.json".to_owned()),
+            ..tidal_with(None)
+        };
+        let ranked = [
+            ServiceKind::AppleMusic,
+            ServiceKind::YoutubeMusic,
+            ServiceKind::Tidal,
+        ]
+        .map(SearchSource::Service);
+
+        let registered = registered(&config, None);
+        let searchers =
+            Searchers::ranked(&SearchOrder::of(ranked), None, registered.song_catalogs());
+
+        assert_eq!(searchers.sources().collect::<Vec<_>>(), ranked);
+    }
+
+    #[cfg(feature = "online")]
+    #[test]
     fn youtube_music_picks_signed_out_only_where_it_is_the_algorithm_chosen() {
         let picking = |algorithm| {
             let config = Config {
