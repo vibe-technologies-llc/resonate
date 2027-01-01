@@ -89,7 +89,7 @@ objc2-core-audio-types = {
     ]
 }
 
-thiserror = { version = "2.0.28", default-features = false, features = ["std"] }
+thiserror = { version = "2.0.31", default-features = false, features = ["std"] }
 ahash = { version = "0.8.17", default-features = false, features = ["std", "runtime-rng"] }
 imbl = { version = "7.1.0", default-features = false }
 qrcode = { version = "0.15.0", default-features = false }
@@ -127,7 +127,7 @@ icu_calendar = { version = "2.4.0", default-features = false }
 icu_locale_core = { version = "2.4.0", default-features = false }
 icu_segmenter = { version = "2.4.0", default-features = false, features = ["compiled_data"] }
 jiff = {
-    version = "1.1.1",
+    version = "1.2.0",
     default-features = false,
     features = ["std", "tz-system", "tzdb-zoneinfo"]
 }
@@ -257,7 +257,7 @@ serde_json = { version = "1.0.158", default-features = false, features = ["std",
 serde-saphyr = { version = "3.2.0", default-features = false, features = ["deserialize"] }
 
 zbus = {
-    version = "6.11.1",
+    version = "6.12.0",
     default-features = false,
     features = ["default-rt", "proxy", "service"]
 }
