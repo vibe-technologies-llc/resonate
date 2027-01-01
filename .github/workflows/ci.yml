@@ -22,6 +22,11 @@ env:
     base-devel git rustup clang pkgconf pipewire libpipewire wayland libxkbcommon libxkbcommon-x11
     fontconfig freetype2 ttf-dejavu vulkan-headers vulkan-icd-loader ffmpeg flac wavpack mac lame dbus
     webkit2gtk-4.1 cargo-nextest chromaprint
+  MEASURING_CRATES: -p resonate-analysis -p resonate-codec -p resonate-dsp -p resonate-library
+  ALL_BUT_THE_MEASURING_CRATES: >-
+    --workspace --exclude resonate-ui --exclude resonate-analysis --exclude resonate-codec
+    --exclude resonate-dsp --exclude resonate-library
+  WITHOUT_WHAT_IS_FOR_LINUX: --exclude resonate-mobile --exclude resonate-bindgen --exclude resonate-pipewire
 
 jobs:
   clippy:
@@ -39,13 +44,15 @@ jobs:
         with:
           shared-key: linux
           save-if: "false"
-      - run: cargo xtask lint --full --locked --verbose
+      - run: cargo xtask lint --full --locked --one-target-dir --verbose
 
   headless:
     name: Tests without the window
     runs-on: ubuntu-26.04
     container: archlinux:latest
     timeout-minutes: 60
+    env:
+      RUSTFLAGS: -C target-cpu=x86-64-v3
     steps:
       - name: Install the build dependencies
         run: pacman -Syu --noconfirm --needed $ARCH_PACKAGES
@@ -58,22 +65,43 @@ jobs:
         run: rustup toolchain install
       - uses: Swatinem/rust-cache@v2
         with:
+          shared-key: headless
           cache-on-failure: "true"
           save-if: ${{ github.ref == 'refs/heads/master' }}
-      - run: dbus-run-session -- cargo nextest run --locked --profile ci --workspace --exclude resonate-ui --no-default-features
+      - run: dbus-run-session -- cargo nextest run --locked --profile ci ${{ env.ALL_BUT_THE_MEASURING_CRATES }} --no-default-features
         env:
           RESONATE_MPRIS_BUS_TESTS: required
           RESONATE_MPRIS_PORTAL_TESTS: required
           RESONATE_TERMINAL_TESTS: required
           RESONATE_PIPEWIRE_HOSTED_TESTS: required
           RESONATE_LISTEN_HOSTED_TESTS: required
+          RESONATE_VAULT_TESTS: required
+          RESONATE_ENGINE_FFMPEG_TESTS: required
+          RESONATE_SERVER_PAGES_TESTS: required
+
+  measuring:
+    name: Tests of the measuring crates
+    runs-on: ubuntu-26.04
+    container: archlinux:latest
+    timeout-minutes: 60
+    env:
+      RUSTFLAGS: -C target-cpu=x86-64-v3
+    steps:
+      - name: Install the build dependencies
+        run: pacman -Syu --noconfirm --needed $ARCH_PACKAGES
+      - uses: actions/checkout@v7
+      - name: Install the pinned toolchain
+        run: rustup toolchain install
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: headless
+          save-if: "false"
+      - run: cargo nextest run --locked --profile ci ${{ env.MEASURING_CRATES }} --no-default-features
+        env:
           RESONATE_CODEC_ENCODED_TESTS: required
           RESONATE_ANALYSIS_REFERENCES_TESTS: required
           RESONATE_DSP_RESTORATION_TESTS: required
           RESONATE_LIBRARY_FFMPEG_TESTS: required
-          RESONATE_VAULT_TESTS: required
-          RESONATE_ENGINE_FFMPEG_TESTS: required
-          RESONATE_SERVER_PAGES_TESTS: required
 
   workspace:
     name: Tests with everything
@@ -380,10 +408,35 @@ jobs:
         with:
           tool: cargo-nextest
       - working-directory: ${{ env.DEV_DRIVE_WORKSPACE }}
-        run: cargo nextest run --locked --profile ci --workspace --exclude resonate-ui --exclude resonate-mobile --exclude resonate-bindgen --exclude resonate-pipewire --no-default-features
-      - if: ${{ !cancelled() }}
+        run: cargo nextest run --locked --profile ci ${{ env.ALL_BUT_THE_MEASURING_CRATES }} ${{ env.WITHOUT_WHAT_IS_FOR_LINUX }} --no-default-features --features resonate/mcp
+
+  windows-measuring:
+    name: Windows tests of the measuring crates
+    runs-on: windows-latest
+    timeout-minutes: 90
+    env:
+      RUSTFLAGS: -C target-cpu=x86-64-v3 -C target-feature=+crt-static
+      CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_LINKER: rust-lld.exe
+    steps:
+      - uses: actions/checkout@v7
+      - uses: samypr100/setup-dev-drive@v4
+        with:
+          drive-size: 60GB
+          workspace-copy: true
+          trusted-dev-drive: true
+      - name: Install the pinned toolchain
         working-directory: ${{ env.DEV_DRIVE_WORKSPACE }}
-        run: cargo nextest run --locked --profile ci -p resonate --no-default-features --features mcp -E 'test(/^signals::/)'
+        run: rustup toolchain install
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: ${{ env.DEV_DRIVE_WORKSPACE }}
+          shared-key: windows
+          save-if: "false"
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-nextest
+      - working-directory: ${{ env.DEV_DRIVE_WORKSPACE }}
+        run: cargo nextest run --locked --profile ci ${{ env.MEASURING_CRATES }} --no-default-features
 
   windows-arm64:
     name: Windows ARM64
@@ -439,9 +492,26 @@ jobs:
       - uses: taiki-e/install-action@v2
         with:
           tool: cargo-nextest
-      - run: cargo nextest run --locked --profile ci --workspace --exclude resonate-ui --exclude resonate-mobile --exclude resonate-bindgen --exclude resonate-pipewire --no-default-features
-      - if: ${{ !cancelled() }}
-        run: cargo nextest run --locked --profile ci -p resonate --no-default-features --features mcp -E 'test(/^signals::/)'
+      - run: cargo nextest run --locked --profile ci ${{ env.ALL_BUT_THE_MEASURING_CRATES }} ${{ env.WITHOUT_WHAT_IS_FOR_LINUX }} --no-default-features --features resonate/mcp
+
+  macos-measuring:
+    name: macOS tests of the measuring crates
+    runs-on: macos-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install the pinned toolchain
+        run: rustup toolchain install
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: macos
+          save-if: "false"
+      - name: Name the temporary folder by its real path
+        run: echo "TMPDIR=$(cd "$TMPDIR" && pwd -P)" >> "$GITHUB_ENV"
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-nextest
+      - run: cargo nextest run --locked --profile ci ${{ env.MEASURING_CRATES }} --no-default-features
 
   macos-window:
     name: macOS window tests

@@ -23,6 +23,7 @@ pub const UI_LAB: &str = "resonate-ui-lab";
 const UI_LAB_NEEDS: [&str; 2] = [WINDOW, "resonate-lab"];
 const UI_LAB_FEATURES: [&str; 2] = ["--features", "window"];
 const NO_REFERENCES: &str = "--no-default-features";
+const TARGET_DIR: &str = "--target-dir";
 const FUZZING_TARGET_DIR: &str = "target/fuzzing";
 const FUZZING_CFG: [&str; 2] = ["--cfg", "fuzzing"];
 
@@ -273,11 +274,7 @@ pub fn lint(selection: &Selection, target: Option<&str>, locked: bool, depth: De
         steps.push(clippy("default features", every, &[]));
 
         if linux && depth == Depth::Full {
-            let mut fuzzing = clippy(
-                "fuzzing seams",
-                every,
-                &["--target-dir", FUZZING_TARGET_DIR],
-            );
+            let mut fuzzing = clippy("fuzzing seams", every, &[TARGET_DIR, FUZZING_TARGET_DIR]);
 
             fuzzing.args.extend(FUZZING_CFG.map(str::to_owned));
             steps.push(fuzzing);
@@ -326,6 +323,20 @@ pub fn lint(selection: &Selection, target: Option<&str>, locked: bool, depth: De
             &UI_LAB_FEATURES,
         ));
     }
+    steps
+}
+
+pub fn in_one_target_dir(steps: Vec<Step>) -> Vec<Step> {
+    let (mut apart, mut steps): (Vec<Step>, Vec<Step>) = steps
+        .into_iter()
+        .partition(|step| step.args.iter().any(|arg| arg == FUZZING_TARGET_DIR));
+
+    for step in &mut apart {
+        step.args
+            .retain(|arg| arg != TARGET_DIR && arg != FUZZING_TARGET_DIR);
+    }
+
+    steps.append(&mut apart);
     steps
 }
 

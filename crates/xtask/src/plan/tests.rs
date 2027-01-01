@@ -1,8 +1,8 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use super::{
-    DSP_LAB, Depth, Host, Program, Selection, Step, Summary, UI_LAB, audit, format, lint, test,
-    unified,
+    DSP_LAB, Depth, Host, Program, Selection, Step, Summary, UI_LAB, audit, format,
+    in_one_target_dir, lint, test, unified,
 };
 
 fn these(packages: &[&str]) -> Selection {
@@ -154,6 +154,28 @@ fn the_fuzzing_seams_are_linted_with_the_cfg_the_fuzz_build_sets_in_a_target_dir
         "clippy fuzzing seams (x86_64-unknown-linux-gnu)"
     );
     assert!(line(fuzzing[0]).ends_with("--target-dir target/fuzzing -- -D warnings --cfg fuzzing"));
+}
+
+#[test]
+fn in_one_target_directory_the_fuzzing_seams_are_linted_last_and_every_other_line_is_left_as_it_was()
+ {
+    let apart = lint(&Selection::Workspace, Some(LINUX_TARGET), true, Depth::Full);
+    let together = in_one_target_dir(apart.clone());
+
+    let (fuzzing, others) = together.split_last().unwrap();
+    let others_apart = apart
+        .iter()
+        .filter(|step| !line(step).contains("--cfg fuzzing"))
+        .cloned()
+        .collect::<Vec<_>>();
+
+    assert_eq!(others, others_apart);
+    assert!(line(fuzzing).ends_with("--all-targets -- -D warnings --cfg fuzzing"));
+    assert!(
+        together
+            .iter()
+            .all(|step| !line(step).contains("target/fuzzing"))
+    );
 }
 
 #[test]

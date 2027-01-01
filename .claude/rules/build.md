@@ -37,6 +37,8 @@ English literals, as a log line's are.
   modules are linted without evicting the main cache; Linux only), the headless workspace, the binary
   with its features together and each alone (**a new binary feature goes in `BINARY_FEATURES_*`**), and
   `resonate-sync` without `device`, as the server links it.
+- **`lint --one-target-dir`** is CI's: the fuzzing line goes last in the main target directory, reusing its
+  dependencies. A checkout that is kept would have its workspace linted again on the next plain run.
 - Off desktop Linux (`--target`, or a Windows or Mac host) the `OFF_LINUX` crates and both labs are left
   out, as CI's Windows and macOS jobs leave them.
 - `test` wraps nextest in `dbus-run-session` on Linux where it is on the path. The DSP lab runs with
@@ -97,18 +99,23 @@ work filled the disk.
   unified and `ui-lab shoot` aside). **A new command goes into the workflow; a new layering refusal gets
   a line.** The formatter is local only (a hosted runner cannot install `rust-formatter`).
 - It runs on pushes to `master`, pull requests and by hand, with `permissions: contents: read`.
-- Jobs: clippy via `cargo xtask lint --full`, `headless` (all crates but the window, under
-  `dbus-run-session`), `workspace` (`resonate`, `resonate-ui`, UI lab), `costs` (DSP bench ceilings),
+- Jobs: clippy via `cargo xtask lint --full --one-target-dir`, `headless` (all crates but the window and the
+  measuring ones, under `dbus-run-session`), `measuring`, `workspace` (`resonate`, `resonate-ui`, UI lab), `costs` (DSP bench ceilings),
   `layering`, `fuzz`, `server-package`, Android, and Windows and macOS jobs (`windows.md`, `macos.md`).
   Each Windows and macOS test step runs whatever the earlier one answered, so one run names every
   failure. No job runs `cargo build` before nextest.
-- Windows: `windows` lints all but the phones' boundary, binding tool and PipeWire; `windows-tests` runs
-  all but the window, then the binary's `signals` test with `mcp` on; `windows-arm64` lints only.
-  macOS: `macos`, `macos-tests` (engine tests one at a time) and `macos-window` (`resonate`,
-  `resonate-ui`). They are the only place those builds run.
+- **The measuring crates (`MEASURING_CRATES`: analysis, codec, dsp, library) are tested in a job of their
+  own** on each system, and the other job takes the workspace without them (`ALL_BUT_THE_MEASURING_CRATES`),
+  so the two lists name the same crates and a new crate lands in the second by itself. They were over half
+  the test time and need a third of the build.
+- Windows: `windows` lints all but the phones' boundary, binding tool and PipeWire; `windows-tests` and
+  `windows-measuring` run all but the window; `windows-arm64` lints only. macOS: `macos`, `macos-tests`
+  (engine tests one at a time), `macos-measuring` and `macos-window` (`resonate`, `resonate-ui`). The
+  Windows and macOS test jobs turn `resonate/mcp` on in their one line, for the binary's `signals` tests: a
+  line of its own built the binary twice. They are the only place those builds run.
 - The `headless` job sets the `RESONATE_*_TESTS` switches for what its packages and steps install (bus,
-  portal, terminal, hosted PipeWire, ffmpeg and encoders, server pages), `workspace` sets the terminal
-  one; the rest need a daemon, sandbox, multicast or device CI lacks.
+  portal, terminal, hosted PipeWire, vault, engine, server pages), `measuring` those of ffmpeg and the
+  encoders, `workspace` the terminal one; the rest need a daemon, sandbox, multicast or device CI lacks.
 - **`resonate-signin`'s `window` feature is linted but tested by no job.**
 - **DSP ceilings** (`benches/ceilings.tsv`): an unlisted or never-measured name fails; an over-ceiling
   stage is rerun up to `RUNS_AGAIN_OVER_A_CEILING_AT_MOST` times keeping the fastest, since hosted
@@ -119,8 +126,9 @@ work filled the disk.
   out), `only` (what a crate may reach), `only_on` (in one target's tree), `reached_only_by`,
   `reached_by_the_binary_alone`, `reached_directly_on`, plus Windows and macOS tree refusals
   (`dependencies.md` holds the edges).
-- **`RUSTFLAGS` is emptied over `target-cpu=native`** on Linux and macOS. Windows cannot set an empty
-  variable, so each Windows job sets its release flags.
+- **`RUSTFLAGS` is emptied over `target-cpu=native`** on Linux and macOS, but for `headless` and
+  `measuring`, which build for `x86-64-v3` as a release does (the analysis tests take about a fifth less).
+  Windows cannot set an empty variable, so each Windows job sets its release flags.
 - Windows jobs link with `rust-lld` and work on a Dev Drive, since `link.exe` dominated test builds.
 - **A push to `master` never cancels the run before it** (PRs do), or caches would never be saved.
 - **Rust caches fit GitHub's 10 GB**: only the longest builds save one, on `master` only, shared by

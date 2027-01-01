@@ -39,6 +39,23 @@ fn full_asks_for_every_line_ci_runs_and_only_where_there_are_lines_to_run() {
 }
 
 #[test]
+fn one_target_directory_is_asked_for_by_lint_alone() {
+    let apart = parsed(words("lint --full")).unwrap();
+    let together = parsed(words("lint --full --one-target-dir")).unwrap();
+    let check = parsed(words("check --one-target-dir"));
+
+    assert!(!apart.one_target_dir);
+    assert!(together.one_target_dir);
+    assert!(matches!(
+        check,
+        Err(Error::NotForTask {
+            flag: "--one-target-dir",
+            task: "check"
+        })
+    ));
+}
+
+#[test]
 fn changed_compares_against_origin_master_unless_since_names_another() {
     let changed = parsed(words("check --changed")).unwrap();
     let since = parsed(words("test --since HEAD~3")).unwrap();

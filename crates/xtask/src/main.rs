@@ -53,12 +53,22 @@ fn steps_for(asked: &Asked, root: &Path) -> Result<Vec<Step>, Error> {
     Ok(match asked.task {
         Task::Help | Task::Sweep => Vec::new(),
         Task::Format => plan::format(asked.check),
-        Task::Lint => plan::lint(
-            &selection(asked, root)?,
-            asked.target.as_deref(),
-            asked.locked,
-            asked.depth,
-        ),
+
+        Task::Lint => {
+            let steps = plan::lint(
+                &selection(asked, root)?,
+                asked.target.as_deref(),
+                asked.locked,
+                asked.depth,
+            );
+
+            if asked.one_target_dir {
+                plan::in_one_target_dir(steps)
+            } else {
+                steps
+            }
+        }
+
         Task::Test => plan::test(
             &selection(asked, root)?,
             asked.locked,

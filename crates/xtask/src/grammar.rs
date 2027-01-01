@@ -38,6 +38,8 @@ flags:
   --target <triple>         lint for another target; off Linux the phones' boundary, its binding
                             tool and PipeWire are left out
   --locked                  pass --locked to cargo
+  --one-target-dir          lint the fuzzing seams last in the main target directory, reusing its dependencies:
+                            for a checkout that is thrown away, since it leaves the workspace to be linted again
   --keep-going              run every step though one fails
   -v, --verbose             stream each step's output instead of keeping it under target/xtask/
 
@@ -115,6 +117,7 @@ pub struct Asked {
     pub scope: Scope,
     pub target: Option<String>,
     pub locked: bool,
+    pub one_target_dir: bool,
     pub keep_going: bool,
     pub depth: Depth,
     pub output: Output,
@@ -130,6 +133,7 @@ struct Flags {
     since: Option<String>,
     target: Option<String>,
     locked: bool,
+    one_target_dir: bool,
     keep_going: bool,
     full: bool,
     verbose: bool,
@@ -162,6 +166,7 @@ pub fn parsed(words: impl IntoIterator<Item = String>) -> Result<Asked, Error> {
             "--since" => flags.since = Some(value_of(&mut words, "--since")?),
             "--target" => flags.target = Some(value_of(&mut words, "--target")?),
             "--locked" => flags.locked = true,
+            "--one-target-dir" => flags.one_target_dir = true,
             "--keep-going" => flags.keep_going = true,
             "--full" => flags.full = true,
             "-v" | "--verbose" => flags.verbose = true,
@@ -208,7 +213,7 @@ fn refuse_what_does_not_apply(task: Task, flags: &Flags) -> Result<(), Error> {
     let nextest = [Task::Test, Task::Unified];
     let sweep = [Task::Sweep];
 
-    let given: [(&'static str, bool, &[Task]); 14] = [
+    let given: [(&'static str, bool, &[Task]); 15] = [
         ("--check", flags.check, &[Task::Format]),
         ("--build", flags.build, &[Task::Ios]),
         ("--target", flags.target.is_some(), &[Task::Lint]),
@@ -218,6 +223,7 @@ fn refuse_what_does_not_apply(task: Task, flags: &Flags) -> Result<(), Error> {
             &changed,
         ),
         ("--locked", flags.locked, &locked),
+        ("--one-target-dir", flags.one_target_dir, &[Task::Lint]),
         ("--full", flags.full, &changed),
         ("--", !flags.passed_on.is_empty(), &nextest),
         ("--dry-run", flags.dry_run, &sweep),
@@ -306,6 +312,7 @@ fn asked(task: Task, flags: Flags, sweeping: Sweeping) -> Asked {
         scope,
         target: flags.target,
         locked: flags.locked,
+        one_target_dir: flags.one_target_dir,
         keep_going: flags.keep_going,
         depth: if flags.full {
             Depth::Full
