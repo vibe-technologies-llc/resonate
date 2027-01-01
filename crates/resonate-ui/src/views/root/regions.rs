@@ -194,7 +194,9 @@ impl RootView {
                 .player
                 .update(cx, |player, cx| player.whole_art(file, cx)),
             Magnified::Served(file) => self.server.update(cx, |server, cx| {
-                server.cover(file, None, Drawn::NowPlaying, cx)
+                server
+                    .cover(file, None, Drawn::OnThePage, cx)
+                    .or_else(|| server.cover(file, None, Drawn::NowPlaying, cx))
             }),
         }
     }

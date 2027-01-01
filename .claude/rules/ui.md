@@ -1961,7 +1961,8 @@ Inside a sheet, which a menu would close, `kit::radio_row`s (the Listen
   `LibraryModel::whole_cover` and `PlayerModel::whole_art` read on a `Drawer` thread, no larger than
   `MAGNIFIED_AT_MOST` (4 096), keeping one `Magnifying` (the key being read, then the key with what it
   read, so a key answering nothing is not asked every frame); a read landing after another picture was
-  asked for is dropped from the atlas. Nothing magnifies a portrait. **Its scrim occludes**, so the
+  asked for is dropped from the atlas. A song played in place is magnified from the service's
+  page-sized cover, the now-playing one standing in until it lands. Nothing magnifies a portrait. **Its scrim occludes**, so the
   press closing it closes only it (a non-occluding `absolute` child is one more hitbox, not a wall);
   the menu's scrim occludes likewise.
 - **A portrait is a picture cut square, held apart from covers.** `drawn_square` draws through
@@ -2865,7 +2866,8 @@ redraws on a timer while shown, reading in-memory state only (the party pane's, 
   (`home_stands_first_in_the_sidebar_and_neither_the_services_nor_a_party_has_a_row`). It has no
   title of its own; from the top:
   - **The lead** (`Lead`): the song in the queue under *Playing now* or *Where you left off* with
-    *Resume* or *Pause*, its cover opening the listening view; with nothing in the queue the album
+    *Resume* or *Pause*, its cover magnified at a press as an opened album's is
+    (`the_cover_of_what_was_left_off_is_magnified_and_opens_no_listening_view`); with nothing in the queue the album
     heard last with *Play* and *Shuffle*, its cover opening the album. It is a `kit::hero` and the
     page wears its cover's ground, as an opened album does. With neither there is no lead.
   - ***Jump back in***: one grid row of the albums heard last (`LibraryModel`'s `albums_heard_last`,

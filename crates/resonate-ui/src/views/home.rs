@@ -18,7 +18,7 @@ use crate::{
         hint::Names as _,
         kit::{self, EndsInAnEllipsis as _, KeepsItsWidth as _, Reading as _, Tone},
         listing::Pictured,
-        root::{RootView, framed_cover},
+        root::{Magnified, RootView, framed_cover},
         scrollbar::Scrollbars,
         spoken::Spoken as _,
         transport::{Playing, sounds},
@@ -183,9 +183,9 @@ impl RootView {
 
     fn home_lead(&self, lead: Lead, cx: &mut Context<Self>) -> Div {
         let pictured = lead.pictured();
-        let art = pictured
+        let (art, magnified) = pictured
             .and_then(|pictured| self.drawn_cover(pictured, Drawn::OnThePage, cx))
-            .map(|(art, _)| art);
+            .unzip();
 
         if art.is_none()
             && lead
@@ -199,12 +199,10 @@ impl RootView {
 
         let cover = framed_cover(art, kit::hero_side())
             .id("home-lead-cover")
-            .debug_selector(|| "home-lead-cover".to_owned())
-            .cursor_pointer()
-            .hover(|cover| cover.opacity(kit::LIT));
+            .debug_selector(|| "home-lead-cover".to_owned());
         let (cover, actions) = match &lead {
             Lead::Queued { sounds, .. } => (
-                self.the_queued_songs_cover(cover, cx),
+                self.the_queued_songs_cover(cover, magnified, cx),
                 kit::hero_actions(self.hero_words_within()).child(self.resume_button(*sounds, cx)),
             ),
 
@@ -272,13 +270,20 @@ impl RootView {
     fn the_queued_songs_cover(
         &self,
         cover: Stateful<Div>,
+        magnified: Option<Magnified>,
         cx: &mut Context<Self>,
     ) -> Stateful<Div> {
-        let saying = words::listening_view::open_hint(keymap::hinted(KeyAction::ListeningView));
+        let Some(magnified) = magnified else {
+            return cover;
+        };
 
         self.in_the_pane_ring(
-            cover.said_as(Role::Button, &saying).names(saying),
-            |this, _, cx| this.open_the_listening_view(cx),
+            cover
+                .said_as(Role::Button, words::transport::cover_hint())
+                .cursor_pointer()
+                .hover(|cover| cover.opacity(kit::LIT))
+                .names(words::transport::cover_hint()),
+            move |this, _, cx| this.magnify(magnified.clone(), cx),
             cx,
         )
     }
@@ -292,6 +297,8 @@ impl RootView {
         self.in_the_pane_ring(
             cover
                 .said_as(Role::Button, words::browser::open_album_hint())
+                .cursor_pointer()
+                .hover(|cover| cover.opacity(kit::LIT))
                 .names(words::browser::open_album_hint()),
             move |this, _, cx| this.opened(Selection::Album(id), cx),
             cx,
@@ -483,6 +490,26 @@ mod tests {
         assert!(lead.bottom() < album.top());
         assert!(album.bottom() < suggestion.top());
         assert!(suggestion.bottom() < party.top());
+    }
+
+    #[gpui::test]
+    fn the_cover_of_what_was_left_off_is_magnified_and_opens_no_listening_view(
+        cx: &mut TestAppContext,
+    ) {
+        let mut driven = home_of(cx, SceneName::HugeLibrary);
+
+        driven.until(|root, cx| {
+            let state = root.player.read(cx).state().clone();
+
+            !root.shows_nothing(&state, cx)
+        });
+        driven.until_drawn("home-lead-cover");
+        driven.settle();
+        driven.click("home-lead-cover");
+        driven.settle();
+
+        assert!(driven.read(|root, cx| root.magnified(cx).is_some()));
+        assert!(!driven.read(|root, cx| root.listening_view.read(cx).is_open()));
     }
 
     #[gpui::test]
