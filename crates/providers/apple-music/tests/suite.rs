@@ -1,6 +1,6 @@
 use std::{
-    io::{Read, Write},
-    net::TcpListener,
+    io::{BufRead, BufReader, Read, Write},
+    net::{TcpListener, TcpStream},
     sync::Arc,
     thread,
     time::{SystemTime, UNIX_EPOCH},
@@ -12,6 +12,35 @@ use resonate_apple_music::{
     SampleKind, Session, SessionStore,
 };
 use resonate_providers::{Id, Named, PlaysInPlace, Rating};
+
+fn whole_request(stream: &mut TcpStream) -> String {
+    let mut reader = BufReader::new(stream);
+    let mut head = String::new();
+    let mut body_length = 0;
+
+    loop {
+        let mut line = String::new();
+
+        let read = reader.read_line(&mut line).expect("a request line");
+
+        if let Some((name, value)) = line.split_once(':')
+            && name.eq_ignore_ascii_case("content-length")
+        {
+            body_length = value.trim().parse().expect("a body length");
+        }
+
+        head.push_str(&line);
+
+        if read == 0 || line == "\r\n" {
+            break;
+        }
+    }
+
+    let mut body = vec![0; body_length];
+
+    reader.read_exact(&mut body).expect("the whole body");
+    head
+}
 
 fn serving<F: Fn(&str, &str) -> String + Send + 'static>(
     count: usize,
@@ -25,16 +54,14 @@ fn serving<F: Fn(&str, &str) -> String + Send + 'static>(
     let handle = thread::spawn(move || {
         for _ in 0..count {
             let (mut stream, _) = listener.accept().expect("a connection");
-            let mut buffer = [0u8; 8192];
-
-            let read = stream.read(&mut buffer).expect("a request");
-            let text = String::from_utf8_lossy(&buffer[..read]);
+            let text = whole_request(&mut stream);
             let path = text
                 .lines()
                 .next()
                 .and_then(|line| line.split_whitespace().nth(1))
                 .unwrap_or("/");
             let body = handler(path, &serving_base);
+
             let _ = write!(
                 stream,
                 "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
