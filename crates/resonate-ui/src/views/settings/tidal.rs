@@ -19,7 +19,7 @@ use crate::{
         kit,
         root::RootView,
         settings::{
-            Entered, Group, Rows, SettingsFields, action, note,
+            Entered, Rows, SettingsFields, action, note,
             subsonic::{not_a_server, reads_as_a_server},
             switch_row,
         },
@@ -640,8 +640,7 @@ impl RootView {
                 move |this, _, cx| this.set_hosted_services(!allowed, cx),
                 cx,
             ));
-        self.with_the_roles_of(Group::Tidal, body, cx)
-            .note(words::settings_tidal::tidal_note())
+        body.note(words::settings_tidal::tidal_note())
     }
 
     pub(super) fn resonate_key_group(&mut self, cx: &mut Context<Self>) -> Rows {
@@ -655,10 +654,9 @@ impl RootView {
                 cx,
             ),
         ));
-        self.with_the_roles_of(Group::ResonateKey, body, cx)
-            .note(SharedString::from(
-                words::settings_tidal::resonate_key_note(RESONATE_HOST),
-            ))
+        body.note(SharedString::from(
+            words::settings_tidal::resonate_key_note(RESONATE_HOST),
+        ))
     }
 
     pub(super) fn set_hosted_services(&mut self, allowed: bool, cx: &mut Context<Self>) {

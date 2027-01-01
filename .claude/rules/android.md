@@ -1896,7 +1896,7 @@ and ready (`Readiness`, iOS's `DownloadAccount.readiness`: Monochrome and hifi-a
 with a server, user and password, TIDAL with a client ID and refresh token), and `find_download`
 takes every such account, the boundary registering them in the desktop's one order (`providers.md`'s
 *Writing one*: a listener's own servers before the hosted services) and racing them; there is no order
-of the listener's, as on iOS and the desktop. The stored form is version 2, in the
+of the listener's, as on iOS, though the desktop has one (`provider-order`). The stored form is version 2, in the
 `provider-accounts` preferences: `accounts-version`, `accounts-ids` (the ids in order) and per id
 `account-<id>-provider`, `-server`, `-on` in plain text and `-user`, `-password`, `-client-id`,
 `-client-secret`, `-refresh-token` each sealed with AES-GCM under Android Keystore as before. Every

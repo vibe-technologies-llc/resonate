@@ -1,0 +1,16 @@
+stream-and-download = Écouter et télécharger
+stream-and-download-means = Joue ses morceaux ici et les garde dans votre bibliothèque quand vous les demandez
+stream-only = Écouter seulement
+stream-only-means = Joue ses morceaux ici sans jamais les télécharger
+download-only = Télécharger seulement
+download-only-means = Garde ses morceaux dans votre bibliothèque sans jamais les lire sur place
+turned-off = Désactivé
+turned-off-means = Ni écoute ni téléchargement, mais son compte est conservé
+not-set-up = Non configuré
+sign-in-below = Donnez un compte à { $service } dans son propre groupe plus bas pour l’utiliser. Votre choix ici l’attend.
+press-to-choose = { $chosen }. Appuyez pour choisir, ou faites glisser pour réordonner.
+move-up = Monter
+move-up-hint = L’interroger plus tôt
+move-down = Descendre
+move-down-hint = L’interroger plus tard
+order-note = Le fournisseur du haut est interrogé en premier, et un morceau est pris chez le plus haut qui le possède. YouTube Music n’est interrogé pour un téléchargement qu’une fois que tous ceux au-dessus ont répondu non.

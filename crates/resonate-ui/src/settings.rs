@@ -26,7 +26,10 @@ use resonate_engine::{
     SkipUnderRepeat, Unlearnt,
 };
 use resonate_eq::Binding;
-use resonate_library::{Ceiling, Cut, HistoryKept, MinimumLength, MusicExtensions};
+use resonate_library::{
+    Ceiling, Cut, HistoryKept, HostedServices, MinimumLength, MusicExtensions, Reachable,
+    ServiceAccount, ServiceOrder, reachable,
+};
 use resonate_listen::Listening;
 use resonate_providers::{Providers, Roles};
 use resonate_words::{LanguageChoice, RegionChoice};
@@ -299,6 +302,7 @@ pub enum Setting {
         scheme: String,
         roles: Roles,
     },
+    ProviderOrder(ServiceOrder),
     Discord(bool),
     DiscordApp(Option<AppId>),
     DiscordShows(Shown),
@@ -450,6 +454,7 @@ impl Setting {
             Self::YoutubeMusicCookies(_) => ConfigKey::YoutubeMusicCookies,
             Self::YtDlp(_) => ConfigKey::YtDlp,
             Self::Roles { .. } => ConfigKey::Backends,
+            Self::ProviderOrder(_) => ConfigKey::ProviderOrder,
             Self::Discord(_) => ConfigKey::Discord,
             Self::DiscordApp(_) => ConfigKey::DiscordApp,
             Self::DiscordShows(_) => ConfigKey::DiscordShows,
@@ -516,6 +521,52 @@ pub struct Online {
     pub yt_dlp: String,
     pub youtube_music_keep_order: bool,
     pub backends: resonate_providers::Backends,
+    pub provider_order: ServiceOrder,
+}
+
+impl Online {
+    #[must_use]
+    pub fn services(&self) -> Vec<Reachable> {
+        let subsonic = ServiceAccount::Subsonic {
+            server: self.subsonic.clone(),
+            user: self.subsonic_user.clone(),
+            password: self.subsonic_password.clone(),
+        };
+        let jellyfin = ServiceAccount::Jellyfin {
+            server: self.jellyfin.clone(),
+            user: self.jellyfin_user.clone(),
+            password: self.jellyfin_password.clone(),
+            token: self.jellyfin_token.clone(),
+            user_id: self.jellyfin_user_id.clone(),
+            device: self.jellyfin_device.clone(),
+        };
+        let tidal = ServiceAccount::Tidal {
+            client_id: self.tidal_client_id.clone(),
+            client_secret: self.tidal_client_secret.clone(),
+            refresh_token: self.tidal_refresh_token.clone(),
+        };
+        let hifi_api = ServiceAccount::HifiApi {
+            server: self.hifi_api.clone(),
+            key: self.hifi_secret.clone(),
+        };
+        let monochrome = ServiceAccount::Monochrome {
+            server: self.monochrome.clone(),
+        };
+        let apple_music = ServiceAccount::AppleMusic {
+            session: self.apple_music_session.clone(),
+        };
+        let youtube_music = self.youtube_music.then(|| ServiceAccount::YoutubeMusic {
+            cookies: self.youtube_music_cookies.clone(),
+            program: self.yt_dlp.clone(),
+        });
+
+        self.provider_order.arranged(reachable(
+            [subsonic, jellyfin, tidal, hifi_api, monochrome, apple_music]
+                .into_iter()
+                .chain(youtube_music),
+            HostedServices::allowed(self.hosted_services),
+        ))
+    }
 }
 
 #[derive(Clone, PartialEq, Eq)]
@@ -626,6 +677,7 @@ impl fmt::Debug for Online {
             yt_dlp,
             youtube_music_keep_order,
             backends,
+            provider_order,
         } = self;
 
         f.debug_struct(stringify!(Online))
@@ -676,6 +728,7 @@ impl fmt::Debug for Online {
             .field("yt_dlp", yt_dlp)
             .field("youtube_music_keep_order", youtube_music_keep_order)
             .field("backends", backends)
+            .field("provider_order", provider_order)
             .finish()
     }
 }

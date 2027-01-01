@@ -2,7 +2,6 @@ mod about;
 mod abx;
 mod appearance;
 mod apple_music;
-mod backends;
 pub(crate) mod curve;
 mod defaults;
 mod desktop;
@@ -20,6 +19,7 @@ mod online;
 mod output;
 mod pane;
 mod processing;
+mod providers;
 mod setups;
 pub(crate) mod spotify;
 mod storage;
@@ -648,6 +648,7 @@ impl RootView {
             Group::Organising => self.organising_group(cx),
             Group::Vault => self.vault_group(cx),
             Group::Inbox => self.inbox_group(cx),
+            Group::Providers => self.providers_group(cx),
             Group::YoutubeMusic => self.youtube_music_group(cx),
             Group::Subsonic => self.account_group(Service::Subsonic, cx),
             Group::Jellyfin => self.account_group(Service::Jellyfin, cx),
@@ -852,6 +853,7 @@ impl RootView {
                 .library
                 .update(cx, |library, cx| library.set_inbox(None, cx)),
             Group::Folders => self.clear_the_music_folder(cx),
+            Group::Providers => self.put_the_providers_back(cx),
             Group::Subsonic => self.forget_the_account(Service::Subsonic, cx),
             Group::Jellyfin => self.forget_the_account(Service::Jellyfin, cx),
             Group::ResonateKey => self.forget_the_resonate_key(cx),
@@ -884,8 +886,6 @@ impl RootView {
             Group::KeyBindings => self.put_every_key_back(cx),
             _ => {}
         }
-
-        self.put_the_roles_back(group, cx);
 
         for key in group.keys() {
             self.forget(*key, cx);
@@ -1026,6 +1026,7 @@ impl RootView {
                 .trim()
                 .is_empty();
         let backends = cx.global::<ResonateApp>().online.backends.clone();
+        let provider_order = cx.global::<ResonateApp>().online.provider_order.clone();
         let youtube_music_given = {
             let online = &cx.global::<ResonateApp>().online;
             online.youtube_music
@@ -1079,6 +1080,7 @@ impl RootView {
             resonate_key_given,
             youtube_music_given,
             backends,
+            provider_order,
             suggestion_algorithm: cx.global::<ResonateApp>().online.suggestion_algorithm,
             convolving,
             speakers_moved,

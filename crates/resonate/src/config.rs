@@ -20,7 +20,7 @@ use resonate_engine::{
 };
 use resonate_eq::Binding;
 use resonate_library::{
-    Ceiling, HistoryKept, Layout, MinimumLength, MusicExtensions, MusicFilters,
+    Ceiling, HistoryKept, Layout, MinimumLength, MusicExtensions, MusicFilters, ServiceOrder,
 };
 use resonate_listen::Listening;
 use resonate_providers::Backends;
@@ -120,6 +120,7 @@ pub struct Config {
     pub flac_above_96k_for: BTreeSet<NodeName>,
     pub formats_learnt_for: Learnt,
     pub backends: Backends,
+    pub provider_order: ServiceOrder,
     pub renderers_at: BTreeSet<Located>,
     pub cast_at: BTreeSet<Given>,
     pub offer_name: Option<ServerName>,
@@ -279,6 +280,7 @@ impl fmt::Debug for Config {
             flac_above_96k_for,
             formats_learnt_for,
             backends,
+            provider_order,
             renderers_at,
             cast_at,
             offer_name,
@@ -420,6 +422,7 @@ impl fmt::Debug for Config {
             .field("flac_above_96k_for", flac_above_96k_for)
             .field("formats_learnt_for", formats_learnt_for)
             .field("backends", backends)
+            .field("provider_order", provider_order)
             .field("renderers_at", renderers_at)
             .field("cast_at", cast_at)
             .field("offer_name", offer_name)

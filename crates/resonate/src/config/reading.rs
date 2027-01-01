@@ -21,7 +21,9 @@ use resonate_engine::{
     ReplayGainMode, Restoration, ShuffleStyle, Trial,
 };
 use resonate_eq::{Binding, ProfileName};
-use resonate_library::{Ceiling, HistoryKept, Layout, MinimumLength, MusicExtensions};
+use resonate_library::{
+    Ceiling, HistoryKept, Layout, MinimumLength, MusicExtensions, ServiceKind, ServiceOrder,
+};
 use resonate_listen::Listening;
 use resonate_providers::{Backends, Roles};
 use resonate_upnp::{Located, ServerName};
@@ -556,6 +558,7 @@ impl Config {
             Valued::YtDlp => config.yt_dlp = given(at.string(value)?),
             Valued::FlacAbove96kFor => config.flac_above_96k_for = node_names(at, value)?,
             Valued::Backends => config.backends = backends(at, value)?,
+            Valued::ProviderOrder => config.provider_order = provider_order(at, value)?,
             Valued::FormatsLearntFor => config.formats_learnt_for = learnt(at, value)?,
             Valued::RenderersAt => config.renderers_at = renderer_addresses(at, value)?,
             Valued::CastAt => config.cast_at = cast_addresses(at, value)?,
@@ -1056,6 +1059,30 @@ fn backends(at: At<'_>, value: &Item) -> Result<Backends> {
         );
     }
     Ok(backends)
+}
+
+fn provider_order(at: At<'_>, value: &Item) -> Result<ServiceOrder> {
+    let schemes = value
+        .as_array()
+        .ok_or_else(|| at.mistyped(ValueKind::Array))?
+        .iter()
+        .map(|scheme| scheme.as_str().ok_or_else(|| at.mistyped(ValueKind::Text)))
+        .collect::<Result<Vec<_>>>()?;
+
+    Ok(ServiceOrder::led_by(schemes.into_iter().filter_map(
+        |scheme| {
+            let named = ServiceKind::by_scheme(scheme.trim());
+
+            if named.is_none() {
+                tracing::warn!(
+                    scheme,
+                    path = %at.path.display(),
+                    "ignoring a provider this build does not know in the order of the providers"
+                );
+            }
+            named
+        },
+    )))
 }
 
 fn given(text: &str) -> Option<String> {

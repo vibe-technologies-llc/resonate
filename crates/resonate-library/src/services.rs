@@ -199,6 +199,11 @@ impl ServiceKind {
     }
 
     #[must_use]
+    pub fn by_scheme(scheme: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|kind| kind.scheme() == scheme)
+    }
+
+    #[must_use]
     pub const fn title(self) -> &'static str {
         match self {
             Self::Subsonic => "Subsonic",
@@ -224,6 +229,53 @@ impl ServiceKind {
             | Self::Monochrome
             | Self::YoutubeMusic => Roles::BOTH,
         }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ServiceOrder(Vec<ServiceKind>);
+
+impl Default for ServiceOrder {
+    fn default() -> Self {
+        Self(ServiceKind::ALL.to_vec())
+    }
+}
+
+impl ServiceOrder {
+    #[must_use]
+    pub fn led_by(leading: impl IntoIterator<Item = ServiceKind>) -> Self {
+        let mut order: Vec<ServiceKind> = Vec::with_capacity(ServiceKind::ALL.len());
+
+        for kind in leading.into_iter().chain(ServiceKind::ALL) {
+            if !order.contains(&kind) {
+                order.push(kind);
+            }
+        }
+        Self(order)
+    }
+
+    #[must_use]
+    pub fn kinds(&self) -> &[ServiceKind] {
+        &self.0
+    }
+
+    #[must_use]
+    pub fn moved(&self, kind: ServiceKind, onto: usize) -> Self {
+        let mut order: Vec<ServiceKind> = self
+            .0
+            .iter()
+            .copied()
+            .filter(|held| *held != kind)
+            .collect();
+
+        order.insert(onto.min(order.len()), kind);
+        Self(order)
+    }
+
+    #[must_use]
+    pub fn arranged(&self, mut services: Vec<Reachable>) -> Vec<Reachable> {
+        services.sort_by_key(|service| self.0.iter().position(|kind| *kind == service.kind()));
+        services
     }
 }
 
@@ -469,6 +521,56 @@ mod tests {
 
             assert_eq!(sharing, 1, "{}", kind.title());
         }
+    }
+
+    #[test]
+    fn an_order_names_every_service_once_with_the_ones_left_out_behind_as_built() {
+        let order = ServiceOrder::led_by([
+            ServiceKind::YoutubeMusic,
+            ServiceKind::Tidal,
+            ServiceKind::YoutubeMusic,
+        ]);
+
+        assert_eq!(
+            order.kinds(),
+            [
+                ServiceKind::YoutubeMusic,
+                ServiceKind::Tidal,
+                ServiceKind::Resonate,
+                ServiceKind::Subsonic,
+                ServiceKind::Jellyfin,
+                ServiceKind::AppleMusic,
+                ServiceKind::HifiApi,
+                ServiceKind::Monochrome,
+            ]
+        );
+        assert_eq!(ServiceOrder::led_by([]), ServiceOrder::default());
+    }
+
+    #[test]
+    fn a_service_moved_lands_on_the_place_named_in_either_direction() {
+        let built = ServiceOrder::default();
+        let last = ServiceKind::ALL.len() - 1;
+
+        let raised = built.moved(ServiceKind::Tidal, 0);
+        let lowered = built.moved(ServiceKind::Resonate, 2);
+        let past_the_end = built.moved(ServiceKind::Resonate, last + 5);
+
+        assert_eq!(raised.kinds()[0], ServiceKind::Tidal);
+        assert_eq!(raised.kinds()[1], ServiceKind::Resonate);
+        assert_eq!(lowered.kinds()[2], ServiceKind::Resonate);
+        assert_eq!(past_the_end.kinds()[last], ServiceKind::Resonate);
+        assert_eq!(raised.moved(ServiceKind::Tidal, 3), built);
+    }
+
+    #[test]
+    fn reachable_services_are_arranged_by_the_order_chosen() {
+        let services = reachable([hifi("", "key")], HostedServices::Allowed);
+
+        let order = ServiceOrder::default().moved(ServiceKind::HifiApi, 0);
+
+        assert_eq!(schemes(&services), ["resonate", "hifi-api"]);
+        assert_eq!(schemes(&order.arranged(services)), ["hifi-api", "resonate"]);
     }
 
     fn hifi(server: &str, key: &str) -> ServiceAccount {

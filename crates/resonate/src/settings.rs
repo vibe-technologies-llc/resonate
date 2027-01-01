@@ -9,7 +9,7 @@ use resonate_engine::{
     ReplayGainMode, SkipUnderRepeat,
 };
 use resonate_eq::Binding;
-use resonate_library::{HistoryKept, Library, ListeningService};
+use resonate_library::{HistoryKept, Library, ListeningService, ServiceOrder};
 use resonate_ui::{ChordSpelling, KeyAction, Setting, SettingChange, Settings};
 use toml_edit::{Array, Value};
 
@@ -396,6 +396,16 @@ fn stored(editing: &mut Editing<'_>, setting: &Setting) -> resonate_ui::Result<(
         Setting::ListenFor(length) => {
             Some(i64::try_from(length.as_secs()).unwrap_or(i64::MAX).into())
         }
+
+        Setting::ProviderOrder(order) => (*order != ServiceOrder::default()).then(|| {
+            Value::Array(
+                order
+                    .kinds()
+                    .iter()
+                    .map(|service| service.scheme())
+                    .collect::<Array>(),
+            )
+        }),
 
         Setting::FlacAbove96kFor(renderers) => (!renderers.is_empty()).then(|| {
             Value::Array(
@@ -833,6 +843,30 @@ mod tests {
         assert_eq!(kept.wrapped_reminded, Some(2026));
         assert_eq!(kept.update_dismissed.as_deref(), Some("0.9.0"));
         assert!(written.contains("wrapped-reminded = 2026"), "{written}");
+    }
+
+    #[test]
+    fn the_order_the_pane_writes_reads_back_and_the_order_as_built_takes_the_key_out() {
+        let folder = env::temp_dir().join(format!("resonate-settings-order-{}", process::id()));
+        let path = folder.join("config.toml");
+        let file = File::at(path.clone(), Config::default());
+        let raised = ServiceOrder::default().moved(resonate_library::ServiceKind::YoutubeMusic, 0);
+
+        file.apply(&[SettingChange::Store(Setting::ProviderOrder(raised.clone()))])
+            .expect("a writable temporary directory");
+
+        let written = config::load(Some(&path)).expect("the file reads back");
+
+        file.apply(&[SettingChange::Store(Setting::ProviderOrder(
+            ServiceOrder::default(),
+        ))])
+        .expect("a writable temporary directory");
+
+        let text = fs::read_to_string(&path).expect("the file is there");
+        let _ = fs::remove_dir_all(folder);
+
+        assert_eq!(written.provider_order, raised);
+        assert!(!text.contains("provider-order"), "{text}");
     }
 
     #[test]

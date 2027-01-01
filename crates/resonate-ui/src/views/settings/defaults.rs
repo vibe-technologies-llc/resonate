@@ -10,14 +10,16 @@ use resonate_core::{
 use resonate_engine::{
     Command, EngineConfig, OutputSettings, PreviousRestarts, SkipUnderRepeat, SmartShuffle,
 };
-use resonate_library::{Ceiling, HistoryKept, MinimumLength, MusicExtensions, MusicFilters};
+use resonate_library::{
+    Ceiling, HistoryKept, MinimumLength, MusicExtensions, MusicFilters, ServiceOrder,
+};
 use resonate_listen::{CLIP_BY_DEFAULT, Listening};
 use resonate_providers::Backends;
 use resonate_words::{LanguageChoice, RegionChoice};
 
 use crate::{
     Synchronised, Tabs, WindowButtons,
-    views::settings::{backends::a_role_is_off, find::Group},
+    views::settings::{find::Group, providers::a_provider_was_changed},
 };
 
 pub(crate) const HISTORY_KEPT: HistoryKept = HistoryKept::Forever;
@@ -78,6 +80,7 @@ pub(crate) struct Standing {
     pub(crate) resonate_key_given: bool,
     pub(crate) youtube_music_given: bool,
     pub(crate) backends: Backends,
+    pub(crate) provider_order: ServiceOrder,
     pub(crate) suggestion_algorithm: SuggestionAlgorithm,
     pub(crate) convolving: bool,
     pub(crate) speakers_moved: bool,
@@ -127,6 +130,7 @@ impl Standing {
             resonate_key_given: false,
             youtube_music_given: false,
             backends: Backends::default(),
+            provider_order: ServiceOrder::default(),
             suggestion_algorithm: SuggestionAlgorithm::default(),
             convolving: false,
             speakers_moved: false,
@@ -139,7 +143,6 @@ static AS_BUILT: LazyLock<Standing> = LazyLock::new(Standing::as_built);
 
 pub(crate) fn differs(group: Group, standing: &Standing) -> bool {
     switched_from_as_built(group, &standing.switches)
-        || a_role_is_off(group, &standing.backends)
         || differs_but_for_its_switches(group, standing)
 }
 
@@ -239,6 +242,8 @@ fn differs_but_for_its_switches(group: Group, standing: &Standing) -> bool {
         Group::ResonateKey => standing.resonate_key_given,
         Group::RoomCorrection => standing.convolving,
         Group::Speakers => standing.speakers_moved,
+        Group::Providers => a_provider_was_changed(&standing.backends, &standing.provider_order),
+
         Group::Subsonic => standing.subsonic_given,
         Group::Jellyfin => standing.jellyfin_given,
         Group::Torbox => standing.torbox_given,

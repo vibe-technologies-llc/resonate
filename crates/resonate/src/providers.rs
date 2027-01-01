@@ -17,7 +17,7 @@ use resonate_jellyfin::Jellyfin;
 #[cfg(feature = "online")]
 use resonate_library::{
     AppleMusicLogin, HostedServices, Hosting, JellyfinLogin, Key, Reachable, ServiceAccount,
-    SubsonicLogin, TidalLogin, YoutubeMusicLogin, reachable,
+    ServiceOrder, SubsonicLogin, TidalLogin, YoutubeMusicLogin, reachable,
 };
 #[cfg(feature = "online")]
 use resonate_monochrome::Monochrome;
@@ -405,6 +405,7 @@ struct Typed<'a> {
     apple_music_session: &'a str,
     hosted_services: bool,
     backends: &'a Backends,
+    order: &'a ServiceOrder,
     suggestions: SuggestionAlgorithm,
 }
 
@@ -453,12 +454,12 @@ impl Typed<'_> {
         };
 
         Accounts(
-            reachable(
+            self.order.arranged(reachable(
                 [subsonic, jellyfin, tidal, hifi_api, monochrome, apple_music]
                     .into_iter()
                     .chain(youtube_music),
                 HostedServices::allowed(self.hosted_services),
-            ),
+            )),
             self.backends.clone(),
             self.suggestions,
         )
@@ -503,6 +504,7 @@ impl Accounts {
             apple_music_session: text(&config.apple_music_session),
             hosted_services: config.is_on(Switch::HostedServices),
             backends: &config.backends,
+            order: &config.provider_order,
             suggestions: config.suggestion_algorithm(),
         }
         .accounts()
@@ -513,37 +515,11 @@ impl Accounts {
         if !online.enabled {
             return Self::default();
         }
-        Typed {
-            subsonic: [
-                &online.subsonic,
-                &online.subsonic_user,
-                &online.subsonic_password,
-            ],
-            jellyfin: [
-                &online.jellyfin,
-                &online.jellyfin_user,
-                &online.jellyfin_password,
-                &online.jellyfin_token,
-                &online.jellyfin_user_id,
-                &online.jellyfin_device,
-            ],
-            tidal: [
-                &online.tidal_client_id,
-                &online.tidal_client_secret,
-                &online.tidal_refresh_token,
-            ],
-            hifi_api: [&online.hifi_api, &online.hifi_secret],
-            monochrome: &online.monochrome,
-            youtube_music: online.youtube_music.then_some([
-                online.youtube_music_cookies.as_str(),
-                online.yt_dlp.as_str(),
-            ]),
-            apple_music_session: &online.apple_music_session,
-            hosted_services: online.hosted_services,
-            backends: &online.backends,
-            suggestions: online.suggestion_algorithm,
-        }
-        .accounts()
+        Self(
+            online.services(),
+            online.backends.clone(),
+            online.suggestion_algorithm,
+        )
     }
 
     fn roles_of(&self, reachable: &Reachable) -> Roles {
@@ -992,6 +968,8 @@ mod tests {
     #[cfg(feature = "online")]
     use resonate_core::SourceId;
     use resonate_core::{Switch, Switches};
+    #[cfg(all(feature = "online", feature = "ui"))]
+    use resonate_library::ServiceKind;
 
     use super::*;
 
@@ -1426,6 +1404,51 @@ mod tests {
         online.backends.choose("tidal", Roles::NONE);
 
         assert!(!kept(&online));
+    }
+
+    #[cfg(all(feature = "online", feature = "ui"))]
+    #[test]
+    fn providers_are_registered_and_listed_in_the_order_the_listener_gave() {
+        let keyed = Config {
+            hifi_secret: Some("key".to_owned()),
+            switches: Switches::UNSAID
+                .with(Switch::HostedServices, true)
+                .with(Switch::YoutubeMusic, true),
+            provider_order: ServiceOrder::led_by([
+                ServiceKind::YoutubeMusic,
+                ServiceKind::Monochrome,
+            ]),
+            ..Config::default()
+        };
+        let online = resonate_ui::Online {
+            enabled: true,
+            hifi_secret: "key".to_owned(),
+            hosted_services: true,
+            youtube_music: true,
+            provider_order: keyed.provider_order.clone(),
+            ..resonate_ui::Online::default()
+        };
+
+        let listed: Vec<String> = in_place_given(&online, None)
+            .iter()
+            .map(|service| service.scheme().as_str().to_owned())
+            .collect();
+
+        assert_eq!(
+            named(&keyed),
+            [
+                "unprovided",
+                "ytmusic",
+                "monochrome",
+                "resonate",
+                "hifi-api"
+            ]
+        );
+        assert_eq!(
+            listed[..4],
+            ["ytmusic", "monochrome", "resonate", "hifi-api"]
+        );
+        assert_eq!(Accounts::of(&keyed), Accounts::given(&online));
     }
 
     #[cfg(feature = "online")]

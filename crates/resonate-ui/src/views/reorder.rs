@@ -587,11 +587,7 @@ impl Lifted {
 
 pub(crate) fn liftable(listed: Stateful<Div>, lifted: Lifted) -> Stateful<Div> {
     listed.on_drag(lifted, |lifted, under, _, cx| {
-        cx.new(|_| Ghost {
-            title: lifted.title(),
-            beside: None,
-            under,
-        })
+        cx.new(|_| Ghost::of_one(lifted.title(), under))
     })
 }
 
@@ -619,6 +615,16 @@ pub(crate) struct Ghost {
     title: SharedString,
     beside: Option<SharedString>,
     under: Point<Pixels>,
+}
+
+impl Ghost {
+    pub(crate) fn of_one(title: SharedString, under: Point<Pixels>) -> Self {
+        Self {
+            title,
+            beside: None,
+            under,
+        }
+    }
 }
 
 impl Render for Ghost {

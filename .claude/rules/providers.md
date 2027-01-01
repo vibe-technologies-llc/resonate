@@ -372,9 +372,8 @@ away**: `StillArriving` counts `refused`, the want stays unstamped and due.
    `a_jellyfin_server_is_asked_for_wants_until_its_download_is_turned_off`), `in_place` lists a service where either is on, wrapped in
    `Roled`, which answers `plays_songs` and `keeps_songs` by the roles and opens a song whose
    stream role is off as `Error::NotOffered` under `ProviderOp::Stream`, so a queue row of it is
-   skipped as an unplayable one is. The settings pane draws a *Stream from* and a *Download from*
-   switch for each service under the fields of its own account group (`with_the_roles_of`,
-   `ui.md`), signed in or not, writes `Setting::Roles` and asks the library for its sources again, so a role turned off is gone from
+   skipped as an unplayable one is. The settings pane's *Providers* list
+   (`ui.md`) chooses them for each service, signed in or not, writes `Setting::Roles` and asks the library for its sources again, so a role turned off is gone from
    the registry at once. *Find another version* asks only a service whose songs its provider can be
    asked for (`PlaysInPlace::delivers_songs`: false for DLNA, and for a `Roled` whose
    download role is off), since what it finds is queued as a keep
@@ -384,9 +383,17 @@ away**: `StillArriving` counts `refused`, the want stays unstamped and due.
    (`a_service_with_download_turned_off_is_asked_for_no_want`,
    `a_service_with_stream_turned_off_is_browsed_but_its_songs_are_not_played`)
    (`a_key_is_the_resonate_server_beside_whatever_hifi_api_the_account_names`,
-   `services_are_planned_in_one_order_whatever_order_the_accounts_were_given_in`). The binary's
+   `services_are_planned_in_one_order_whatever_order_the_accounts_were_given_in`). **The desktop
+   then arranges them as the listener ranked them** (`ServiceOrder`, the settings file's
+   `provider-order`, the same *Providers* list): `ServiceOrder::arranged` sorts the plan, whose fixed
+   rank is only the default, and since registration order decides who is asked and whose offer is
+   taken, moving a service up has songs taken from it first; `in_place` and Explore list them in the
+   same order. The inbox stays ahead of every service and the media servers on the network behind.
+   YouTube Music moved up is still a last resort, asked once those above it said no, so above
+   everything it is asked first (`providers_are_registered_and_listed_in_the_order_the_listener_gave`,
+   `a_service_moved_lands_on_the_place_named_in_either_direction`). The phones keep the fixed rank. The binary's
    `Accounts` is that plan: `Accounts::of` off `Config` for a headless run (`providers::registered`),
-   `Accounts::given` off the window's live `resonate_ui::Online` (`providers::sourced`, via
+   `Accounts::given` off the window's live `resonate_ui::Online`'s `services` (`providers::sourced`, via
    `resonate_ui::Sourcing::register`); `registry` (after the inbox, `with_inbox`) and `in_place` each
    walk it, so a changed setting applies from the next poll. `Made` returns the same provider
    (`Kept`) until its login changes. A provider with a setting of its own widens `Online`, `SettingsFields`

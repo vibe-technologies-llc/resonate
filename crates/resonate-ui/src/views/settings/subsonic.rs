@@ -7,7 +7,7 @@ use crate::{
         field::Field,
         kit,
         root::RootView,
-        settings::{Entered, Group, Rows, SettingsFields},
+        settings::{Entered, Rows, SettingsFields},
     },
     words,
 };
@@ -38,13 +38,6 @@ impl Service {
         match self {
             Self::Subsonic => "Subsonic",
             Self::Jellyfin => "Jellyfin",
-        }
-    }
-
-    const fn group(self) -> Group {
-        match self {
-            Self::Subsonic => Group::Subsonic,
-            Self::Jellyfin => Group::Jellyfin,
         }
     }
 
@@ -344,7 +337,6 @@ impl RootView {
         if service == Service::Jellyfin {
             body = body.child(self.quick_connect_row(cx));
         }
-        self.with_the_roles_of(service.group(), body, cx)
-            .note(service.note())
+        body.note(service.note())
     }
 }

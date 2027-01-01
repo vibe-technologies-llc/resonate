@@ -2252,7 +2252,7 @@ the backdrop, the toolbar's menu (refresh, add lyrics) and the `LyricAttribution
   (`service_backends`), kept in `ServiceRoleChoices` as the ones turned off (`service-roles-off`,
   `tidal:stream`), so a service met later has both on; a service with both off stays listed there. **The boundary races them**, so
   `every` is the desktop's registration order (Subsonic, Jellyfin, TIDAL, hifi-api, Monochrome) and accounts
-  are passed in it: the desktop has no order of the listener's, so neither does the phone.
+  are passed in it: the desktop's own ranking (`provider-order`) is not offered on a phone.
   *Sign in with TIDAL* shows the code and its link while `finish_tidal_authorization` waits on
   `Work.aside`, with *Cancel sign-in* beside it: `cancelTidalAuthorization` calls
   `cancel_tidal_authorization` (`mobile.md`'s *TIDAL sign-in*), frees the button at once and steps

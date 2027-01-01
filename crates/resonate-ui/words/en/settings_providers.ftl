@@ -1,0 +1,16 @@
+stream-and-download = Stream and download
+stream-and-download-means = Plays its songs here, and keeps them in your library when you want them
+stream-only = Stream only
+stream-only-means = Plays its songs here and never downloads them
+download-only = Download only
+download-only-means = Keeps its songs in your library and never plays them in place
+turned-off = Off
+turned-off-means = Neither plays from it nor downloads from it, and keeps its account
+not-set-up = Not set up
+sign-in-below = Give { $service } an account in its own group below to use it. What you choose here waits for it.
+press-to-choose = { $chosen }. Press to choose, or drag to reorder.
+move-up = Move up
+move-up-hint = Ask it sooner
+move-down = Move down
+move-down-hint = Ask it later
+order-note = The provider at the top is asked first, and a song is taken from the highest one that has it. YouTube Music is asked for a download only after every one above it has said no.

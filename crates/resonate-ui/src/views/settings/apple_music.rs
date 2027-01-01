@@ -13,7 +13,7 @@ use crate::{
         field::Field,
         kit,
         root::RootView,
-        settings::{Entered, Group, Rows, SettingsFields, action, note, reading},
+        settings::{Entered, Rows, SettingsFields, action, note, reading},
     },
     words,
 };
@@ -467,9 +467,7 @@ impl RootView {
                     cx,
                 )));
 
-            return self
-                .with_the_roles_of(Group::AppleMusic, body, cx)
-                .note(words::settings_apple_music::account_note());
+            return body.note(words::settings_apple_music::account_note());
         }
 
         let step = self.apple_music_step(cx);
@@ -497,8 +495,7 @@ impl RootView {
                 self,
                 cx,
             )));
-        self.with_the_roles_of(Group::AppleMusic, body, cx)
-            .note(words::settings_apple_music::account_note())
+        body.note(words::settings_apple_music::account_note())
     }
 }
 

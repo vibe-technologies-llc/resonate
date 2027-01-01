@@ -313,6 +313,7 @@ pub(crate) enum Group {
     Studies,
     Recognition,
     Listening,
+    Providers,
     ResonateKey,
     Subsonic,
     Jellyfin,
@@ -351,7 +352,7 @@ pub(crate) enum Group {
 }
 
 impl Group {
-    pub(crate) const ALL: [Self; 91] = [
+    pub(crate) const ALL: [Self; 92] = [
         Self::Device,
         Self::Setups,
         Self::DeviceVolume,
@@ -408,6 +409,7 @@ impl Group {
         Self::Studies,
         Self::Recognition,
         Self::Listening,
+        Self::Providers,
         Self::ResonateKey,
         Self::Subsonic,
         Self::Jellyfin,
@@ -980,6 +982,14 @@ impl Group {
                 hint: words::settings_find::listening_hint(),
                 also_called: words::settings_find::listen_shazam_microphone_mic_desktop_monitor(),
                 keys: &[ConfigKey::ListenFrom, ConfigKey::ListenFor],
+            },
+            Self::Providers => Described {
+                category: Category::Accounts,
+                page: None,
+                title: words::settings_find::providers(),
+                hint: words::settings_find::providers_hint(),
+                also_called: words::settings_find::providers_also_called(),
+                keys: &[ConfigKey::ProviderOrder, ConfigKey::Backends],
             },
             Self::ResonateKey => Described {
                 category: Category::Accounts,

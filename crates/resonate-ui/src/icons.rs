@@ -186,6 +186,7 @@ icons! {
     WindowRestore => "window-restore",
     Listen => "listen",
     More => "more",
+    Grip => "grip",
     Sync => "sync",
     Computer => "computer",
     Phone => "phone",

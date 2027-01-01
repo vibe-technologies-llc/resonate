@@ -371,6 +371,9 @@ ignorées. Supprimez une entrée pour effacer les résultats du test. Par défau
 .B backends
 Table associant le schéma d’un service (\fBsubsonic\fR, \fBjellyfin\fR, \fBtidal\fR, \fBresonate\fR, \fBhifi\-api\fR, \fBmonochrome\fR, \fBytmusic\fR, \fBapple\-music\fR) aux rôles activés pour lui, un tableau de \fBstream\fR (ses morceaux sont lus sur place) et \fBdownload\fR (une envie ou une conservation en récupère les morceaux). Un service absent de la table garde tous les rôles qu’il offre ; un rôle qu’il n’offre pas est ignoré ; un tableau vide ne liste le service pour aucun rôle, son compte restant en place. Un mot inconnu est refusé. Par défaut : table vide.
 .TP
+.B provider-order
+Tableau des schémas des services, écrits comme dans \fBbackends\fR, dans l’ordre où ils sont interrogés : un morceau est téléchargé depuis le premier qui le possède, et ils sont listés et parcourus dans le même ordre. Un service omis suit ceux qui sont nommés, dans l’ordre d’origine ; un nom inconnu est ignoré. Le dossier \fBinbox\fR est interrogé avant tous, et \fBytmusic\fR n’est interrogé pour un téléchargement qu’une fois que tous les services qui le précèdent ont répondu non. Par défaut : resonate, subsonic, jellyfin, tidal, apple\-music, hifi\-api, monochrome, ytmusic.
+.TP
 .B online
 Booléen. False arrête toutes les requêtes réseau. Par défaut: true.
 .TP

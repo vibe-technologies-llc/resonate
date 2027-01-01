@@ -1,4 +1,6 @@
-use resonate_library::{Hosting, Reachable, TidalLogin, YoutubeMusicLogin};
+use resonate_library::{
+    Hosting, Reachable, ServiceKind, ServiceOrder, TidalLogin, YoutubeMusicLogin,
+};
 use resonate_providers::{Backends, Roles};
 
 use super::*;
@@ -89,4 +91,31 @@ fn the_roles_are_written_back_into_the_backends_table_and_read_again() {
     assert_eq!(config.backends.chosen("ytmusic"), Roles::NONE);
     assert_eq!(config.backends.chosen("subsonic"), Roles::BOTH);
     assert_ne!(config.backends, Backends::default());
+}
+
+#[test]
+fn the_order_of_the_providers_leads_with_the_ones_named_and_passes_over_the_unknown() {
+    let config = read("provider-order = [\"ytmusic\", \"gramophone\", \" tidal \"]")
+        .expect("a well formed document");
+
+    assert_eq!(
+        config.provider_order,
+        ServiceOrder::led_by([ServiceKind::YoutubeMusic, ServiceKind::Tidal])
+    );
+    assert_eq!(Config::default().provider_order, ServiceOrder::default());
+}
+
+#[test]
+fn an_order_of_the_providers_that_is_not_a_list_of_words_is_refused() {
+    for mistyped in ["provider-order = \"tidal\"", "provider-order = [3]"] {
+        let refused = read(mistyped).expect_err("not a list of words");
+
+        assert!(matches!(
+            refused,
+            Error::ConfigType {
+                key: ConfigKey::ProviderOrder,
+                ..
+            }
+        ));
+    }
 }
